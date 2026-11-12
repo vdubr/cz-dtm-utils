@@ -7,9 +7,6 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 
 ## [Unreleased]
 
-> Hotové, zatím nevydané: nástroje **UDM** a **JŽM** (v produkčním
-> buildu vypnuté — `RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`).
-
 ### Přidáno
 - **Zpětná vazba** — formulář ve spouštěči nástrojů, v O aplikaci, v souhlasové
   liště a první 2 minuty i tlačítkem vpravo dole nad mapou (kdo už odpověděl,
@@ -25,19 +22,14 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   1 km**. Volba jde do statistik a v přehledu `/analytics` je u každého
   přístupu (povoleno / anonymně / bez volby). Volbu jde kdykoli změnit
   v O aplikaci.
-- **Tři nástroje na jedné doméně: JVF (`/`), UDM (`/udm`), JŽM (`/jzm`)**
-  — každý s vlastním názvem v hlavičce (JVF / UDM / JŽM Prohlížeč),
-  titulkem stránky a barevným schématem Material 3 (JVF modrá, UDM
-  zelená, JŽM oranžová jako Správa železnic; světlý i tmavý motiv). Mezi nástroji se přepíná
-  **spouštěčem** (ikona mřížky v hlavičce, na mobilu spodní panel z panelu
-  vrstev) místo trojtlačítka; dlaždice jsou odkazy (nová záložka
-  prostředním klikem). Staré adresy `/jvf_viewer/` a `?mode=udm` se
-  trvale přesměrují na nové.
-- **Režimy aplikace JVF / UDM / JŽM** — přepínač v hlavičce; výchozí je JVF,
-  do UDM a JŽM se přepíná ručně. Přepnutí zavře načtené soubory
-  (s potvrzením); soubor jiného modelu nabídne přepnutí režimu, bez něj se
-  nenačte. Režim je v adrese stránky (`?mode=udm`, `?mode=jzm`).
-- **Režim JŽM — data ŽXML Správy železnic (DTMŽ)** — podpora ŽXML 1.4.2.1
+- **Nástroj JŽM — Jednotná železniční mapa** (`/jzm`) vedle JVF (`/`)
+  — vlastní název v hlavičce (JŽM Prohlížeč), titulek stránky a barevné
+  schéma Material 3 (oranžová jako Správa železnic; světlý i tmavý motiv).
+  Mezi nástroji se přepíná **spouštěčem** (ikona mřížky v hlavičce, na
+  mobilu spodní panel z panelu vrstev); dlaždice jsou odkazy (nová záložka
+  prostředním klikem). Přepnutí zavře načtené soubory (s potvrzením);
+  soubor ŽXML načtený v JVF (a naopak) nabídne přepnutí nástroje.
+- **Data ŽXML Správy železnic (DTMŽ)** — podpora ŽXML 1.4.2.1
   (nad JVF 1.4.3) a 1.5.1.6 (nad JVF 1.5.0.2, platí od 23. 11. 2026).
   Soubor se rozpozná podle `VerzeZXML`. Katalog obsahuje všechny objekty
   (1.4.2.1: 357 JVF + 136 SŽ, 1.5.1.6: 372 JVF + 141 SŽ s kódem `999…`)
@@ -63,12 +55,63 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 - **Vzorník znaků SŽ** (`zxml_vzornik.xml`, nabídka u „Nahrát soubor"
   v JŽM) — každý objekt SŽ ve všech vzhledech a objekty JVF s rozšířením
   číselníků SŽ.
-- **Legenda znaků (UDM, JŽM)** — přehled všech znaků datového modelu po
-  objektech a hodnotách číselníků s hledáním; tlačítko **Stáhnout SVG (ZIP)**
+- **Legenda znaků (JŽM)** — přehled všech znaků SŽ po objektech
+  a hodnotách číselníků s hledáním; tlačítko **Stáhnout SVG (ZIP)**
   zabalí znaky jako SVG do složek podle objektů se seznamem `znaky.csv`.
 - **Ukázkové soubory ŽXML** — oficiální ukázka SŽ (1.4.2.1), minimální
   změnové věty a schematické nádraží v místě stanice Řevnice (1.5.1.6,
   smyšlená data, validní proti XSD SŽ).
+- **Export do CAD i v JŽM** — výkres ve vzhledu datového modelu: znaky SŽ
+  ze stylů SLD jako bloky v jejich barvě, objekty JVF podle Katalogu
+  DTM ČR, atributy objektů v XDATA.
+- **Kurzor „ruka" nad klikatelným prvkem** ve 2D mapě i ve 3D scéně —
+  hned je vidět, že prvek jde kliknutím vybrat. Při měření, dotazu na
+  parcelu a nastavování středu otáčení zůstává křížek.
+- **Více prvků v jednom místě** (2D i 3D) — klik do místa, kde leží víc
+  prvků přes sebe, otevře kartu „Prvky v tomto místě (N)" se značkou, typem,
+  ID a popisem každého prvku; najetí na řádek prvek zvýrazní, klik ho vybere
+  (Esc, klik mimo nebo posun mapy kartu zavře). Jeden prvek se vybere rovnou.
+- **Stavový řádek „Pod kurzorem"** u spodního okraje mapy průběžně vypisuje
+  všechny prvky pod kurzorem (stejné typy sloučené, např. „hranice budovy
+  ×2"). Ve 3D se nepočítají skryté vrstvy a prvky vyřazené filtrem.
+
+### Změněno
+- **Prvek vybraný kliknutím v mapě se v Přehledu prvků posune nahoru**
+  (hned pod přišpendlenou hlavičku své kategorie) místo doprostřed
+  seznamu — pod ním je místo pro rozbalené atributy.
+- **Dialekty JVF DTM jako registr** — ŽXML (a připravené UDM) jsou
+  položky jednoho registru (`DIALECTS` v `jvf-dtm-types`, `PARSER_DIALECTS`
+  v parseru); router, topologie, export do CAD i viewer se řídí registrem.
+  Generátor typů pracuje s profily verzí.
+- `JvfDtm.verze` je vždy vyřešené id datového modelu (`1.5.0.2`,
+  `zxml-1.5.1.6`); surová hlavička je ve `verzeJvfDtm`, dialekt v `dialect`.
+- Symbologie dialektu se volí podle verze projektu (ne podle režimu);
+  popisky číselníků v panelu prvku podle verze projektu, ze kterého prvek je.
+- Meziobjektová topologie se pro ŽXML spouští dle podkladové verze JVF
+  (objekty SŽ do párů nevstupují); kontrola rozsahu výšek ZPS se vztahuje
+  i na objekty H3D.
+
+### Opraveno
+- **Křížek kurzoru ve 2D mapě při měření a dotazu na parcelu** — styl
+  OpenLayers (`.ol-viewport canvas { all: unset }`) ho přebíjel, takže
+  zůstával běžný kurzor.
+- **Široké značky SŽ ve 3D** (tabulky návěstidel s ramenem) mají velikost
+  podle šířky (`Size type="width"` v SLD), ne 5× větší.
+- **Legenda znaků jen v JŽM** — při přepnutí nástroje nebo verze se
+  zavře a v JVF se neotevře (JVF má jednu legendu, Legendu DTM).
+- **JŽM: objekty JVF podle Katalogu ČÚZK i v exportu do CAD** — DXF ze
+  souboru ŽXML kreslil objekty JVF jen barvou obsahové části, viewer je
+  přitom kreslil podle Katalogu; teď jedno sdílené pravidlo
+  (`usesDialectStyle`).
+
+### Nevydané — UDM
+> Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý
+> (`RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`, zadání #11
+> `tasks/vydani-udm-jzm/`). Při vydání verze s JŽM tato podsekce zůstane
+> v `[Unreleased]`.
+
+- **Nástroj UDM** (`/udm`, zelené schéma) jako třetí nástroj ve spouštěči;
+  staré odkazy `?mode=udm` se trvale přesměrují na `/udm`.
 - **Podpora UDM 2.1.1 (Univerzální datový model ČKZ)** — otevřeného
   datového modelu České komory zeměměřičů, který rozšiřuje JVF DTM
   (1.5.0.2) o objekty a atributy nad rámec DTM (stromy, mobiliář, svislé
@@ -89,51 +132,13 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   reálná ukázka ČKZ, minimální testovací soubor a samostatná ukázka
   **pontonového mostu** (obvod mostu typu „jiný" s upřesněním, komunikace
   s dřevěným povrchem).
-- **Export do CAD i v režimech UDM a JŽM** — výkres ve vzhledu datového
-  modelu (UDM, znaky SŽ): symboly UDM z knihovny ČKZ jako bloky, popisy
-  a názvy jako texty (výšky dle UDM pro 1:500) a atributy objektů v XDATA
-  „UDM".
-- **Kurzor „ruka" nad klikatelným prvkem** ve 2D mapě i ve 3D scéně —
-  hned je vidět, že prvek jde kliknutím vybrat. Při měření, dotazu na
-  parcelu a nastavování středu otáčení zůstává křížek.
-- **Více prvků v jednom místě** (2D i 3D) — klik do místa, kde leží víc
-  prvků přes sebe, otevře kartu „Prvky v tomto místě (N)" se značkou, typem,
-  ID a popisem každého prvku; najetí na řádek prvek zvýrazní, klik ho vybere
-  (Esc, klik mimo nebo posun mapy kartu zavře). Jeden prvek se vybere rovnou.
-- **Stavový řádek „Pod kurzorem"** u spodního okraje mapy průběžně vypisuje
-  všechny prvky pod kurzorem (stejné typy sloučené, např. „hranice budovy
-  ×2"). Ve 3D se nepočítají skryté vrstvy a prvky vyřazené filtrem.
-
-### Změněno
-- **Prvek vybraný kliknutím v mapě se v Přehledu prvků posune nahoru**
-  (hned pod přišpendlenou hlavičku své kategorie) místo doprostřed
-  seznamu — pod ním je místo pro rozbalené atributy.
-- **Dialekty JVF DTM jako registr** (revize UDM / DTM) — UDM i ŽXML jsou
-  položky jednoho registru (`DIALECTS` v `jvf-dtm-types`, `PARSER_DIALECTS`
-  v parseru); router, topologie, export do CAD i viewer se řídí registrem
-  místo natvrdo zadaného UDM. Generátor typů pracuje s profily verzí.
-- `JvfDtm.verze` je vždy vyřešené id datového modelu (`1.5.0.2`,
-  `udm-2.1.1`, `zxml-1.5.1.6`); surová hlavička je ve `verzeJvfDtm`,
-  dialekt v `dialect` (`verzeUdm` zůstává jako zastaralý alias).
-- Symbologie dialektu se volí podle verze projektu (ne podle režimu);
-  popisky číselníků v panelu prvku podle verze projektu, ze kterého prvek je.
+- **Legenda znaků a export do CAD i v UDM** — symboly UDM z knihovny ČKZ
+  jako bloky, popisy a názvy jako texty (výšky dle UDM pro 1:500)
+  a atributy objektů v XDATA „UDM".
 - Meziobjektová topologie se pro soubory UDM nespouští (UDM nepracuje
-  s plošnou mapou ani s vazbou definiční bod ↔ plocha); ŽXML se kontroluje
-  dle podkladové verze JVF. Kontrola rozsahu výšek ZPS se vztahuje i na
-  objekty ZPSUDM a H3D.
-
-### Opraveno
-- **Křížek kurzoru ve 2D mapě při měření a dotazu na parcelu** — styl
-  OpenLayers (`.ol-viewport canvas { all: unset }`) ho přebíjel, takže
-  zůstával běžný kurzor.
-- **Široké značky SŽ ve 3D** (tabulky návěstidel s ramenem) mají velikost
-  podle šířky (`Size type="width"` v SLD), ne 5× větší.
-- **Legenda znaků jen v UDM a JŽM** — při přepnutí nástroje nebo verze se
-  zavře a v režimu JVF se neotevře (JVF má jednu legendu, Legendu DTM).
-- **JŽM: objekty JVF podle Katalogu ČÚZK i v exportu do CAD** — DXF ze
-  souboru ŽXML kreslil objekty JVF jen barvou obsahové části, viewer je
-  přitom kreslil podle Katalogu; teď jedno sdílené pravidlo
-  (`usesDialectStyle`).
+  s plošnou mapou ani s vazbou definiční bod ↔ plocha); kontrola rozsahu
+  výšek ZPS se vztahuje i na objekty ZPSUDM. `JvfDtm.verze` u UDM je
+  `udm-2.1.1` (`verzeUdm` zůstává jako zastaralý alias).
 
 ## [2026.12.6] - 2026-12-06
 
