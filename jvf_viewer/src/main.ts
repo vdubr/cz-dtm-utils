@@ -57,7 +57,6 @@ import { setupParcelQuery, isParcelQueryActive } from './map/parcelQuery.js';
 import { getParcel3dRingCount } from './viewer3d/parcel3d.js';
 import { setupInfoModal } from './ui/infoModal.js';
 import { setupLegendModal } from './ui/legendModal.js';
-import { setupSymbolLegendModal } from './ui/symbolLegendModal.js';
 import { showErrorProtocol } from './ui/errorProtocolModal.js';
 import { setupM3Sliders } from './ui/m3Slider.js';
 import {
@@ -249,7 +248,6 @@ function addMeasurementActions(): void {
   body.prepend(box);
 }
 setupLegendModal();
-setupSymbolLegendModal();
 
 // Posuvníky M3: výplň aktivní části dráhy (Chrome / Safari).
 setupM3Sliders();
