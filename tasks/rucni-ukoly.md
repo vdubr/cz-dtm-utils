@@ -20,3 +20,10 @@ Stav: `[ ]` TODO · `[x]` hotovo.
     z `CHANGELOG.md`) a zeptat se na doporučení kontaktů v dalších krajích
     (správci krajských DTM).
   - Ideálně po vydání nové verze; zprávu odesílá uživatel.
+
+- [ ] **Oslovit správce DTM v dalších krajích** (zapsáno 2026-11-23)
+  - Schválená šablona e-mailu: [`osloveni-kraju/email-kraje.md`](./osloveni-kraju/email-kraje.md)
+    (reference Kraje Vysočina se souhlasem kraje).
+  - Posílat každému kraji zvlášť; Královéhradecký kraj řešit zvlášť.
+  - Připravit krátký popisek a náhledový obrázek pro weby krajů (nabízí se
+    v e-mailu).
