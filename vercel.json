@@ -26,6 +26,11 @@
       "permanent": true
     },
     {
+      "source": "/about.html",
+      "destination": "/about",
+      "permanent": true
+    },
+    {
       "source": "/jvf_viewer",
       "has": [
         {
