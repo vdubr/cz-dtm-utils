@@ -9,7 +9,6 @@
 import { applyConsent, isMeasuring } from '../analytics.js';
 import { readConsent } from '../state/measureConsent.js';
 import { openFeedbackModal } from './feedbackModal.js';
-import { openInfoModal } from './infoModal.js';
 
 let bar: HTMLElement | null = null;
 
@@ -31,13 +30,12 @@ function build(): HTMLElement {
     <div class="consent-actions">
       <button type="button" class="btn btn-primary consent-choice" data-cb="grant">Ano</button>
       <button type="button" class="btn btn-secondary consent-choice" data-cb="deny">Ne</button>
-      <button type="button" class="consent-link" data-cb="about">Více v O aplikaci</button>
     </div>`;
-  document.body.appendChild(el);
+  // Nad mapou (vystředěná na plochu mapy, ne na celé okno).
+  (document.getElementById('map-area') ?? document.body).appendChild(el);
   const q = (name: string): HTMLElement => el.querySelector<HTMLElement>(`[data-cb="${name}"]`)!;
   q('grant').addEventListener('click', () => choose('granted'));
   q('deny').addEventListener('click', () => choose('denied'));
-  q('about').addEventListener('click', () => openInfoModal());
   return el;
 }
 

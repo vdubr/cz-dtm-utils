@@ -1556,15 +1556,16 @@ html, body {
   .map-feedback-label { display: none; }
 }
 
-/* Souhlasová lišta — dole uprostřed nad mapou. */
+/* Souhlasová lišta — dole uprostřed plochy mapy (#map-area). */
 .consent-bar {
-  position: fixed;
+  position: absolute;
   left: 50%;
   bottom: 16px;
   /* pod modály (1000) — formulář zpětné vazby otevřený z lišty je nad ní */
   z-index: 900;
   transform: translateX(-50%);
-  width: min(720px, calc(100vw - 32px));
+  width: min(960px, calc(100% - 32px));
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1577,20 +1578,12 @@ html, body {
   font: 400 14px/20px var(--md-sys-typescale-font);
 }
 .consent-bar[hidden] { display: none; }
+/* Dokud je lišta vidět, tlačítko Zpětná vazba se schová (lišta k ní stejně vede, nepřekrývají se). */
+#map-area:has(> #consent-bar:not([hidden])) .map-feedback-btn { visibility: hidden; }
 .consent-text { flex: 1 1 320px; margin: 0; }
 .consent-state { color: var(--md-sys-color-on-surface-variant); }
 .consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .consent-choice { min-width: 88px; }
-.consent-link {
-  border: none;
-  background: none;
-  padding: 4px 6px;
-  color: var(--md-sys-color-primary);
-  font: 500 13px/20px var(--md-sys-typescale-font);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 
 /* Tlačítka v O aplikaci (sekce Měření používání). */
 .info-measure-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
