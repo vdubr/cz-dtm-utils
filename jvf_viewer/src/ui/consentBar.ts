@@ -24,7 +24,8 @@ function build(): HTMLElement {
     <p class="consent-text">
       <strong>Pomozte nám zlepšit aplikaci.</strong> Anonymně měříme, které funkce se používají.
       Smíme si navíc pamatovat náhodné ID tohoto prohlížeče, abychom věděli, kolik lidí se vrací?
-      Žádné osobní údaje, platí 12 měsíců. Pak se vás zeptáme na krátkou zpětnou vazbu.
+      Žádné osobní údaje si neukládáme, vaše ID si uložíme na 12 měsíců. Pak se vás zeptáme
+      na krátkou zpětnou vazbu.
       <span class="consent-state" data-cb="state"></span>
     </p>
     <div class="consent-actions">
