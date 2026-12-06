@@ -1580,6 +1580,7 @@ html, body {
 .consent-text { flex: 1 1 320px; margin: 0; }
 .consent-state { color: var(--md-sys-color-on-surface-variant); }
 .consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.consent-choice { min-width: 88px; }
 .consent-link {
   border: none;
   background: none;

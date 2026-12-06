@@ -58,7 +58,7 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     await page.goto('./');
     const bar = page.locator('#consent-bar');
     await expect(bar).toBeVisible();
-    await expect(bar).toContainText('Rádi bychom sledovali, jak aplikaci používáte');
+    await expect(bar).toContainText('Pomozte nám zlepšit aplikaci. Anonymně měříme, které funkce se používají.');
     await bar.getByRole('button', { name: 'Ne', exact: true }).click();
     await expect(bar).toBeHidden();
     // Po volbě (i „Ne“) se nabídne zpětná vazba.

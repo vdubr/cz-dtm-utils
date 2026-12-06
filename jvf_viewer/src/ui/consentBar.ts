@@ -1,8 +1,9 @@
 /**
- * Souhlasová lišta sledování používání: „Ano“ = zapamatovat anonymní ID
+ * Souhlasová lišta (anonymní ID pro měření používání): „Ano“ = zapamatovat anonymní ID
  * prohlížeče (rozpoznání vracejícího se uživatele) na 12 měsíců, „Ne“ =
  * měření jako dosud. Po volbě se v obou případech otevře formulář zpětné
- * vazby. Ukáže se jen tam, kde se měří (produkce), a jen bez platné volby;
+ * vazby. Obě volby jsou stejně výrazné. Ukáže se jen tam, kde se měří
+ * (produkce), a jen bez platné volby;
  * volbu jde změnit v O aplikaci (`openConsentBar`).
  */
 import { applyConsent, isMeasuring } from '../analytics.js';
@@ -17,18 +18,18 @@ function build(): HTMLElement {
   el.id = 'consent-bar';
   el.className = 'consent-bar';
   el.setAttribute('role', 'region');
-  el.setAttribute('aria-label', 'Souhlas se sledováním používání');
+  el.setAttribute('aria-label', 'Souhlas s anonymním ID pro měření používání');
   el.hidden = true;
   el.innerHTML = `
     <p class="consent-text">
-      <strong>Rádi bychom sledovali, jak aplikaci používáte</strong>, abychom ji mohli zlepšovat.
-      Smíme si k tomu pamatovat anonymní ID tohoto prohlížeče? Poznáme tak, kdo se k aplikaci
-      vrací. Bez osobních údajů, na 12 měsíců.
+      <strong>Pomozte nám zlepšit aplikaci.</strong> Anonymně měříme, které funkce se používají.
+      Smíme si navíc pamatovat náhodné ID tohoto prohlížeče, abychom věděli, kolik lidí se vrací?
+      Žádné osobní údaje, platí 12 měsíců. Pak se vás zeptáme na krátkou zpětnou vazbu.
       <span class="consent-state" data-cb="state"></span>
     </p>
     <div class="consent-actions">
-      <button type="button" class="btn btn-primary" data-cb="grant">Ano</button>
-      <button type="button" class="btn btn-outlined" data-cb="deny">Ne</button>
+      <button type="button" class="btn btn-secondary consent-choice" data-cb="grant">Ano</button>
+      <button type="button" class="btn btn-secondary consent-choice" data-cb="deny">Ne</button>
       <button type="button" class="consent-link" data-cb="about">Více v O aplikaci</button>
     </div>`;
   document.body.appendChild(el);
