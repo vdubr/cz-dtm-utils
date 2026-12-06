@@ -105,6 +105,15 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   přitom kreslil podle Katalogu; teď jedno sdílené pravidlo
   (`usesDialectStyle`).
 
+## [2026.12.6] - 2026-12-06
+
+### Změněno
+- **Hlavní adresa superjvf.cz pro vyhledávače** — `cz-dtm-utils.vercel.app`
+  a `www.superjvf.cz` se trvale přesměrují na `superjvf.cz`; kanonická
+  adresa, sitemap a strukturovaná data míří na `superjvf.cz`; náhledový
+  obrázek pro sdílení odkazu; nová stránka **/about** s textem O aplikaci
+  pro vyhledávače.
+
 ## [2026.11.23] - 2026-11-23
 
 ### Změněno
