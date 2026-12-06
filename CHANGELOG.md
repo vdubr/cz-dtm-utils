@@ -15,10 +15,11 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   ve spouštěči nástrojů, v O aplikaci a v souhlasové liště): hodnocení
   hvězdičkami 1–5, slovní hodnocení, co vám v aplikaci chybí a volitelně
   kontaktní e-mail.
-- **Dobrovolné anonymní ID prohlížeče** — lišta při první návštěvě se zeptá,
-  zda si aplikace smí pamatovat náhodné anonymní ID (na 12 měsíců, bez
-  osobních údajů), abychom poznali, kolik lidí se vrací; volbu jde kdykoli
-  změnit v O aplikaci. Bez souhlasu se měří jako dosud.
+- **Dobrovolné sledování používání** — lišta při první návštěvě se zeptá
+  (Ano / Ne), zda smíme sledovat, jak aplikaci používáte, a pamatovat si
+  k tomu náhodné anonymní ID prohlížeče (na 12 měsíců, bez osobních údajů),
+  abychom poznali, kdo se vrací; po volbě nabídne zpětnou vazbu. Volbu jde
+  kdykoli změnit v O aplikaci. Bez souhlasu se měří jako dosud.
 - **Tři nástroje na jedné doméně: JVF (`/`), UDM (`/udm`), JŽM (`/jzm`)**
   — každý s vlastním názvem v hlavičce (JVF / UDM / JŽM Prohlížeč),
   titulkem stránky a barevným schématem Material 3 (JVF modrá, UDM

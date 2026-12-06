@@ -58,8 +58,11 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     await page.goto('./');
     const bar = page.locator('#consent-bar');
     await expect(bar).toBeVisible();
-    await bar.getByRole('button', { name: 'Ne, děkuji' }).click();
+    await expect(bar).toContainText('Rádi bychom sledovali, jak aplikaci používáte');
+    await bar.getByRole('button', { name: 'Ne', exact: true }).click();
     await expect(bar).toBeHidden();
+    // Po volbě (i „Ne“) se nabídne zpětná vazba.
+    await expect(page.locator('#feedback-modal')).toBeVisible();
     await expect.poll(() => events.some((e) => e.event === 'consent' && e.properties['choice'] === 'denied')).toBe(true);
     expect(await phKeys(page)).toEqual([]);
     const pv = events.find((e) => e.event === '$pageview')!;
@@ -75,7 +78,8 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     const events = await captureEvents(page);
     await enableTestMeasuring(page);
     await page.goto('./');
-    await page.locator('#consent-bar').getByRole('button', { name: 'Povolit' }).click();
+    await page.locator('#consent-bar').getByRole('button', { name: 'Ano', exact: true }).click();
+    await expect(page.locator('#feedback-modal')).toBeVisible();
     await expect.poll(() => events.some((e) => e.event === 'consent' && e.properties['choice'] === 'granted')).toBe(true);
     await expect.poll(() => phKeys(page)).not.toEqual([]);
 
@@ -90,14 +94,14 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     expect(secondPv.properties['uid_persist']).toBe(true);
     await expect(page.locator('#consent-bar')).toHaveCount(0);
 
-    // Odvolání v O aplikaci: lišta znovu → „Ne, děkuji“ smaže uložené ID.
+    // Odvolání v O aplikaci: lišta znovu → „Ne“ smaže uložené ID.
     await page.locator('#btn-app-launcher').click();
     await page.getByRole('button', { name: 'O aplikaci a historie verzí' }).click();
     await page.getByRole('button', { name: 'Nastavení měření (anonymní ID)' }).click();
     const bar = page.locator('#consent-bar');
     await expect(bar).toBeVisible();
-    await expect(bar).toContainText('Teď: povoleno.');
-    await bar.getByRole('button', { name: 'Ne, děkuji' }).click();
+    await expect(bar).toContainText('Teď: ano.');
+    await bar.getByRole('button', { name: 'Ne', exact: true }).click();
     await expect.poll(() => phKeys(page)).toEqual([]);
   });
 
@@ -105,7 +109,8 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     const events = await captureEvents(page);
     await enableTestMeasuring(page);
     await page.goto('./');
-    await page.locator('#consent-bar').getByRole('button', { name: 'Napsat zpětnou vazbu' }).click();
+    // „Ano“ v liště otevře formulář zpětné vazby.
+    await page.locator('#consent-bar').getByRole('button', { name: 'Ano', exact: true }).click();
     const modal = page.locator('#feedback-modal');
     await expect(modal).toBeVisible();
     const submit = modal.locator('[data-fb="submit"]');
