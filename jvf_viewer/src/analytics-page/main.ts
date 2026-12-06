@@ -40,8 +40,10 @@ function setStatus(text: string, isError = false): void {
 
 function renderSub(): void {
   $('sub').textContent =
-    'Události z PostHogu (JVF viewer, produkce) po jednotlivých přístupech. Jeden přístup je jedno načtení stránky, ' +
-    'tedy jeden anonymní návštěvník. Filtrem u grafu lze zobrazit jen přístupy, ve kterých uživatel načetl ukázku nebo vlastní data. ' +
+    'Události z PostHogu (JVF viewer, produkce) po jednotlivých přístupech. Jeden přístup je jedno načtení stránky. ' +
+    'Uživatelé, kteří povolili anonymní ID prohlížeče, mají u přístupu ID ve tvaru kraj prvního přístupu + pořadí (např. HK-3) — ' +
+    'klikem na něj nebo polem „Uživatel“ zobrazíte jen jejich přístupy. Filtrem u grafu lze zobrazit jen přístupy, ve kterých ' +
+    'uživatel načetl ukázku nebo vlastní data. ' +
     `Časy jsou v českém čase.${data?.lastEvent ? ` Data aktuální k ${data.lastEvent}.` : ''}`;
 }
 

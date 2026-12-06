@@ -6,14 +6,19 @@
  * bm <none|ortofoto|zm>, fc <typ> <2d|3d>, fp <map_click|button>, th <dark|light>,
  * tc <režim>, ms <2d|3d>, li, ex <režim> [formát], kq <2d|3d>, mc <režim>,
  * fe <režim> <read|parse>, fr <tool|version> <režim|verze>, mm <2d|3d> <počet gest>,
- * lt <typ objektu> <on|off> <layers|features>.
+ * lt <typ objektu> <on|off> <layers|features>, cs <granted|denied> (souhlas
+ * s anonymním ID), fo <odkud> (otevřena zpětná vazba), fb <hodnocení|-> (odeslána).
+ *
+ * Uživatel = anonymní ID prohlížeče se souhlasem; v přehledu ID ve tvaru
+ * „kraj prvního přístupu + pořadí“ (`HK-3`, `regions.ts`).
  *
  * Časy jsou český čas; událost o N dní později v téže otevřené kartě má u času „+N“.
  */
 import proj4 from 'proj4';
 import { KRAJE } from './kraje.js';
 import { PRODUCTION_HOSTS } from './posthog.js';
-import type { StoredData } from './sync.js';
+import type { StoredData, StoredFeedback } from './sync.js';
+import { regionLabel, regionPrefix } from './regions.js';
 
 type Extent = [number, number, number, number];
 
@@ -41,6 +46,14 @@ interface Visit {
   /** Host stránky; `prod` = jeden z produkčních hostů (jinak preview / localhost). */
   host: string;
   prod: boolean;
+  /** Anonymní ID uživatele (jen se souhlasem). */
+  user?: string;
+  /** Poloha `země:kraj` z GeoIP. */
+  geo?: string;
+  /** ID uživatele v přehledu (`HK-3`), pořadí přístupu u uživatele a jejich počet. */
+  uLabel?: string;
+  uNth?: number;
+  uTotal?: number;
 }
 
 interface Row {
@@ -59,6 +72,9 @@ interface Row {
 
 interface Stats {
   visits: number;
+  users: number;
+  returning: number;
+  noId: number;
   own: number;
   sample: number;
   clicks: number;
@@ -85,8 +101,10 @@ const TOOL_NAME: Record<string, string> = { jvf: 'JVF', udm: 'UDM', jzm: 'ŽXML'
 const CAT: Record<string, string> = {
   ex: 'soubor', tc: 'soubor', mc: 'soubor', ms: 'mapa', kq: 'mapa', li: 'ui', pv: 'pv', sl: 'soubor', fl: 'soubor',
   fc: 'mapa', fp: 'mapa', ov: 'podklad', bm: 'podklad', tl: 'podklad', v3: '3d', th: 'ui', svg: 'ui', at: 'pv',
-  fe: 'soubor', fr: 'soubor', mm: 'mapa', lt: 'mapa',
+  fe: 'soubor', fr: 'soubor', mm: 'mapa', lt: 'mapa', cs: 'ui', fo: 'ui', fb: 'ui',
 };
+/** Odkud byla otevřena zpětná vazba. */
+const FB_VIA: Record<string, string> = { launcher: 'ze spouštěče', footer: 'z patičky', consent: 'ze souhlasové lišty', about: 'z O aplikaci' };
 const COLOR: Record<string, string> = {
   pv: 'var(--c-pv)', soubor: 'var(--c-soubor)', mapa: 'var(--c-mapa)', podklad: 'var(--c-podklad)', '3d': 'var(--c-3d)', ui: 'var(--c-ui)',
 };
@@ -143,10 +161,36 @@ function toVisits(data: StoredData): Visit[] {
       return { t: h * 3600 + m * 60 + s + plus * 86400, clock: ts.slice(11, 16), plus, code: p[0], a: p.slice(1) };
     });
     const d = new Date(d0);
-    visits.push({ id, dayIso: sv.day, day: `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`, tag: sv.tag, ev, tools: toolsOf(ev), ref: ev.find((e) => e.code === 'pv')?.a[1] ?? '', host: sv.host ?? '', prod: PRODUCTION_HOSTS.includes(sv.host ?? '') });
+    visits.push({ id, dayIso: sv.day, day: `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`, tag: sv.tag, ev, tools: toolsOf(ev), ref: ev.find((e) => e.code === 'pv')?.a[1] ?? '', host: sv.host ?? '', prod: PRODUCTION_HOSTS.includes(sv.host ?? ''), user: sv.user, geo: sv.geo });
   }
   // podle prvního času
-  return visits.sort((x, y) => x.dayIso.localeCompare(y.dayIso) || x.ev[0].t - y.ev[0].t);
+  visits.sort((x, y) => x.dayIso.localeCompare(y.dayIso) || x.ev[0].t - y.ev[0].t);
+  assignUserLabels(visits);
+  return visits;
+}
+
+/**
+ * ID uživatelů pro přehled: uživatelé seřazení podle prvního přístupu,
+ * číslovaní v rámci předpony kraje svého prvního přístupu (`PHA-1`, `PHA-2`,
+ * `HK-1`…). Deterministické z historie — stejný uživatel má vždy stejné ID.
+ * Předpokládá přístupy seřazené podle času.
+ */
+function assignUserLabels(visits: Visit[]): void {
+  const byUser = new Map<string, Visit[]>();
+  for (const v of visits) if (v.user) (byUser.get(v.user) ?? byUser.set(v.user, []).get(v.user)!).push(v);
+  const counters = new Map<string, number>();
+  for (const list of byUser.values()) {
+    const geo = list.find((v) => v.geo)?.geo;
+    const prefix = regionPrefix(geo);
+    const n = (counters.get(prefix) ?? 0) + 1;
+    counters.set(prefix, n);
+    const label = `${prefix}-${n}`;
+    list.forEach((v, i) => {
+      v.uLabel = label;
+      v.uNth = i + 1;
+      v.uTotal = list.length;
+    });
+  }
 }
 
 /** Popisek zdroje přístupu (`$direct` → „přímý přístup“). */
@@ -225,6 +269,9 @@ function describe(v: Visit): Row[] {
       case 'mm': label = 'Posun mapy'; small = `${a[1] ?? '?'}× · ${(a[0] ?? '').toUpperCase()}`; break;
       case 'lt': label = a[1] === 'on' ? 'Zapnuta vrstva' : 'Vypnuta vrstva'; small = `${a[0] ?? '?'} · ${a[2] === 'features' ? 'Přehled prvků' : 'panel vrstev'}`; break;
       case 'li': label = 'Klik na odkaz autora'; small = 'LinkedIn'; break;
+      case 'cs': label = a[0] === 'granted' ? 'Povoleno anonymní ID' : 'Odmítnuto anonymní ID'; small = 'souhlasová lišta'; break;
+      case 'fo': label = 'Otevřena zpětná vazba'; small = FB_VIA[a[0] ?? ''] ?? a[0] ?? ''; break;
+      case 'fb': label = 'Odeslána zpětná vazba'; small = a[0] && a[0] !== '-' ? '★'.repeat(+a[0] || 0) + ` ${a[0]}/5` : 'bez hodnocení'; break;
       case 'ex': label = 'Export do CAD (DXF)'; small = a[1] && a[1] !== '?' ? 'DXF ' + a[1] : (a[0] ?? 'jvf').toUpperCase(); break;
       case 'at': label = 'Aktivní čas'; small = a[0] + ' s'; bar = { s: Math.max(t0, e.t - +a[0]), e: e.t, kind: 'act' }; break;
       case 'v3': label = 'Čas ve 3D'; small = a[0] + ' s'; bar = { s: Math.max(t0, e.t - +a[0]), e: e.t, kind: 'v3d' }; break;
@@ -267,13 +314,14 @@ function buildStrip(rows: Row[], t0: number): string {
 
 /* ── Karty přístupů ─────────────────────────────────────────── */
 function renderDays(visits: Visit[]): Stats {
-  const stats: Stats = { visits: visits.length, own: 0, sample: 0, clicks: 0, active: 0, ext: 0 };
+  const stats: Stats = { visits: visits.length, users: 0, returning: 0, noId: 0, own: 0, sample: 0, clicks: 0, active: 0, ext: 0 };
   const days: Record<string, string[]> = {};
   visits.forEach((v) => {
     const rows = describe(v), t0 = v.ev[0].t, total = v.ev[v.ev.length - 1].t - t0;
     const act = v.ev.filter((e) => e.code === 'at').reduce((s, e) => s + (+e.a[0] || 0), 0);
     const v3 = v.ev.filter((e) => e.code === 'v3').reduce((s, e) => s + (+e.a[0] || 0), 0);
     const inter = rows.filter((r) => !['pv', 'at', 'v3'].includes(r.code));
+    if (!v.uLabel) stats.noId++;
     stats.own += v.ev.filter((e) => e.code === 'fl').length;
     stats.sample += v.ev.filter((e) => e.code === 'sl').length;
     stats.clicks += v.ev.filter((e) => e.code === 'fc').length;
@@ -298,7 +346,7 @@ function renderDays(visits: Visit[]): Stats {
           .join(' · ');
     const exts = v.ev.filter((e) => extentOf(e)).map((e) => ({ x: extentOf(e)!, t: e.clock + (e.plus ? ` (+${e.plus} d)` : '') }));
     const html = `<details class="card" data-vid="${esc(v.id)}">
-      <summary class="head"><span class="chev" aria-hidden="true"></span><span class="tag">${esc(v.day)} ${esc(v.tag)}</span>${v.prod ? '' : `<span class="envtag" title="${esc(v.host || 'neznámý host')}">preview</span>`}<span class="when">${esc(v.ev[0].clock)}</span>${exts.length ? '<span class="pin" title="Má extent">◆</span>' : ''}<span class="meta">${meta} · ${rows.length} událostí</span></summary>
+      <summary class="head"><span class="chev" aria-hidden="true"></span><span class="tag">${esc(v.day)} ${esc(v.tag)}</span>${v.uLabel ? `<button type="button" class="uchip" data-user="${esc(v.uLabel)}" title="${esc(`Uživatel ${v.uLabel} (${regionLabel(v.geo)}) · ${v.uNth}. přístup z ${v.uTotal} — kliknutím zobrazíte jen jeho přístupy`)}">${esc(v.uLabel)}</button>` : ''}${v.prod ? '' : `<span class="envtag" title="${esc(v.host || 'neznámý host')}">preview</span>`}<span class="when">${esc(v.ev[0].clock)}</span>${exts.length ? '<span class="pin" title="Má extent">◆</span>' : ''}<span class="meta">${meta} · ${rows.length} událostí</span></summary>
       <div class="cbody">
         ${only ? '' : `<div><div class="strip">${buildStrip(rows, t0)}</div><div class="ends"><span>+0:00</span><span>+${mmss(total)}</span></div></div>`}
         <ol class="ev">${list}</ol>
@@ -323,7 +371,7 @@ function renderDays(visits: Visit[]): Stats {
 }
 
 /* ── Stav: vybrané období ───────────────────────────────────── */
-const state: { data: StoredData | null; visits: Visit[]; sel: Sel | null; gran: Gran; typ: Set<Typ>; tool: Set<Tool>; zdroj: string; env: Set<Env> } = {
+const state: { data: StoredData | null; visits: Visit[]; sel: Sel | null; gran: Gran; typ: Set<Typ>; tool: Set<Tool>; zdroj: string; uzivatel: string; env: Set<Env> } = {
   data: null,
   visits: [],
   sel: null, // půlnoc UTC dnů, včetně
@@ -331,6 +379,7 @@ const state: { data: StoredData | null; visits: Visit[]; sel: Sel | null; gran: 
   typ: new Set(), // výchozí nic = všechny přístupy
   tool: new Set(), // výchozí nic = všechny nástroje
   zdroj: '', // text filtru „odkud přišli“ (část domény), prázdný = bez filtru
+  uzivatel: '', // ID uživatele (`HK-3`), prázdné = všichni
   env: new Set(['prod']), // výchozí jen produkce; aspoň jedno zapnuté
 };
 
@@ -346,10 +395,12 @@ const isZdroj = (v: Visit): boolean => {
   return q === DIRECT ? v.ref === '$direct' : refLabel(v.ref).toLowerCase().includes(q);
 };
 const isEnv = (v: Visit): boolean => state.env.has(v.prod ? 'prod' : 'preview');
+/** Uživatel: přesná shoda ID (bez ohledu na velikost písmen). */
+const isUzivatel = (v: Visit): boolean => !state.uzivatel.trim() || (v.uLabel ?? '').toLowerCase() === state.uzivatel.trim().toLowerCase();
 const envDefault = (): boolean => state.env.size === 1 && state.env.has('prod');
-/** Přístup projde všemi filtry (prostředí, typ, nástroj, zdroj). */
-const matches = (v: Visit): boolean => isEnv(v) && isTyp(v) && isTool(v) && isZdroj(v);
-const anyFilter = (): boolean => state.typ.size > 0 || state.tool.size > 0 || state.zdroj.trim() !== '' || !envDefault();
+/** Přístup projde všemi filtry (prostředí, typ, nástroj, zdroj, uživatel). */
+const matches = (v: Visit): boolean => isEnv(v) && isTyp(v) && isTool(v) && isZdroj(v) && isUzivatel(v);
+const anyFilter = (): boolean => state.typ.size > 0 || state.tool.size > 0 || state.zdroj.trim() !== '' || state.uzivatel.trim() !== '' || !envDefault();
 /** Popis prostředí: výchozí (jen produkce) prázdný. */
 const envDesc = (): string => (envDefault() ? '' : state.env.has('prod') ? 'včetně preview' : 'jen z preview');
 /** Popis filtru nástroje: „v JVF“, „v JVF nebo ŽXML“ (bez filtru prázdný). */
@@ -358,7 +409,8 @@ const zdrojDesc = (): string => {
   const q = state.zdroj.trim();
   return !q ? '' : q.toLowerCase() === DIRECT ? 'přímo (bez odkazu)' : `z „${q}“`;
 };
-const filterDesc = (): string => [typDesc(), toolDesc(), zdrojDesc(), envDesc()].filter(Boolean).join(' ');
+const uzivatelDesc = (): string => (state.uzivatel.trim() ? `uživatele ${state.uzivatel.trim().toUpperCase()}` : '');
+const filterDesc = (): string => [typDesc(), toolDesc(), zdrojDesc(), uzivatelDesc(), envDesc()].filter(Boolean).join(' ');
 const typDesc = (): string =>
   state.typ.size === 2 ? 's ukázkou nebo vlastními daty' : state.typ.has('ukazka') ? 's ukázkou' : state.typ.has('vlastni') ? 's vlastními daty' : '';
 const yearOf = (t: number): number => new Date(t).getUTCFullYear();
@@ -367,13 +419,16 @@ const yearOf = (t: number): number => new Date(t).getUTCFullYear();
 function renderStats(stats: Stats, inPeriod: number): void {
   const s = (n: number | string, l: string): string => `<div class="stat"><b>${n}</b><span>${l}</span></div>`;
   $('stats').innerHTML =
-    s(stats.visits, `${plural(stats.visits, 'přístup', 'přístupy', 'přístupů')} ${filterDesc()}`.trim()) + s(stats.own, 'vlastních souborů') + s(stats.sample, 'načtených ukázek') +
+    s(stats.visits, `${plural(stats.visits, 'přístup', 'přístupy', 'přístupů')} ${filterDesc()}`.trim()) +
+    s(stats.users, `${plural(stats.users, 'uživatel', 'uživatelé', 'uživatelů')} s anonymním ID`) + s(stats.returning, 'z nich vracejících se') +
+    s(stats.own, 'vlastních souborů') + s(stats.sample, 'načtených ukázek') +
     s(stats.ext, 'projektů s extentem') + s(stats.clicks, 'kliků na prvek') + s(Math.round(stats.active / 60) + ' min', 'aktivního času celkem');
   const hidden = inPeriod - stats.visits;
   const notes: string[] = [];
   if (hidden > 0) notes.push(`Filtry skrývají ${hidden} ${plural(hidden, 'přístup', 'přístupy', 'přístupů')}${state.sel ? ' ve vybraném období' : ''}.`);
   if (!state.typ.size) notes.push('Zobrazeny jsou i přístupy bez načtení ukázky nebo vlastních dat (jen otevření stránky, boti, náhledy odkazů apod.).');
   if (!state.env.has('preview')) notes.push('Přístupy z preview a localhostu ukáže přepínač Preview.');
+  if (stats.noId > 0) notes.push(`${stats.noId} ${plural(stats.noId, 'přístup je', 'přístupy jsou', 'přístupů je')} bez anonymního ID (bez souhlasu, nebo před jeho zavedením).`);
   $('skipped').textContent = notes.join(' ');
 }
 
@@ -552,6 +607,7 @@ function writeHash(): void {
   if (state.tool.size) parts.push(`nastroj=${TOOLS.filter((t) => state.tool.has(t)).join(',')}`);
   if (!envDefault()) parts.push(`prostredi=${ENVS.filter((e) => state.env.has(e)).join(',')}`);
   if (state.zdroj.trim()) parts.push(`zdroj=${encodeURIComponent(state.zdroj.trim())}`);
+  if (state.uzivatel.trim()) parts.push(`uzivatel=${encodeURIComponent(state.uzivatel.trim().toUpperCase())}`);
   try {
     history.replaceState(null, '', parts.length ? '#' + parts.join('&') : location.pathname + location.search);
   } catch {
@@ -625,6 +681,14 @@ function readHash(): Sel | null {
   }
   const input = document.getElementById('zdroj') as HTMLInputElement | null;
   if (input && input.value !== state.zdroj) input.value = state.zdroj;
+  const u = /uzivatel=([^&]*)/.exec(h);
+  try {
+    state.uzivatel = u ? decodeURIComponent(u[1]) : '';
+  } catch {
+    state.uzivatel = '';
+  }
+  const uInput = document.getElementById('uzivatel') as HTMLInputElement | null;
+  if (uInput && uInput.value !== state.uzivatel) uInput.value = state.uzivatel;
   const m = /od=(\d{4}-\d\d-\d\d)&do=(\d{4}-\d\d-\d\d)/.exec(h);
   if (!m) return null;
   const from = parseIso(m[1]), to = parseIso(m[2]);
@@ -635,7 +699,10 @@ function renderAll(): void {
   const inPeriod = state.visits.filter((v) => inSel(visitDay(v)));
   const vis = inPeriod.filter(matches);
   const stats = renderDays(vis);
+  stats.users = new Set(vis.map((v) => v.uLabel).filter(Boolean)).size;
+  stats.returning = new Set(vis.filter((v) => (v.uTotal ?? 0) > 1).map((v) => v.uLabel)).size;
   renderStats(stats, inPeriod.length);
+  renderFeedback();
   renderMap(vis);
   renderChart();
   document.querySelectorAll<HTMLButtonElement>('#typ button').forEach((b) => b.setAttribute('aria-pressed', String(state.typ.has(b.dataset.t as Typ))));
@@ -848,6 +915,19 @@ export function renderApp(data: StoredData): void {
         renderAll();
       }, 150);
     });
+    let uid: ReturnType<typeof setTimeout> | undefined;
+    $('uzivatel').addEventListener('input', (e) => {
+      clearTimeout(uid);
+      const value = (e.target as HTMLInputElement).value;
+      uid = setTimeout(() => setUzivatel(value), 150);
+    });
+    // Klik na čip uživatele v kartě přístupu = filtr na uživatele (čip je v <summary>).
+    $('days').addEventListener('click', (e) => {
+      const chip = (e.target as HTMLElement).closest<HTMLElement>('.uchip');
+      if (!chip) return;
+      e.preventDefault();
+      setUzivatel(chip.dataset.user ?? '');
+    });
     let tid: ReturnType<typeof setTimeout> | undefined;
     window.addEventListener('resize', () => {
       clearTimeout(tid);
@@ -855,7 +935,69 @@ export function renderApp(data: StoredData): void {
     });
   }
   renderZdrojList();
+  renderUzivatelList();
   renderAll();
+}
+
+/** Nastaví filtr uživatele (prázdné = všichni) a překreslí. */
+function setUzivatel(value: string): void {
+  state.uzivatel = value.trim();
+  const input = document.getElementById('uzivatel') as HTMLInputElement | null;
+  if (input && input.value !== state.uzivatel) input.value = state.uzivatel;
+  writeHash();
+  renderAll();
+}
+
+/** Našeptávač uživatelů: ID podle počtu přístupů. */
+function renderUzivatelList(): void {
+  const counts = new Map<string, { n: number; geo?: string }>();
+  state.visits.forEach((v) => {
+    if (!v.uLabel) return;
+    const c = counts.get(v.uLabel) ?? { n: 0, geo: v.geo };
+    c.n++;
+    counts.set(v.uLabel, c);
+  });
+  $('uzivatel-list').innerHTML = [...counts]
+    .sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'cs', { numeric: true }))
+    .map(([u, c]) => `<option value="${esc(u)}" label="${c.n} ${plural(c.n, 'přístup', 'přístupy', 'přístupů')} · ${esc(regionLabel(c.geo))}"></option>`)
+    .join('');
+}
+
+/* ── Zpětná vazba (PostHog Surveys) ─────────────────────────── */
+const feedbackDay = (f: StoredFeedback): number => parseIso(f.ts.slice(0, 10));
+
+/** Odpovědi ve vybraném období (a u vybraného uživatele), nejnovější nahoře. */
+function renderFeedback(): void {
+  const el = document.getElementById('feedback');
+  if (!el) return;
+  const byVisit = new Map(state.visits.map((v) => [v.id, v]));
+  const list = (state.data?.feedback ?? [])
+    .filter((f) => inSel(feedbackDay(f)))
+    .filter((f) => !state.uzivatel.trim() || (byVisit.get(f.visit)?.uLabel ?? '').toLowerCase() === state.uzivatel.trim().toLowerCase())
+    .slice()
+    .reverse();
+  const rated = list.filter((f) => f.rating !== null);
+  const avg = rated.length ? rated.reduce((s, f) => s + (f.rating ?? 0), 0) / rated.length : null;
+  $('feedback-h').textContent = `Zpětná vazba · ${list.length} ${plural(list.length, 'odpověď', 'odpovědi', 'odpovědí')}` +
+    (avg !== null ? ` · průměr ${avg.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} ★` : '');
+  if (!list.length) {
+    el.innerHTML = `<p class="note">Zatím žádná zpětná vazba${state.sel ? ' ve vybraném období' : ''}${state.uzivatel.trim() ? ' od tohoto uživatele' : ''}.</p>`;
+    return;
+  }
+  el.innerHTML = list
+    .map((f) => {
+      const v = byVisit.get(f.visit);
+      const stars = f.rating !== null ? `<span class="fb-stars" aria-label="${f.rating} z 5">${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</span>` : '<span class="fb-stars none">bez hodnocení</span>';
+      const d = new Date(feedbackDay(f));
+      const meta = [`${d.getUTCDate()}.${d.getUTCMonth() + 1}. ${f.ts.slice(11, 16)}`, (TOOL_NAME[f.mode] ?? f.mode) || '', PRODUCTION_HOSTS.includes(f.host) ? '' : 'preview'].filter(Boolean).join(' · ');
+      return `<article class="fb">
+        <header>${stars}<span class="fb-meta">${esc(meta)}</span>${v?.uLabel ? `<button type="button" class="uchip" data-user="${esc(v.uLabel)}" title="Zobrazit jen přístupy uživatele ${esc(v.uLabel)}">${esc(v.uLabel)}</button>` : ''}</header>
+        ${f.text ? `<p><b>Hodnocení:</b> ${esc(f.text)}</p>` : ''}
+        ${f.missing ? `<p><b>Chybí:</b> ${esc(f.missing)}</p>` : ''}
+        ${f.email ? `<p><b>Kontakt:</b> <a href="mailto:${esc(f.email)}">${esc(f.email)}</a></p>` : ''}
+      </article>`;
+    })
+    .join('');
 }
 
 /** Našeptávač zdrojů: domény podle počtu přístupů (všech, bez ohledu na filtry). */

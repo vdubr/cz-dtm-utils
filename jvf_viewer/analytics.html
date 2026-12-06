@@ -45,6 +45,8 @@
         <div class="controls">
           <input id="zdroj" class="zdroj" type="search" list="zdroj-list" placeholder="Odkud přišli…" autocomplete="off" spellcheck="false" aria-label="Filtr: odkud uživatel přišel (část domény, např. google; nebo „přímý přístup“)" />
           <datalist id="zdroj-list"></datalist>
+          <input id="uzivatel" class="zdroj" type="search" list="uzivatel-list" placeholder="Uživatel…" autocomplete="off" spellcheck="false" aria-label="Filtr: uživatel s anonymním ID (např. HK-3)" />
+          <datalist id="uzivatel-list"></datalist>
           <div class="gran" id="env" role="group" aria-label="Prostředí (produkční weby / preview a localhost; aspoň jedno zapnuté)">
             <button type="button" data-e="prod" aria-pressed="true">Produkce</button><button type="button" data-e="preview" aria-pressed="false">Preview</button>
           </div>
@@ -82,6 +84,11 @@
       <span><i class="bar" style="background:var(--active)"></i>aktivní čas</span>
       <span><i class="bar" style="background:var(--c-3d)"></i>čas ve 3D</span>
     </div>
+
+    <section class="block" aria-labelledby="feedback-h">
+      <h2 id="feedback-h">Zpětná vazba</h2>
+      <div id="feedback" class="fb-list"></div>
+    </section>
 
     <div id="days" class="wrap" style="gap:32px"></div>
 
