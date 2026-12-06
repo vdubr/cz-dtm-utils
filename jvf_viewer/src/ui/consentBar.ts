@@ -2,7 +2,7 @@
  * Souhlasová lišta (anonymní ID pro měření používání): „Ano“ = zapamatovat anonymní ID
  * prohlížeče (rozpoznání vracejícího se uživatele) na 12 měsíců, „Ne“ =
  * měření jako dosud. Po volbě se v obou případech otevře formulář zpětné
- * vazby. Obě volby jsou stejně výrazné. Ukáže se jen tam, kde se měří
+ * vazby. „Ano“ v primární barvě (rozhodnutí autora). Ukáže se jen tam, kde se měří
  * (produkce), a jen bez platné volby;
  * volbu jde změnit v O aplikaci (`openConsentBar`).
  */
@@ -29,7 +29,7 @@ function build(): HTMLElement {
       <span class="consent-state" data-cb="state"></span>
     </p>
     <div class="consent-actions">
-      <button type="button" class="btn btn-secondary consent-choice" data-cb="grant">Ano</button>
+      <button type="button" class="btn btn-primary consent-choice" data-cb="grant">Ano</button>
       <button type="button" class="btn btn-secondary consent-choice" data-cb="deny">Ne</button>
       <button type="button" class="consent-link" data-cb="about">Více v O aplikaci</button>
     </div>`;
