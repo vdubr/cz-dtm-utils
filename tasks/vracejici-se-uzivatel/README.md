@@ -115,3 +115,20 @@ na uživatele, přístupy jednoho uživatele pohromadě).
   uživatele; podstrčená odpověď API (vzor testů z vývoje `/analytics`:
   `page.route('https://eu.posthog.com/api/**')`).
 - Info modal a README odpovídají skutečnosti.
+
+## Rozhodnutí (T1, 2026-12-06)
+
+- **R2:** opt-in souhlasová lišta (`ui/consentBar.ts`) — „Povolit“ = anonymní
+  ID v `localStorage` (`persistence: 'localStorage'`, bez cookie), volba
+  `cz-dtm:measure-consent` platí **12 měsíců**; „Ne, děkuji“ = měření jako
+  dřív (`memory`). Změna volby v O aplikaci (odvolání = `reset()` + smazání `ph_*`).
+- **R3:** klíč přístupu = super vlastnost `visit_id` (UUID na načtení stránky),
+  starší data `distinct_id`; uživatel = `distinct_id` s `uid_persist=true`.
+- **/analytics:** ID uživatele = zkratka kraje prvního přístupu (GeoIP
+  `$geoip_subdivision_1_code`, `analytics-page/regions.ts`) + pořadí
+  (`HK-3`); zahraničí kód země, bez polohy `XX`. Čip v kartě, filtr
+  „Uživatel“ (hash `uzivatel=`), statistiky uživatelů / vracejících se.
+- **Navíc:** zpětná vazba přes PostHog Surveys (průzkum typu API
+  `01a24c40-598a-0000-ee4d-99b270140df3`), modál `ui/feedbackModal.ts`,
+  sekce Zpětná vazba v `/analytics`.
+- Identifikace odmítajících (fingerprinting) — výslovně zamítnuto.
