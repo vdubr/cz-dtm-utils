@@ -78,7 +78,7 @@ export interface AnalyticsEvents {
   /** Volba v souhlasové liště (anonymní ID prohlížeče). */
   consent: { choice: ConsentChoice };
   /** Otevření formuláře zpětné vazby. */
-  feedback_open: { via: 'launcher' | 'footer' | 'consent' | 'about' };
+  feedback_open: { via: 'launcher' | 'map' | 'consent' | 'about' };
 }
 
 /** Extent načtených dat (ohraničující obdélník) v S-JTSK, v celých metrech. */

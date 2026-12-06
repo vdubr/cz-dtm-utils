@@ -2,8 +2,8 @@
  * Modál „Zpětná vazba“ — hodnocení hvězdičkami 1–5, slovní hodnocení,
  * „Co vám v aplikaci chybí?“ a volitelný kontaktní e-mail. Odesílá se jako
  * odpověď průzkumu PostHog Surveys (`sendFeedback` v `analytics.ts`), jen
- * tam, kde se měří (produkce). Dostupné vždy: spouštěč nástrojů, patička
- * panelu, souhlasová lišta.
+ * tam, kde se měří (produkce). Dostupné vždy: tlačítko vpravo dole nad
+ * mapou, spouštěč nástrojů, O aplikaci, souhlasová lišta.
  */
 import { isMeasuring, sendFeedback, track, type AnalyticsEvents } from '../analytics.js';
 import { getAppMode } from '../state/appMode.js';
@@ -87,7 +87,11 @@ function build(): HTMLDivElement {
     email.setAttribute('aria-invalid', String(!emailOk()));
   };
 
+  // Náhled při najetí myší: hvězdička a všechny předchozí slabě vybarvené.
+  const preview = (n: number): void => stars.forEach((s, i) => s.classList.toggle('hover', i < n));
+  q('stars').addEventListener('mouseleave', () => preview(0));
   stars.forEach((s, i) => {
+    s.addEventListener('mouseenter', () => preview(i + 1));
     s.addEventListener('click', () => setRating(rating === i + 1 ? null : i + 1));
     s.addEventListener('keydown', (e) => {
       const cur = rating ?? 0;

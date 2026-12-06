@@ -186,9 +186,6 @@
           </div>
         </div>
         <footer class="panel-footer">
-          <button type="button" id="btn-feedback-footer" class="footer-feedback" title="Napsat zpětnou vazbu — hodnocení, co chybí, kontakt">
-            <span class="material-symbols-outlined" aria-hidden="true">rate_review</span>Zpětná vazba
-          </button>
           <div class="footer-text">
             Made by
             <a href="https://www.linkedin.com/in/vojtechdubrovsky/" target="_blank" rel="noopener noreferrer" class="linkedin-link" title="Vojtěch Dubrovský — LinkedIn">
@@ -322,6 +319,10 @@
             <button id="btn-zoom-out" class="basemap-bar-btn" type="button" title="Oddálit" aria-label="Oddálit"><span class="material-symbols-outlined" aria-hidden="true">remove</span></button>
           </div>
         </div>
+        <!-- Zpětná vazba vpravo dole nad mapou, ve 2D i 3D (ui/feedbackModal.ts). -->
+        <button type="button" id="btn-feedback" class="map-feedback-btn" title="Napsat zpětnou vazbu — hodnocení, co chybí, kontakt">
+          <span class="material-symbols-outlined" aria-hidden="true">rate_review</span><span class="map-feedback-label">Zpětná vazba</span>
+        </button>
         <canvas id="three-canvas" style="display:none"></canvas>
         <div id="bottom-toolbars" style="display:none">
           <button id="bottom-toolbars-toggle" class="btn btn-secondary toolbars-toggle" title="Skrýt/zobrazit ovládání"><span class="material-symbols-outlined">expand_more</span></button>

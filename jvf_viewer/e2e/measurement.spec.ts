@@ -42,9 +42,9 @@ const phKeys = (page: Page): Promise<string[]> =>
 test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
   test('bez testovacího režimu se lišta neukáže a zpětnou vazbu nejde odeslat', async ({ page }) => {
     await page.goto('./');
-    await expect(page.locator('#btn-feedback-footer')).toBeVisible();
+    await expect(page.locator('#btn-feedback')).toBeVisible();
     await expect(page.locator('#consent-bar')).toHaveCount(0);
-    await page.locator('#btn-feedback-footer').click();
+    await page.locator('#btn-feedback').click();
     const modal = page.locator('#feedback-modal');
     await expect(modal).toBeVisible();
     await expect(modal.locator('[data-fb="note"]')).toHaveText('Zpětnou vazbu lze odeslat jen na superjvf.cz.');
@@ -67,7 +67,7 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     expect(typeof pv.properties['visit_id']).toBe('string');
     // Volba platí — po novém načtení se lišta neukáže.
     await page.reload();
-    await expect(page.locator('#btn-feedback-footer')).toBeVisible();
+    await expect(page.locator('#btn-feedback')).toBeVisible();
     await expect(page.locator('#consent-bar')).toHaveCount(0);
   });
 
@@ -110,6 +110,13 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     await expect(modal).toBeVisible();
     const submit = modal.locator('[data-fb="submit"]');
     await expect(submit).toBeDisabled();
+
+    // Najetí myší: náhled — hvězdička a předchozí slabě (třída .hover), hodnocení beze změny.
+    await modal.locator('.feedback-star').nth(2).hover();
+    await expect(modal.locator('.feedback-star.hover')).toHaveCount(3);
+    await expect(modal.locator('.feedback-star.on')).toHaveCount(0);
+    await modal.locator('[data-fb="text"]').hover();
+    await expect(modal.locator('.feedback-star.hover')).toHaveCount(0);
 
     // Hvězdičky klávesnicí: →→→ = 3, ← = 2, klik na 4. hvězdu = 4.
     await modal.locator('.feedback-star').first().focus();

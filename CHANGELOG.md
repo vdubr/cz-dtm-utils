@@ -11,7 +11,7 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 > buildu vypnuté — `RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`).
 
 ### Přidáno
-- **Zpětná vazba** — formulář vždy po ruce (tlačítko v patičce panelu,
+- **Zpětná vazba** — formulář vždy po ruce (tlačítko vpravo dole nad mapou,
   ve spouštěči nástrojů, v O aplikaci a v souhlasové liště): hodnocení
   hvězdičkami 1–5, slovní hodnocení, co vám v aplikaci chybí a volitelně
   kontaktní e-mail.

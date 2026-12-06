@@ -104,7 +104,7 @@ const CAT: Record<string, string> = {
   fe: 'soubor', fr: 'soubor', mm: 'mapa', lt: 'mapa', cs: 'ui', fo: 'ui', fb: 'ui',
 };
 /** Odkud byla otevřena zpětná vazba. */
-const FB_VIA: Record<string, string> = { launcher: 'ze spouštěče', footer: 'z patičky', consent: 'ze souhlasové lišty', about: 'z O aplikaci' };
+const FB_VIA: Record<string, string> = { launcher: 'ze spouštěče', map: 'tlačítkem nad mapou', footer: 'z patičky', consent: 'ze souhlasové lišty', about: 'z O aplikaci' };
 const COLOR: Record<string, string> = {
   pv: 'var(--c-pv)', soubor: 'var(--c-soubor)', mapa: 'var(--c-mapa)', podklad: 'var(--c-podklad)', '3d': 'var(--c-3d)', ui: 'var(--c-ui)',
 };

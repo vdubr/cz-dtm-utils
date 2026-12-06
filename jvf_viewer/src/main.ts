@@ -276,7 +276,7 @@ injectSpeedInsights();
 initAnalytics();
 // Souhlas s anonymním ID (jen kde se měří, bez platné volby) a zpětná vazba.
 setupConsentBar();
-document.getElementById('btn-feedback-footer')?.addEventListener('click', () => openFeedbackModal('footer'));
+document.getElementById('btn-feedback')?.addEventListener('click', () => openFeedbackModal('map'));
 addMeasurementActions();
 onViewModeChange(trackViewMode);
 document.querySelector('.linkedin-link')?.addEventListener('click', () => track('linkedin_click', {}));
