@@ -523,11 +523,23 @@ ${when(DIALECTS, `
     <strong>Nikdy</strong> se neodesílají názvy vašich souborů, ID prvků,
     atributy ani údaje o parcelách. Jediný údaj o poloze je
     <strong>extent vlastních načtených dat</strong> (ne ukázek) — ohraničující
-    obdélník v S-JTSK zaokrouhlený na metry (žádné jednotlivé body ani geometrie). Měření
-    nepoužívá cookies ani
-    úložiště prohlížeče (každé otevření stránky je nový anonymní návštěvník),
-    nenahrává obrazovku ani kliknutí. Návštěvnost stránky měří i Vercel Web
-    Analytics (bez cookies).
+    obdélník v S-JTSK zaokrouhlený na metry (žádné jednotlivé body ani geometrie).
+    PostHog k návštěvě určuje přibližný <strong>kraj (nebo zemi) podle IP
+    adresy</strong>; samotná IP adresa se neukládá. Měření nepoužívá cookies,
+    nenahrává obrazovku ani kliknutí. Bez vašeho souhlasu nepoužívá ani úložiště
+    prohlížeče — každé otevření stránky je nový anonymní návštěvník.
+    <strong>Se souhlasem</strong> (lišta při první návštěvě) si aplikace
+    v úložišti prohlížeče pamatuje <strong>náhodné anonymní ID</strong> na
+    12 měsíců, abychom poznali, kolik lidí se vrací; nespojuje se s žádnými
+    osobními údaji a volbu můžete kdykoli změnit (tlačítko níže; odvolání ID
+    smaže). Návštěvnost stránky měří i Vercel Web Analytics (bez cookies).
+  </p>
+  <p>
+    <strong>Zpětná vazba</strong> (tlačítko v patičce panelu, ve spouštěči
+    nástrojů nebo zde) — hodnocení hvězdičkami, slovní hodnocení, co vám
+    chybí a volitelně kontaktní e-mail. Odesílá se do stejné služby (PostHog,
+    EU) spolu s nástrojem a verzí aplikace; e-mail jen pokud ho vyplníte,
+    a použije se jen k odpovědi.
   </p>
 
   <h3>Omezení</h3>

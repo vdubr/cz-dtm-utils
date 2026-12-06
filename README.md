@@ -241,9 +241,22 @@ Cloud EU (data stored in Frankfurt) next to Vercel Web Analytics:
   **extent of the user's own loaded data** (bounding box in S-JTSK, whole
   metres: `min_x`, `min_y`, `max_x`, `max_y` on `file_load`; not sent for the
   built-in demo samples) — no individual points or geometries.
-- **Privacy:** no cookies and no browser storage (every page load is a new
-  anonymous visitor), no autocapture, no session recording — hence no consent
-  banner.
+- **Privacy:** no cookies, no autocapture, no session recording. Without
+  consent no browser storage either (every page load is a new anonymous
+  visitor). A consent bar asks once (valid 12 months, can be changed in the
+  info modal) whether the app may remember a **random anonymous browser ID**
+  in `localStorage`, so returning users can be recognised; no `identify()`,
+  no personal data. Every event carries `visit_id` (one page load) and
+  `uid_persist`. PostHog derives an approximate region/country from the IP
+  address (GeoIP); the IP itself is not stored.
+- **Feedback:** an always-available form (star rating 1–5, free text, what is
+  missing, optional e-mail) sends a response to a PostHog Surveys API survey
+  (`survey sent`, own UI — no PostHog widget). Implemented in
+  [`jvf_viewer/src/ui/feedbackModal.ts`](./jvf_viewer/src/ui/feedbackModal.ts).
+- **Usage overview `/analytics`:** visits grouped per page load; users with
+  the anonymous ID are labelled by region of their first visit + sequence
+  number (`HK-3`) and can be filtered; feedback responses are listed with the
+  average rating.
 - **Where it runs:** only on the production host (`VITE_POSTHOG_HOSTS`), not on
   Vercel previews, localhost or in e2e tests. Without the public project key
   (`VITE_POSTHOG_KEY`, set in `jvf_viewer/.env.production`) everything is a

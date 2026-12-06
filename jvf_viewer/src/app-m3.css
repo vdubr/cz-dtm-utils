@@ -1521,3 +1521,106 @@ html, body {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* ===== Zpětná vazba a souhlas s měřením (ui/feedbackModal.ts, ui/consentBar.ts) ===== */
+/* Patička panelu: tlačítko Zpětná vazba nad textem „Made by". */
+.panel-footer { flex-direction: column; gap: 4px; }
+.footer-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font: 500 13px/20px var(--md-sys-typescale-font);
+  cursor: pointer;
+}
+.footer-feedback:hover { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); }
+.footer-feedback .material-symbols-outlined { font-size: 18px; }
+
+/* Souhlasová lišta — dole uprostřed nad mapou. */
+.consent-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  /* pod modály (1000) — formulář zpětné vazby otevřený z lišty je nad ní */
+  z-index: 900;
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 32px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 20px;
+  border-radius: var(--app-radius);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--md-sys-elevation-3);
+  font: 400 14px/20px var(--md-sys-typescale-font);
+}
+.consent-bar[hidden] { display: none; }
+.consent-text { flex: 1 1 320px; margin: 0; }
+.consent-state { color: var(--md-sys-color-on-surface-variant); }
+.consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.consent-link {
+  border: none;
+  background: none;
+  padding: 4px 6px;
+  color: var(--md-sys-color-primary);
+  font: 500 13px/20px var(--md-sys-typescale-font);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Tlačítka v O aplikaci (sekce Měření používání). */
+.info-measure-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+
+/* Modál zpětné vazby. */
+.feedback-dialog { width: min(520px, calc(100vw - 32px)); }
+.feedback-form { display: flex; flex-direction: column; gap: 16px; }
+.feedback-stars-field { border: none; margin: 0; padding: 0; }
+.feedback-stars-field legend { padding: 0; margin-bottom: 4px; font: 500 14px/20px var(--md-sys-typescale-font); }
+.feedback-stars { display: flex; gap: 4px; }
+.feedback-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-outline);
+  cursor: pointer;
+}
+.feedback-star .material-symbols-outlined { font-size: 32px; font-variation-settings: 'FILL' 0; }
+.feedback-star.on { color: #f5a623; }
+.feedback-star.on .material-symbols-outlined { font-variation-settings: 'FILL' 1; }
+.feedback-star:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
+.feedback-star:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
+.feedback-field { display: flex; flex-direction: column; gap: 6px; font: 500 14px/20px var(--md-sys-typescale-font); }
+.feedback-optional { font-weight: 400; color: var(--md-sys-color-on-surface-variant); }
+.feedback-field textarea,
+.feedback-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  font: 400 14px/20px var(--md-sys-typescale-font);
+  resize: vertical;
+}
+.feedback-field textarea:focus,
+.feedback-field input:focus { outline: 2px solid var(--md-sys-color-primary); border-color: transparent; }
+.feedback-field input[aria-invalid='true'] { border-color: var(--md-sys-color-error); }
+.feedback-note { margin: 0; color: var(--md-sys-color-error); }
+.feedback-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.feedback-thanks { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0 8px; text-align: center; }
+.feedback-thanks[hidden], .feedback-form[hidden] { display: none; }
+.feedback-thanks .material-symbols-outlined { font-size: 40px; color: var(--md-sys-color-primary); font-variation-settings: 'FILL' 1; }

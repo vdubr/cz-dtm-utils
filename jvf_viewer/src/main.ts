@@ -1,7 +1,9 @@
 import 'ol/ol.css';
 import { inject as injectAnalytics } from '@vercel/analytics';
 import { injectSpeedInsights } from '@vercel/speed-insights';
-import { initAnalytics, track, trackViewMode } from './analytics.js';
+import { initAnalytics, isMeasuring, track, trackViewMode } from './analytics.js';
+import { openConsentBar, setupConsentBar } from './ui/consentBar.js';
+import { openFeedbackModal } from './ui/feedbackModal.js';
 import { type JvfDtm, type ObjektovyTyp } from 'jvf-parser';
 import { runAllChecks } from 'jvf-topology';
 import { markDialectObjekty } from './map/dialectStyle.js';
@@ -211,6 +213,39 @@ setup3dToggle(olMap, () => currentObjekty);
 
 // Setup info modal (footer)
 setupInfoModal();
+
+/**
+ * V O aplikaci za odstavcem „Měření používání“: změna volby souhlasu (jen kde
+ * se měří) a zpětná vazba. Mimo `INFO_CONTENT_HTML` — ten sdílí i statická
+ * stránka /about, kde by tlačítka nefungovala.
+ */
+function addMeasurementActions(): void {
+  const body = document.getElementById('info-modal-body');
+  const h = [...(body?.querySelectorAll('h3') ?? [])].find((x) => x.textContent?.trim() === 'Měření používání');
+  const para = h?.nextElementSibling;
+  if (!para) return;
+  const box = document.createElement('div');
+  box.className = 'info-measure-actions';
+  const mk = (label: string, onClick: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn-outlined';
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  if (isMeasuring()) {
+    box.append(mk('Nastavení měření (anonymní ID)', () => {
+      document.getElementById('info-modal')!.style.display = 'none';
+      openConsentBar();
+    }));
+  }
+  box.append(mk('Napsat zpětnou vazbu', () => {
+    document.getElementById('info-modal')!.style.display = 'none';
+    openFeedbackModal('about');
+  }));
+  para.after(box);
+}
 setupLegendModal();
 setupSymbolLegendModal();
 
@@ -239,6 +274,10 @@ injectSpeedInsights();
 // Měření používání funkcí a času v aplikaci (PostHog EU, bez cookies) —
 // jen produkce s klíčem VITE_POSTHOG_KEY, viz analytics.ts.
 initAnalytics();
+// Souhlas s anonymním ID (jen kde se měří, bez platné volby) a zpětná vazba.
+setupConsentBar();
+document.getElementById('btn-feedback-footer')?.addEventListener('click', () => openFeedbackModal('footer'));
+addMeasurementActions();
 onViewModeChange(trackViewMode);
 document.querySelector('.linkedin-link')?.addEventListener('click', () => track('linkedin_click', {}));
 onMeasureActiveChange((on) => {

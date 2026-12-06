@@ -3,8 +3,16 @@
  * a jak dlouho se s aplikací pracuje.
  *
  * Soukromí:
- * - bez cookies a bez úložiště prohlížeče (`persistence: 'memory'` — každé
- *   načtení stránky je nový anonymní návštěvník), proto bez souhlasové lišty,
+ * - bez souhlasu bez cookies a bez úložiště prohlížeče (`persistence: 'memory'`
+ *   — každé načtení stránky je nový anonymní návštěvník); se souhlasem
+ *   ze souhlasové lišty (`ui/consentBar.ts`, `state/measureConsent.ts`)
+ *   anonymní ID prohlížeče v `localStorage` (12 měsíců) — rozpoznání
+ *   vracejícího se uživatele, žádné `identify()` ani osobní údaje,
+ * - každá událost nese `visit_id` (jedno načtení stránky) a `uid_persist`
+ *   (trvalé ID ano / ne) — přehled `/analytics` podle nich skládá přístupy
+ *   a uživatele,
+ * - zpětná vazba (`ui/feedbackModal.ts`) jde jako odpověď průzkumu PostHog
+ *   Surveys (`survey sent`, vlastní formulář — žádný widget PostHogu),
  * - bez autocapture, záznamu relací, heatmap a průzkumů — odesílají se jen
  *   události z katalogu níže s agregovanými vlastnostmi; nikdy názvy
  *   vlastních souborů, ID prvků, atributy ani údaje o parcelách. Jediná
@@ -18,6 +26,7 @@
  * no-op. PostHog se načítá líně, chyba měření aplikaci nikdy neovlivní.
  */
 import type { PostHog } from 'posthog-js';
+import { readConsent, writeConsent, type ConsentChoice } from './state/measureConsent.js';
 
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
 
@@ -66,6 +75,10 @@ export interface AnalyticsEvents {
   map_move: { view: View; count: number };
   /** Zapnutí / vypnutí vrstvy (objektového typu z katalogu, např. `BudovaPlocha`) — ne ID. */
   layer_toggle: { type: string; visible: boolean; via: 'layers' | 'features' };
+  /** Volba v souhlasové liště (anonymní ID prohlížeče). */
+  consent: { choice: ConsentChoice };
+  /** Otevření formuláře zpětné vazby. */
+  feedback_open: { via: 'launcher' | 'footer' | 'consent' | 'about' };
 }
 
 /** Extent načtených dat (ohraničující obdélník) v S-JTSK, v celých metrech. */
@@ -93,6 +106,108 @@ type Pending = [EventName, Record<string, unknown>, boolean];
 let client: PostHog | null = null;
 let enabled = false;
 const pending: Pending[] = [];
+/** Volání klienta čekající na načtení PostHogu (souhlas, zpětná vazba). */
+const pendingCalls: ((ph: PostHog) => void)[] = [];
+
+/** Identifikátor tohoto načtení stránky (přístupu) — u všech událostí jako `visit_id`. */
+const VISIT_ID = (() => {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+})();
+
+/** Měří se v tomto prostředí (produkční host, nebo testovací režim e2e)? */
+export function isMeasuring(): boolean {
+  return enabled;
+}
+
+/** Zavolá `fn` s klientem PostHogu hned, nebo po jeho načtení. */
+function withClient(fn: (ph: PostHog) => void): void {
+  if (!enabled) return;
+  if (client) {
+    try {
+      fn(client);
+    } catch {
+      // měření nesmí rozbít aplikaci
+    }
+  } else pendingCalls.push(fn);
+}
+
+/** Smaže stav PostHogu z `localStorage` (anonymní ID) — při odvolání souhlasu. */
+function clearStoredId(): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('ph_')) localStorage.removeItem(k);
+  } catch {
+    // úložiště není k dispozici
+  }
+}
+
+/**
+ * Uloží volbu ze souhlasové lišty a hned ji uplatní: souhlas = anonymní ID
+ * v `localStorage` (přepnutí persistence bez nové inicializace), odvolání =
+ * nové anonymní ID jen v paměti a smazání uloženého.
+ */
+export function applyConsent(choice: ConsentChoice): void {
+  writeConsent(choice);
+  withClient((ph) => {
+    if (choice === 'granted') {
+      ph.set_config({ persistence: 'localStorage' });
+      ph.register({ uid_persist: true });
+    } else {
+      ph.reset();
+      ph.set_config({ persistence: 'memory' });
+      clearStoredId();
+      ph.register({ visit_id: VISIT_ID, uid_persist: false });
+    }
+  });
+  if (choice === 'denied') clearStoredId();
+  track('consent', { choice });
+}
+
+/** ID průzkumu „Zpětná vazba superjvf“ v PostHog Surveys a jeho otázky (pořadí = formulář). */
+const FEEDBACK_SURVEY_ID = '01a24c40-598a-0000-ee4d-99b270140df3';
+const FEEDBACK_QUESTIONS = [
+  { id: 'ea08e889-4dfa-4a4d-8c2f-1beef8c5b2a8', question: 'Jak jste s aplikací spokojeni?' },
+  { id: 'b09f2a59-eac0-46ae-a88a-eb12c130610a', question: 'Slovní hodnocení' },
+  { id: '35be56d2-6a58-484c-8820-d5c9a3f74f7c', question: 'Co vám v aplikaci chybí?' },
+  { id: '106c6e3f-7b9e-46ca-be7f-6c645e94e893', question: 'Kontaktní e-mail (pokud chcete odpověď)' },
+] as const;
+
+export interface FeedbackAnswers {
+  /** Hodnocení 1–5, `null` = nevyplněno. */
+  rating: number | null;
+  text: string;
+  missing: string;
+  email: string;
+  /** Kontext: nástroj, verze aplikace, pohled. */
+  mode: string;
+  view: View;
+}
+
+/**
+ * Odešle zpětnou vazbu jako odpověď průzkumu (`survey sent`). PostHog
+ * událost frontuje a při výpadku sítě opakuje. `false` = neměří se
+ * (preview, localhost) — nic se neodeslalo.
+ */
+export function sendFeedback(a: FeedbackAnswers): boolean {
+  if (!enabled) return false;
+  const values = [a.rating === null ? '' : String(a.rating), a.text.trim(), a.missing.trim(), a.email.trim()];
+  const props: Record<string, unknown> = {
+    $survey_id: FEEDBACK_SURVEY_ID,
+    $survey_questions: FEEDBACK_QUESTIONS.map((q, i) => ({ id: q.id, question: q.question, response: values[i] || null })),
+    $survey_completed: true,
+    mode: a.mode,
+    view: a.view,
+    app_version: typeof __COMMIT_HASH__ === 'string' ? __COMMIT_HASH__ : '',
+  };
+  FEEDBACK_QUESTIONS.forEach((q, i) => {
+    if (values[i]) props[`$survey_response_${q.id}`] = i === 0 ? Number(values[i]) : values[i];
+  });
+  withClient((ph) => ph.capture('survey sent', props));
+  return true;
+}
 
 /** Velikost souboru jako hrubé pásmo (ne přesná hodnota). */
 export function sizeBucket(bytes: number): string {
@@ -207,11 +322,27 @@ function onVisibility(): void {
   }
 }
 
+/**
+ * Testovací režim e2e (jen vývojový server): `localStorage['cz-dtm:analytics-test'] = '1'`
+ * zapne měření s testovacím klíčem — požadavky na PostHog zachytí test
+ * (`page.route`), nic nejde do produkčního projektu.
+ */
+function e2eTestMode(): boolean {
+  if (!import.meta.env.DEV) return false;
+  try {
+    return localStorage.getItem('cz-dtm:analytics-test') === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** Spustí měření (volá se jednou při startu aplikace). */
 export function initAnalytics(): void {
+  const testMode = e2eTestMode();
   // Vite dosazuje jen zápis s tečkou (ne `env['…']`).
-  const key = import.meta.env.VITE_POSTHOG_KEY;
+  const key = testMode ? 'phc_e2e_test' : import.meta.env.VITE_POSTHOG_KEY;
   if (
+    !testMode &&
     !shouldEnableAnalytics({
       prod: import.meta.env.PROD,
       key,
@@ -229,11 +360,15 @@ export function initAnalytics(): void {
 
   import('posthog-js')
     .then(({ default: posthog }) => {
+      const granted = readConsent() === 'granted';
       posthog.init(key!, {
         api_host: POSTHOG_HOST,
-        // Bez cookies a localStorage — žádná souhlasová lišta.
-        persistence: 'memory',
+        // Bez souhlasu jen v paměti (každé načtení = nový anonymní návštěvník),
+        // se souhlasem anonymní ID v localStorage (bez cookie).
+        persistence: granted ? 'localStorage' : 'memory',
         person_profiles: 'never',
+        // e2e běží v headless prohlížeči, který PostHog jinak odfiltruje jako bota.
+        ...(testMode ? { opt_out_useragent_filter: true, request_batching: false, disable_compression: true } : {}),
         // Jen vlastní události z katalogu (+ zobrazení stránky).
         autocapture: false,
         capture_pageview: true,
@@ -252,7 +387,9 @@ export function initAnalytics(): void {
         advanced_disable_flags: true,
         mask_personal_data_properties: true,
       });
+      posthog.register({ visit_id: VISIT_ID, uid_persist: granted });
       client = posthog;
+      for (const fn of pendingCalls.splice(0)) fn(posthog);
       for (const [event, props, beacon] of pending.splice(0)) {
         posthog.capture(event, props, beacon ? { transport: 'sendBeacon' } : undefined);
       }
@@ -260,5 +397,6 @@ export function initAnalytics(): void {
     .catch(() => {
       enabled = false;
       pending.length = 0;
+      pendingCalls.length = 0;
     });
 }

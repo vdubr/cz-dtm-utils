@@ -11,6 +11,14 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 > buildu vypnuté — `RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`).
 
 ### Přidáno
+- **Zpětná vazba** — formulář vždy po ruce (tlačítko v patičce panelu,
+  ve spouštěči nástrojů, v O aplikaci a v souhlasové liště): hodnocení
+  hvězdičkami 1–5, slovní hodnocení, co vám v aplikaci chybí a volitelně
+  kontaktní e-mail.
+- **Dobrovolné anonymní ID prohlížeče** — lišta při první návštěvě se zeptá,
+  zda si aplikace smí pamatovat náhodné anonymní ID (na 12 měsíců, bez
+  osobních údajů), abychom poznali, kolik lidí se vrací; volbu jde kdykoli
+  změnit v O aplikaci. Bez souhlasu se měří jako dosud.
 - **Tři nástroje na jedné doméně: JVF (`/`), UDM (`/udm`), JŽM (`/jzm`)**
   — každý s vlastním názvem v hlavičce (JVF / UDM / JŽM Prohlížeč),
   titulkem stránky a barevným schématem Material 3 (JVF modrá, UDM
