@@ -82,6 +82,13 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 - **Kurzor „ruka" nad klikatelným prvkem** ve 2D mapě i ve 3D scéně —
   hned je vidět, že prvek jde kliknutím vybrat. Při měření, dotazu na
   parcelu a nastavování středu otáčení zůstává křížek.
+- **Více prvků v jednom místě** (2D i 3D) — klik do místa, kde leží víc
+  prvků přes sebe, otevře kartu „Prvky v tomto místě (N)" se značkou, typem,
+  ID a popisem každého prvku; najetí na řádek prvek zvýrazní, klik ho vybere
+  (Esc, klik mimo nebo posun mapy kartu zavře). Jeden prvek se vybere rovnou.
+- **Stavový řádek „Pod kurzorem"** u spodního okraje mapy průběžně vypisuje
+  všechny prvky pod kurzorem (stejné typy sloučené, např. „hranice budovy
+  ×2"). Ve 3D se nepočítají skryté vrstvy a prvky vyřazené filtrem.
 
 ### Změněno
 - **Prvek vybraný kliknutím v mapě se v Přehledu prvků posune nahoru**

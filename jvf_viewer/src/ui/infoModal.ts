@@ -330,7 +330,13 @@ ${when(DIALECTS, `
       a označí ho jako vybraný.
       <strong>Je-li panel „Přehled prvků" zavřený, klik na prvek v mapě ho
       automaticky otevře</strong> a prvek rovnou vybere (klik do prázdné plochy
-      nedělá nic). ZapisObjektu se
+      nedělá nic). <strong>Leží-li v místě kliku víc prvků přes sebe</strong>,
+      otevře se karta „Prvky v tomto místě" se seznamem (značka, typ, ID,
+      popis) — najetí na řádek prvek zvýrazní v mapě, klik ho vybere; Esc
+      nebo klik mimo kartu ji zavře. Všechny prvky pod kurzorem průběžně
+      vypisuje <strong>stavový řádek u spodního okraje mapy</strong>
+      („Pod kurzorem (3): …"; jen s myší, na dotykových zařízeních skrytý).
+      ZapisObjektu se
       v changeset souborech rozlišuje barevným badge
       (<strong>I</strong> zelená / <strong>U</strong> žlutá /
       <strong>D</strong> červená). Prvky bez přiděleného DTM ID (nové
