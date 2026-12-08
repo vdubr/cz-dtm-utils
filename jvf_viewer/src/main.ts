@@ -87,6 +87,7 @@ import {
 } from './viewer3d/threeScene.js';
 import { isEmpty, extend } from 'ol/extent.js';
 import { createEmpty } from 'ol/extent.js';
+import type { Pixel } from 'ol/pixel.js';
 import { projectExtents } from './state/projectExtents.js';  // extenty projektů (zoom, měření)
 
 // Current state — odvozený stav z kolekce projektů (state/projects.ts).
@@ -453,13 +454,12 @@ function ensureFeaturesPanelOpen(): void {
   track('features_panel', { via: 'map_click' });
 }
 
-// 2D: OL singleclick → forEachFeatureAtPixel hledá první feature s jvfElementName.
-olMap.on('singleclick', (evt) => {
-  // Během měření / dotazu na parcelu klik patří nástroji — prvky nevybírat.
-  if (isMeasureActive() || isParcelQueryActive()) return;
+// 2D: první klikatelný prvek (s jvfElementName + jvfObjectId) pod pixelem.
+// Sdílí klik i hover kurzoru — kurzor ukazuje přesně to, co jde vybrat.
+function findClickableFeatureAt(pixel: Pixel): { elementName: string; objectId: string } | null {
   let picked: { elementName: string; objectId: string } | null = null;
   olMap.forEachFeatureAtPixel(
-    evt.pixel,
+    pixel,
     (feat) => {
       const elementName = feat.get('jvfElementName');
       const objectId = feat.get('jvfObjectId');
@@ -473,6 +473,41 @@ olMap.on('singleclick', (evt) => {
     // prvku přebil klik na malý prvek při oddálení).
     { hitTolerance: 4, layerFilter: (layer) => !isJvfHaloLayer(layer) },
   );
+  return picked;
+}
+
+// 2D hover: nad klikatelným prvkem kurzor „ruka" (třída `feature-hover` na
+// cíli mapy, CSS v app-m3.css). Nástroje (měření, parcela) mají přednost —
+// jejich křížek je v CSS až za tímto pravidlem.
+const mapTargetEl = olMap.getTargetElement();
+let hoverPixel: Pixel | null = null;
+let hoverRaf: number | null = null;
+function setFeatureHover(on: boolean): void {
+  mapTargetEl?.classList.toggle('feature-hover', on);
+}
+olMap.on('pointermove', (evt) => {
+  if (evt.dragging || isMeasureActive() || isParcelQueryActive()) {
+    hoverPixel = null;
+    setFeatureHover(false);
+    return;
+  }
+  hoverPixel = evt.pixel;
+  if (hoverRaf !== null) return; // hit-test nejvýš jednou za snímek
+  hoverRaf = requestAnimationFrame(() => {
+    hoverRaf = null;
+    if (hoverPixel) setFeatureHover(findClickableFeatureAt(hoverPixel) !== null);
+  });
+});
+olMap.getViewport().addEventListener('pointerleave', () => {
+  hoverPixel = null;
+  setFeatureHover(false);
+});
+
+// 2D: OL singleclick → první klikatelný prvek pod kurzorem.
+olMap.on('singleclick', (evt) => {
+  // Během měření / dotazu na parcelu klik patří nástroji — prvky nevybírat.
+  if (isMeasureActive() || isParcelQueryActive()) return;
+  const picked = findClickableFeatureAt(evt.pixel);
   if (!picked) return;
   const { elementName, objectId } = picked;
   // Jen typ objektu z katalogu — ne ID ani atributy prvku.
@@ -499,6 +534,35 @@ const threeCanvas = document.getElementById('three-canvas') as HTMLCanvasElement
 // Ve 3D je klik jen krátké stisknutí (do 200 ms) bez tažení — otáčení
 // a posun scény nesmí vybírat prvky (viewer3d/quickClick.ts).
 if (threeCanvas) installQuickClick(threeCanvas);
+
+// 3D hover: nad klikatelným prvkem kurzor „ruka". Nástroje (měření, pivot,
+// parcela) nastavují plátnu inline `crosshair` — ten se nepřebíjí. Mimo prvek
+// a při tažení se inline kurzor maže, aby platilo CSS (`grab` / `:active`
+// `grabbing`). Raycast nejvýš jednou za snímek.
+let hover3d: { x: number; y: number } | null = null;
+let hover3dRaf: number | null = null;
+function setThreeCursor(pointer: boolean): void {
+  if (!threeCanvas || threeCanvas.style.cursor === 'crosshair') return;
+  if (pointer) threeCanvas.style.cursor = 'pointer';
+  else if (threeCanvas.style.cursor === 'pointer') threeCanvas.style.cursor = '';
+}
+threeCanvas?.addEventListener('pointermove', (e) => {
+  if (!getIs3dActive() || e.buttons !== 0 || isMeasureActive() || isParcelQueryActive()) {
+    hover3d = null;
+    setThreeCursor(false);
+    return;
+  }
+  hover3d = { x: e.clientX, y: e.clientY };
+  if (hover3dRaf !== null) return;
+  hover3dRaf = requestAnimationFrame(() => {
+    hover3dRaf = null;
+    if (hover3d) setThreeCursor(pickFeatureFromClient(hover3d.x, hover3d.y) !== null);
+  });
+});
+threeCanvas?.addEventListener('pointerleave', () => {
+  hover3d = null;
+  setThreeCursor(false);
+});
 threeCanvas?.addEventListener('click', (e) => {
   if (!getIs3dActive()) return;
   if (!isQuickClick(e)) return;

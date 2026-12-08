@@ -79,6 +79,9 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   modelu (UDM, znaky SŽ): symboly UDM z knihovny ČKZ jako bloky, popisy
   a názvy jako texty (výšky dle UDM pro 1:500) a atributy objektů v XDATA
   „UDM".
+- **Kurzor „ruka" nad klikatelným prvkem** ve 2D mapě i ve 3D scéně —
+  hned je vidět, že prvek jde kliknutím vybrat. Při měření, dotazu na
+  parcelu a nastavování středu otáčení zůstává křížek.
 
 ### Změněno
 - **Dialekty JVF DTM jako registr** (revize UDM / DTM) — UDM i ŽXML jsou
@@ -96,6 +99,9 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   objekty ZPSUDM a H3D.
 
 ### Opraveno
+- **Křížek kurzoru ve 2D mapě při měření a dotazu na parcelu** — styl
+  OpenLayers (`.ol-viewport canvas { all: unset }`) ho přebíjel, takže
+  zůstával běžný kurzor.
 - **Široké značky SŽ ve 3D** (tabulky návěstidel s ramenem) mají velikost
   podle šířky (`Size type="width"` v SLD), ne 5× větší.
 - **Legenda znaků jen v UDM a JŽM** — při přepnutí nástroje nebo verze se

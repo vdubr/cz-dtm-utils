@@ -1192,8 +1192,13 @@ html, body {
 .map-tools .measure-btn:focus-visible { outline: 3px solid var(--md-sys-color-secondary); outline-offset: -3px; }
 .map-tools .measure-btn .material-symbols-outlined { font-size: 20px; }
 .map-tools .measure-btn.active { color: var(--md-sys-color-primary); }
-.measure-active canvas,
-.parcel-active canvas { cursor: crosshair; }
+/* Kurzory 2D mapy. `.ol-viewport` v selektoru je nutné: ol.css má
+   `.ol-viewport canvas { all: unset }` se stejnou specificitou a načítá se
+   později, takže bez něj by se kurzor neuplatnil. Ruka nad klikatelným
+   prvkem (main.ts, hover 2D); křížek nástrojů je až za ní, má přednost. */
+.feature-hover .ol-viewport canvas { cursor: pointer; }
+.measure-active .ol-viewport canvas,
+.parcel-active .ol-viewport canvas { cursor: crosshair; }
 
 .measure-card {
   position: absolute;
