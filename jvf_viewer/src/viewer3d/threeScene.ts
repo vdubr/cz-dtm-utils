@@ -1610,21 +1610,51 @@ export function pickFeatureFromClient(
   clientX: number,
   clientY: number,
 ): { elementName: string; objectId: string } | null {
+  return pickFeaturesFromClient(clientX, clientY, 1)[0] ?? null;
+}
+
+/** Je objekt i všichni jeho předci viditelní? (Raycaster skryté objekty nevynechá.) */
+function isShownInScene(obj: THREE.Object3D): boolean {
+  for (let cur: THREE.Object3D | null = obj; cur; cur = cur.parent) {
+    if (!cur.visible) return false;
+  }
+  return true;
+}
+
+/**
+ * Všechny prvky pod bodem obrazovky, od nejbližšího ke kameře, bez duplicit
+ * (jeden prvek má ve scéně víc objektů — linie, body, sprity). Skryté vrstvy
+ * a prvky vyřazené filtrem se vynechají.
+ */
+export function pickFeaturesFromClient(
+  clientX: number,
+  clientY: number,
+  limit = 50,
+): { elementName: string; objectId: string }[] {
   const hits = raycastDataObjectsFromClient(clientX, clientY);
-  if (!hits) return null;
+  if (!hits) return [];
+  const out: { elementName: string; objectId: string }[] = [];
+  const seen = new Set<string>();
   for (const hit of hits) {
+    if (!isShownInScene(hit.object)) continue;
     // Prošplhej po předcích, dokud nenajdeš jvfObjectId (sprity/podelementy ho nemusí mít)
     let cur: THREE.Object3D | null = hit.object;
     while (cur) {
       const objectId = cur.userData['jvfObjectId'];
       const elementName = cur.userData[DATA_TAG];
       if (typeof objectId === 'string' && objectId && typeof elementName === 'string') {
-        return { elementName, objectId };
+        const key = `${elementName}\u0000${objectId}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({ elementName, objectId });
+          if (out.length >= limit) return out;
+        }
+        break;
       }
       cur = cur.parent;
     }
   }
-  return null;
+  return out;
 }
 
 export function zoom3d(direction: 'in' | 'out'): void {

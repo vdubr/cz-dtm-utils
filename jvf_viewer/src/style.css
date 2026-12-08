@@ -586,7 +586,7 @@ html, body {
 /* ===== Bottom toolbars (3D nav + z-exag) ===== */
 #bottom-toolbars {
   position: absolute;
-  bottom: 12px;
+  bottom: calc(12px + var(--hover-status-h, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -868,7 +868,7 @@ html, body {
 }
 
 .ol-attribution {
-  bottom: 6px !important;
+  bottom: calc(6px + var(--hover-status-h, 0px)) !important;
   right: 6px !important;
   font-size: 10px !important;
 }

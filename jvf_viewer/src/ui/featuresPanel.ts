@@ -290,6 +290,24 @@ export function reapplyActiveFeatureHighlight(): void {
 }
 
 /**
+ * Vrátí zvýraznění v mapě na prvek vybraný v panelu — **bez zoomu** (nic
+ * vybráno → zvýraznění zruší). Pro dočasná zvýraznění, např. při najetí na
+ * řádek výběrové karty „Prvky v tomto místě".
+ */
+export function restoreActiveHighlight(): void {
+  if (getIs3dActive()) {
+    if (activeTarget) highlightThreeFeature(activeTarget.elementName, activeTarget.objectId);
+    else clearThreeHighlight();
+    return;
+  }
+  const feature = activeTarget && getJvfLayers
+    ? findFeature(getJvfLayers(), activeTarget.elementName, activeTarget.objectId)
+    : null;
+  if (feature) highlightFeature(feature);
+  else clearHighlight();
+}
+
+/**
  * Vytáhne Z-souřadnice (nadmořské výšky) ze všech geometrií záznamu. Z je
  * 3. složka souřadnic (index i+2) u geometrií s `srsDimension >= 3`. Plochy
  * mají dvojí geometrii (2D Polygon + 3D MultiCurve) — Polygon je obvykle 2D,
@@ -797,8 +815,17 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
     if (detailEl?.classList.contains('feature-detail')) {
       (detailEl as HTMLElement).style.display = '';
     }
+    // Vybraný řádek nahoru seznamu, hned pod přišpendlenou hlavičku své
+    // kategorie (ta by ho jinak zakryla); detail se rozbalí pod ním.
     // Vlastní animace max 300 ms (smooth scrollIntoView trval přes sekundu).
-    scrollIntoViewFast(list, row);
+    let header = row.previousElementSibling;
+    while (header && !header.classList.contains('feature-group-header')) {
+      header = header.previousElementSibling;
+    }
+    scrollIntoViewFast(list, row, {
+      align: 'start',
+      offsetTop: (header as HTMLElement | null)?.offsetHeight ?? 0,
+    });
   }
 }
 

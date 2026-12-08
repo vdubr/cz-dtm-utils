@@ -324,11 +324,19 @@ ${when(DIALECTS, `
       (např. <code>KritickaTI</code>, <code>NeuplnaData</code>) se kód
       <code>0</code>/<code>1</code> přeloží na <code>ne</code>/<code>ano</code>.
       Funguje to i opačně:
-      klik na prvek v mapě (2D i 3D) se synchronně promítne do panelu — rozbalí
-      jeho skupinu, scrollne na řádek a označí ho jako vybraný.
+      klik na prvek v mapě (2D i 3D; nad klikatelným prvkem se kurzor změní
+      na ruku) se synchronně promítne do panelu — rozbalí
+      jeho skupinu, posune řádek nahoru seznamu (pod hlavičku kategorie)
+      a označí ho jako vybraný.
       <strong>Je-li panel „Přehled prvků" zavřený, klik na prvek v mapě ho
       automaticky otevře</strong> a prvek rovnou vybere (klik do prázdné plochy
-      nedělá nic). ZapisObjektu se
+      nedělá nic). <strong>Leží-li v místě kliku víc prvků přes sebe</strong>,
+      otevře se karta „Prvky v tomto místě" se seznamem (značka, typ, ID,
+      popis) — najetí na řádek prvek zvýrazní v mapě, klik ho vybere; Esc
+      nebo klik mimo kartu ji zavře. Všechny prvky pod kurzorem průběžně
+      vypisuje <strong>stavový řádek u spodního okraje mapy</strong>
+      („Pod kurzorem (3): …"; jen s myší, na dotykových zařízeních skrytý).
+      ZapisObjektu se
       v changeset souborech rozlišuje barevným badge
       (<strong>I</strong> zelená / <strong>U</strong> žlutá /
       <strong>D</strong> červená). Prvky bez přiděleného DTM ID (nové
