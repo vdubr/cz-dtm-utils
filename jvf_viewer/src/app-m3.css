@@ -1521,3 +1521,174 @@ html, body {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* ===== Zpětná vazba a souhlas s měřením (ui/feedbackModal.ts, ui/consentBar.ts) ===== */
+/* Tlačítko Zpětná vazba vpravo dole nad mapou (nad atribucí mapy); styl jako
+   tlačítko měření vlevo dole (.map-tools .measure-btn). */
+.map-feedback-btn {
+  position: absolute;
+  right: 12px;
+  bottom: calc(28px + var(--hover-status-h, 0px));
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border: none;
+  border-radius: var(--app-radius);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface-variant);
+  box-shadow: var(--md-sys-elevation-2, 0 2px 8px rgba(0, 0, 0, 0.18));
+  font: 500 14px/20px var(--md-sys-typescale-font);
+  cursor: pointer;
+}
+.map-feedback-btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container-lowest)); color: var(--md-sys-color-primary); }
+.map-feedback-btn[hidden] { display: none; }
+.map-feedback-btn:focus-visible { outline: 3px solid var(--md-sys-color-secondary); outline-offset: -3px; }
+.map-feedback-btn .material-symbols-outlined { font-size: 20px; }
+/* Ve 3D nad spodní lištou ovládání (#bottom-toolbars, ui/toggle3d.ts); sbalená
+   lišta má jen přepínač uprostřed — pak tlačítko zůstává dole. */
+:has(> #bottom-toolbars[style*='flex']:not(.collapsed)) > .map-feedback-btn { bottom: calc(84px + var(--hover-status-h, 0px)); }
+/* Na úzké obrazovce jen ikona. */
+@media (max-width: 640px) {
+  :has(> #bottom-toolbars[style*='flex']:not(.collapsed)) > .map-feedback-btn { bottom: calc(140px + var(--hover-status-h, 0px)); }
+  .map-feedback-btn { width: 44px; padding: 0; justify-content: center; }
+  .map-feedback-label { display: none; }
+}
+
+/* Souhlasová lišta — dole uprostřed plochy mapy (#map-area). */
+.consent-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + var(--hover-status-h, 0px));
+  /* pod modály (1000) — formulář zpětné vazby otevřený z lišty je nad ní */
+  z-index: 900;
+  transform: translateX(-50%);
+  width: min(960px, calc(100% - 32px));
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 20px;
+  border-radius: var(--app-radius);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--md-sys-elevation-3);
+  font: 400 14px/20px var(--md-sys-typescale-font);
+}
+.consent-bar[hidden] { display: none; }
+/* Panáček v helmě („na aplikaci se pracuje") vlevo od textu. */
+.consent-icon {
+  flex: 0 0 auto;
+  font-size: 40px;
+  font-variation-settings: 'opsz' 24;
+  color: var(--md-sys-color-primary);
+}
+/* Dokud je lišta vidět, tlačítko Zpětná vazba se schová (lišta k ní stejně vede, nepřekrývají se). */
+#map-area:has(> #consent-bar:not([hidden])) .map-feedback-btn { visibility: hidden; }
+.consent-body { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.consent-text { margin: 0; }
+.consent-title { display: block; }
+.consent-links { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.consent-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--md-sys-color-primary);
+  font: 500 14px/20px var(--md-sys-typescale-font);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.consent-link:hover { text-decoration-thickness: 2px; }
+.consent-link:focus-visible { outline: 2px solid var(--md-sys-color-secondary); outline-offset: 2px; border-radius: 2px; }
+.consent-detail {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+  font: 400 13px/18px var(--md-sys-typescale-font);
+}
+.consent-detail[hidden] { display: none; }
+.consent-detail ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+/* Ikona drží nahoře u nadpisu i při rozbaleném detailu. */
+.consent-bar > .consent-icon { align-self: flex-start; }
+.consent-state { color: var(--md-sys-color-on-surface-variant); }
+.consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.consent-choice { min-width: 88px; }
+
+/* Tlačítka v O aplikaci (sekce Měření používání). */
+.info-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: -4px 0 8px;
+}
+.info-quick-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font: 500 13px/20px var(--md-sys-typescale-font);
+  cursor: pointer;
+}
+.info-quick-action:hover { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); }
+.info-quick-action:focus-visible { outline: 2px solid var(--md-sys-color-secondary); outline-offset: 1px; }
+.info-quick-action .material-symbols-outlined { font-size: 18px; }
+
+/* Modál zpětné vazby. */
+.feedback-dialog { width: min(520px, calc(100vw - 32px)); }
+.feedback-form { display: flex; flex-direction: column; gap: 16px; }
+.feedback-stars-field { border: none; margin: 0; padding: 0; }
+.feedback-stars-field legend { padding: 0; margin-bottom: 4px; font: 500 14px/20px var(--md-sys-typescale-font); }
+.feedback-stars { display: flex; gap: 4px; }
+.feedback-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-outline);
+  cursor: pointer;
+}
+.feedback-star .material-symbols-outlined { font-size: 32px; font-variation-settings: 'FILL' 0; }
+.feedback-star.on { color: #f5a623; }
+.feedback-star.on .material-symbols-outlined { font-variation-settings: 'FILL' 1; }
+/* Náhled při najetí myší (třída .hover z ui/feedbackModal.ts): slabší vybarvení. */
+.feedback-star.hover:not(.on) { color: color-mix(in srgb, #f5a623 45%, transparent); }
+.feedback-star.hover .material-symbols-outlined { font-variation-settings: 'FILL' 1; }
+.feedback-star:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
+.feedback-star:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
+.feedback-field { display: flex; flex-direction: column; gap: 6px; font: 500 14px/20px var(--md-sys-typescale-font); }
+.feedback-optional { font-weight: 400; color: var(--md-sys-color-on-surface-variant); }
+.feedback-field textarea,
+.feedback-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  font: 400 14px/20px var(--md-sys-typescale-font);
+  resize: vertical;
+}
+.feedback-field textarea:focus,
+.feedback-field input:focus { outline: 2px solid var(--md-sys-color-primary); border-color: transparent; }
+.feedback-field input[aria-invalid='true'] { border-color: var(--md-sys-color-error); }
+.feedback-note { margin: 0; color: var(--md-sys-color-error); }
+.feedback-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.feedback-thanks { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0 8px; text-align: center; }
+.feedback-thanks[hidden], .feedback-form[hidden] { display: none; }
+.feedback-thanks .material-symbols-outlined { font-size: 40px; color: var(--md-sys-color-primary); font-variation-settings: 'FILL' 1; }

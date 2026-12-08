@@ -1,7 +1,10 @@
 import 'ol/ol.css';
 import { inject as injectAnalytics } from '@vercel/analytics';
 import { injectSpeedInsights } from '@vercel/speed-insights';
-import { initAnalytics, track, trackViewMode } from './analytics.js';
+import { initAnalytics, isMeasuring, track, trackViewMode } from './analytics.js';
+import { openConsentBar, setupConsentBar } from './ui/consentBar.js';
+import { openFeedbackModal } from './ui/feedbackModal.js';
+import { hasSentFeedback } from './state/feedbackSent.js';
 import { type JvfDtm, type ObjektovyTyp } from 'jvf-parser';
 import { runAllChecks } from 'jvf-topology';
 import { markDialectObjekty } from './map/dialectStyle.js';
@@ -211,6 +214,40 @@ setup3dToggle(olMap, () => currentObjekty);
 
 // Setup info modal (footer)
 setupInfoModal();
+
+/**
+ * V O aplikaci za odstavcem „Měření používání“: změna volby souhlasu (jen kde
+ * se měří) a zpětná vazba. Mimo `INFO_CONTENT_HTML` — ten sdílí i statická
+ * stránka /about, kde by tlačítka nefungovala.
+ */
+// Nenápadné odkazy úplně nahoře v O aplikaci (nastavení měření, zpětná vazba).
+function addMeasurementActions(): void {
+  const body = document.getElementById('info-modal-body');
+  if (!body) return;
+  const box = document.createElement('div');
+  box.className = 'info-quick-actions';
+  const mk = (icon: string, label: string, title: string, onClick: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'info-quick-action';
+    b.title = title;
+    b.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span>`;
+    b.append(label);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  if (isMeasuring()) {
+    box.append(mk('tune', 'Nastavení měření', 'Změnit volbu: Povolit / Pouze anonymně (anonymní ID)', () => {
+      document.getElementById('info-modal')!.style.display = 'none';
+      openConsentBar();
+    }));
+  }
+  box.append(mk('rate_review', 'Zpětná vazba', 'Napsat zpětnou vazbu', () => {
+    document.getElementById('info-modal')!.style.display = 'none';
+    openFeedbackModal('about');
+  }));
+  body.prepend(box);
+}
 setupLegendModal();
 setupSymbolLegendModal();
 
@@ -239,6 +276,18 @@ injectSpeedInsights();
 // Měření používání funkcí a času v aplikaci (PostHog EU, bez cookies) —
 // jen produkce s klíčem VITE_POSTHOG_KEY, viz analytics.ts.
 initAnalytics();
+// Souhlas s anonymním ID (jen kde se měří, bez platné volby) a zpětná vazba.
+setupConsentBar();
+// Tlačítko Zpětná vazba nad mapou: kdo už odpověděl, tomu se neukáže;
+// ostatním zmizí po 2 minutách (ve spouštěči a v O aplikaci zůstává).
+const FEEDBACK_BTN_MS = 2 * 60_000;
+const btnMapFeedback = document.getElementById('btn-feedback');
+btnMapFeedback?.addEventListener('click', () => openFeedbackModal('map'));
+if (btnMapFeedback) {
+  if (hasSentFeedback()) btnMapFeedback.hidden = true;
+  else setTimeout(() => (btnMapFeedback.hidden = true), FEEDBACK_BTN_MS);
+}
+addMeasurementActions();
 onViewModeChange(trackViewMode);
 document.querySelector('.linkedin-link')?.addEventListener('click', () => track('linkedin_click', {}));
 onMeasureActiveChange((on) => {

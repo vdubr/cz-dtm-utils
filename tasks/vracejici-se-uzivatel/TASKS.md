@@ -8,7 +8,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — Upřesnit s uživatelem** — README „Otevřené otázky“ 1–4
+- [x] **T1 — Upřesnit s uživatelem** — README „Otevřené otázky“ 1–4
   - Zeptat se na souhlas (lišta / oprávněný zájem / cookieless režim PostHogu),
     dobu platnosti ID, úložiště a co ukazovat v `/analytics`. Ověřit volby
     posthog-js v dokumentaci PostHogu (MCP `docs-search`). Odpovědi zapsat do
@@ -16,7 +16,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Závislosti:** žádné. **Akceptace:** README má rozhodnuté R2 a R3, otázky
     zodpovězené. **Bez toho nepokračovat.**
 
-- [ ] **T2 — Viewer: trvalé anonymní ID + klíč přístupu** — README R1–R3, „Implementace / Viewer“
+- [x] **T2 — Viewer: trvalé anonymní ID + klíč přístupu** — README R1–R3, „Implementace / Viewer“
   - `jvf_viewer/src/analytics.ts:189–211`: persistence dle R2, klíč přístupu
     (`visit_id` / `$session_id`) u všech událostí, bez `identify()`.
   - **Závislosti:** T1. **Akceptace:** dvě načtení ve stejném prohlížeči → stejné
@@ -24,13 +24,13 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     (je-li opt-in) žádná cookie / `ph_*` v úložišti. Ověřeno zachycením požadavků,
     ne v produkčním projektu.
 
-- [ ] **T3 — Souhlasová lišta** (jen pokud T1 rozhodne opt-in) — README R2
+- [x] **T3 — Souhlasová lišta** (jen pokud T1 rozhodne opt-in) — README R2
   - `jvf_viewer/src/ui/consentBar.ts` (M3 styl), volba v `localStorage`, možnost
     změnit volbu později (O aplikaci / patička).
   - **Závislosti:** T1, T2. **Akceptace:** lišta se ukáže jen jednou, „Odmítnout“
     = měření jako dnes, „Povolit“ = trvalé ID; volbu jde změnit.
 
-- [ ] **T4 — `/analytics`: přístupy podle klíče přístupu + uživatelé** — README R3, R4
+- [x] **T4 — `/analytics`: přístupy podle klíče přístupu + uživatelé** — README R3, R4
   - `analytics-page/sync.ts`: stahovat ID uživatele a klíč přístupu, seskupovat
     přístupy podle klíče přístupu; staré záznamy (bez ID) beze změny; nová verze
     úložiště (`store.ts`).
@@ -41,7 +41,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     přístupech) se ukáže 1 vracející se uživatel se 2 přístupy; stará data se
     zobrazí jako dnes; typecheck, lint, build zelené.
 
-- [ ] **T5 — Texty: info modal, README, CHANGELOG** — README R5 (CLAUDE.md pravidlo!)
+- [x] **T5 — Texty: info modal, README, CHANGELOG** — README R5 (CLAUDE.md pravidlo!)
   - `jvf_viewer/src/ui/infoModal.ts:497–515` („Měření používání“ — přestat
     slibovat „bez cookies“, popsat nové chování a souhlas), `README.md:242–244`,
     hlavička `analytics.ts:5–7`, `CHANGELOG.md` `[Unreleased]` → Změněno.

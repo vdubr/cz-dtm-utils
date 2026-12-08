@@ -13,6 +13,7 @@ import { ensureAppModeForFile } from './appModeSwitch.js';
 import { getAppMode } from '../state/appMode.js';
 import { clearProjects, getProjects } from '../state/projects.js';
 import { extentProps, sizeBucket, track } from '../analytics.js';
+import { readConsent } from '../state/measureConsent.js';
 import { projectExtents } from '../state/projectExtents.js';
 
 /**
@@ -82,7 +83,8 @@ function escapeHtml(s: string): string {
  */
 function loadedExtent(data: JvfDtm): ReturnType<typeof extentProps> {
   const project = getProjects().find((p) => p.dtm === data);
-  return extentProps(project ? projectExtents.get(project.id) : undefined);
+  // Bez povoleného anonymního ID jen zaokrouhleně na 1 km (souhlasová lišta).
+  return extentProps(project ? projectExtents.get(project.id) : undefined, readConsent() !== 'granted');
 }
 
 /** Přidat soubor k načteným projektům, nebo jimi nahradit všechny načtené. */
@@ -176,7 +178,7 @@ export function loadJvfFile(
         const res = await ingestXml(e.target?.result as string, file.name, mode, onLoad, onErrorProtocol);
         if (!res) return;
         used = res.mode;
-        // Bez názvu souboru — režim, verze, hrubá velikost a extent dat (S-JTSK, metry).
+        // Bez názvu souboru — režim, verze, hrubá velikost a extent dat (S-JTSK; metry se souhlasem, jinak 1 km).
         track('file_load', {
           mode: getAppMode(),
           version: res.data.verze,

@@ -27,6 +27,7 @@ import {
 import { getProjectCount } from '../state/projects.js';
 import { showConfirm } from './confirmModal.js';
 import { openInfoModal } from './infoModal.js';
+import { openFeedbackModal } from './feedbackModal.js';
 import { track } from '../analytics.js';
 
 function escapeHtml(s: string): string {
@@ -230,6 +231,7 @@ export function setupAppModeSwitch(): void {
     for (const [label, action] of [
       ['Legenda DTM', () => document.getElementById('btn-legend')?.click()],
       ['O aplikaci a historie verzí', openInfoModal],
+      ['Zpětná vazba', () => openFeedbackModal('launcher')],
     ] as const) {
       const link = document.createElement('button');
       link.type = 'button';
