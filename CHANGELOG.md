@@ -16,10 +16,14 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   hvězdičkami 1–5, slovní hodnocení, co vám v aplikaci chybí a volitelně
   kontaktní e-mail.
 - **Dobrovolné anonymní ID prohlížeče** — lišta při první návštěvě se zeptá
-  (Ano / Ne), zda si aplikace smí pamatovat náhodné anonymní ID prohlížeče
-  (na 12 měsíců, bez osobních údajů), abychom věděli, kolik lidí se vrací;
-  po volbě nabídne krátkou zpětnou vazbu. Volbu jde
-  kdykoli změnit v O aplikaci. Bez souhlasu se měří jako dosud.
+  (**Povolit** / **Pouze anonymně**), zda si aplikace smí pamatovat náhodné
+  anonymní ID prohlížeče (na 12 měsíců, bez osobních údajů), abychom věděli,
+  kolik lidí se vrací; po volbě nabídne krátkou zpětnou vazbu (vede k ní i
+  odkaz v liště) a odkaz **Co měříme?** rozbalí výčet měřených údajů. Bez
+  povolení se extent vlastních načtených dat posílá jen **zaokrouhlený na
+  1 km**. Volba jde do statistik a v přehledu `/analytics` je u každého
+  přístupu (povoleno / anonymně / bez volby). Volbu jde kdykoli změnit
+  v O aplikaci.
 - **Tři nástroje na jedné doméně: JVF (`/`), UDM (`/udm`), JŽM (`/jzm`)**
   — každý s vlastním názvem v hlavičce (JVF / UDM / JŽM Prohlížeč),
   titulkem stránky a barevným schématem Material 3 (JVF modrá, UDM

@@ -17,8 +17,11 @@
  *   události z katalogu níže s agregovanými vlastnostmi; nikdy názvy
  *   vlastních souborů, ID prvků, atributy ani údaje o parcelách. Jediná
  *   souřadnicová data jsou extent načtených dat (ohraničující obdélník,
- *   S-JTSK, celé metry) u `file_load` (jen vlastní data, ne ukázky) — žádné jednotlivé
- *   body ani geometrie.
+ *   S-JTSK) u `file_load` (jen vlastní data, ne ukázky) — se souhlasem v celých
+ *   metrech, bez něj zaokrouhlený na 1 km (`ext_prec`); žádné jednotlivé body
+ *   ani geometrie,
+ * - každá událost nese `consent` (`granted` / `denied` / `none` = bez volby)
+ *   — volba ze souhlasové lišty pro statistiky a `/analytics`.
  *
  * Aktivní jen v produkčním buildu s klíčem projektu `VITE_POSTHOG_KEY`
  * (`.env.production`; klíč projektu je veřejný) a jen na produkčním hostu
@@ -81,22 +84,42 @@ export interface AnalyticsEvents {
   feedback_open: { via: 'launcher' | 'map' | 'consent' | 'about' };
 }
 
-/** Extent načtených dat (ohraničující obdélník) v S-JTSK, v celých metrech. */
+/**
+ * Extent načtených dat (ohraničující obdélník) v S-JTSK: se souhlasem v celých
+ * metrech (`ext_prec: 'm'`), bez něj zaokrouhlený na 1 km směrem ven
+ * (`ext_prec: 'km'`, data leží vždy uvnitř).
+ */
 export interface ExtentProps {
   min_x: number;
   min_y: number;
   max_x: number;
   max_y: number;
+  ext_prec: 'm' | 'km';
 }
 
-/** Extent z OpenLayers (`[minX, minY, maxX, maxY]`) → vlastnosti události; bez extentu `{}`. */
-export function extentProps(extent: readonly number[] | undefined): Partial<ExtentProps> {
+const KM = 1000;
+
+/**
+ * Extent z OpenLayers (`[minX, minY, maxX, maxY]`) → vlastnosti události; bez
+ * extentu `{}`. `coarse` = zaokrouhlit na 1 km (uživatel nepovolil anonymní ID).
+ */
+export function extentProps(extent: readonly number[] | undefined, coarse = false): Partial<ExtentProps> {
   if (!extent || extent.length < 4 || !extent.every((v) => Number.isFinite(v))) return {};
+  if (coarse) {
+    return {
+      min_x: Math.floor(extent[0]! / KM) * KM,
+      min_y: Math.floor(extent[1]! / KM) * KM,
+      max_x: Math.ceil(extent[2]! / KM) * KM,
+      max_y: Math.ceil(extent[3]! / KM) * KM,
+      ext_prec: 'km',
+    };
+  }
   return {
     min_x: Math.round(extent[0]!),
     min_y: Math.round(extent[1]!),
     max_x: Math.round(extent[2]!),
     max_y: Math.round(extent[3]!),
+    ext_prec: 'm',
   };
 }
 
@@ -154,12 +177,12 @@ export function applyConsent(choice: ConsentChoice): void {
   withClient((ph) => {
     if (choice === 'granted') {
       ph.set_config({ persistence: 'localStorage' });
-      ph.register({ uid_persist: true });
+      ph.register({ uid_persist: true, consent: choice });
     } else {
       ph.reset();
       ph.set_config({ persistence: 'memory' });
       clearStoredId();
-      ph.register({ visit_id: VISIT_ID, uid_persist: false });
+      ph.register({ visit_id: VISIT_ID, uid_persist: false, consent: choice });
     }
   });
   if (choice === 'denied') clearStoredId();
@@ -387,7 +410,7 @@ export function initAnalytics(): void {
         advanced_disable_flags: true,
         mask_personal_data_properties: true,
       });
-      posthog.register({ visit_id: VISIT_ID, uid_persist: granted });
+      posthog.register({ visit_id: VISIT_ID, uid_persist: granted, consent: readConsent() ?? 'none' });
       client = posthog;
       for (const fn of pendingCalls.splice(0)) fn(posthog);
       for (const [event, props, beacon] of pending.splice(0)) {

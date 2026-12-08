@@ -2,7 +2,7 @@
  * Přehled používání vieweru (/analytics) — vykreslení z dat PostHogu (`StoredData`).
  *
  * Řádek události = `kód argumenty`. Kódy: pv, at <s>, v3 <s>, sl <ukázka>,
- * fl <režim> [minX minY maxX maxY], svg, ov <dtm|kn>, tl <overlay|toggle|basemap>,
+ * fl <režim> [minX minY maxX maxY [km]] (km = extent zaokrouhlený na 1 km bez souhlasu), svg, ov <dtm|kn>, tl <overlay|toggle|basemap>,
  * bm <none|ortofoto|zm>, fc <typ> <2d|3d>, fp <map_click|button>, th <dark|light>,
  * tc <režim>, ms <2d|3d>, li, ex <režim> [formát], kq <2d|3d>, mc <režim>,
  * fe <režim> <read|parse>, fr <tool|version> <režim|verze>, mm <2d|3d> <počet gest>,
@@ -50,6 +50,8 @@ interface Visit {
   user?: string;
   /** Poloha `země:kraj` z GeoIP. */
   geo?: string;
+  /** Volba ze souhlasové lišty (poslední v přístupu), u starých dat chybí. */
+  consent?: 'granted' | 'denied' | 'none';
   /** ID uživatele v přehledu (`HK-3`), pořadí přístupu u uživatele a jejich počet. */
   uLabel?: string;
   uNth?: number;
@@ -161,7 +163,7 @@ function toVisits(data: StoredData): Visit[] {
       return { t: h * 3600 + m * 60 + s + plus * 86400, clock: ts.slice(11, 16), plus, code: p[0], a: p.slice(1) };
     });
     const d = new Date(d0);
-    visits.push({ id, dayIso: sv.day, day: `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`, tag: sv.tag, ev, tools: toolsOf(ev), ref: ev.find((e) => e.code === 'pv')?.a[1] ?? '', host: sv.host ?? '', prod: PRODUCTION_HOSTS.includes(sv.host ?? ''), user: sv.user, geo: sv.geo });
+    visits.push({ id, dayIso: sv.day, day: `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`, tag: sv.tag, ev, tools: toolsOf(ev), ref: ev.find((e) => e.code === 'pv')?.a[1] ?? '', host: sv.host ?? '', prod: PRODUCTION_HOSTS.includes(sv.host ?? ''), user: sv.user, geo: sv.geo, consent: sv.consent });
   }
   // podle prvního času
   visits.sort((x, y) => x.dayIso.localeCompare(y.dayIso) || x.ev[0].t - y.ev[0].t);
@@ -227,6 +229,16 @@ function extentOf(e: Ev): Extent | null {
   return n.every(Number.isFinite) ? (n as Extent) : null;
 }
 
+/** Extent poslaný bez souhlasu — zaokrouhlený na 1 km (`fl jvf minX minY maxX maxY km`). */
+const isKmExtent = (e: Ev): boolean => e.code === 'fl' && e.a[5] === 'km';
+
+/** Volba ze souhlasové lišty → štítek v záhlaví přístupu. */
+const CONSENT_CHIP: Record<string, [string, string]> = {
+  granted: ['povoleno', 'Souhlasová lišta: Povolit — anonymní ID, extent v metrech'],
+  denied: ['anonymně', 'Souhlasová lišta: Pouze anonymně — bez ID, extent zaokrouhlený na 1 km'],
+  none: ['bez volby', 'Souhlasová lišta bez volby — bez ID, extent zaokrouhlený na 1 km'],
+};
+
 function describe(v: Visit): Row[] {
   const t0 = v.ev[0].t, rows: Row[] = [];
   for (const e of v.ev) {
@@ -247,7 +259,7 @@ function describe(v: Visit): Row[] {
         label = 'Načten vlastní soubor';
         small = (a[0] ?? 'jvf').toUpperCase();
         const x = extentOf(e);
-        if (x) small += ` · extent ${extSize(x)}`;
+        if (x) small += ` · extent ${extSize(x)}${isKmExtent(e) ? ' (zaokrouhleno na 1 km)' : ''}`;
         break;
       }
       case 'svg': label = 'Zapnuty SVG symboly (3D)'; break;
@@ -346,7 +358,7 @@ function renderDays(visits: Visit[]): Stats {
           .join(' · ');
     const exts = v.ev.filter((e) => extentOf(e)).map((e) => ({ x: extentOf(e)!, t: e.clock + (e.plus ? ` (+${e.plus} d)` : '') }));
     const html = `<details class="card" data-vid="${esc(v.id)}">
-      <summary class="head"><span class="chev" aria-hidden="true"></span><span class="tag">${esc(v.day)} ${esc(v.tag)}</span>${v.uLabel ? `<button type="button" class="uchip" data-user="${esc(v.uLabel)}" title="${esc(`Uživatel ${v.uLabel} (${regionLabel(v.geo)}) · ${v.uNth}. přístup z ${v.uTotal} — kliknutím zobrazíte jen jeho přístupy`)}">${esc(v.uLabel)}</button>` : ''}${v.prod ? '' : `<span class="envtag" title="${esc(v.host || 'neznámý host')}">preview</span>`}<span class="when">${esc(v.ev[0].clock)}</span>${exts.length ? '<span class="pin" title="Má extent">◆</span>' : ''}<span class="meta">${meta} · ${rows.length} událostí</span></summary>
+      <summary class="head"><span class="chev" aria-hidden="true"></span><span class="tag">${esc(v.day)} ${esc(v.tag)}</span>${v.uLabel ? `<button type="button" class="uchip" data-user="${esc(v.uLabel)}" title="${esc(`Uživatel ${v.uLabel} (${regionLabel(v.geo)}) · ${v.uNth}. přístup z ${v.uTotal} — kliknutím zobrazíte jen jeho přístupy`)}">${esc(v.uLabel)}</button>` : ''}${v.consent ? `<span class="ctag ctag-${v.consent}" title="${esc(CONSENT_CHIP[v.consent]![1])}">${esc(CONSENT_CHIP[v.consent]![0])}</span>` : ''}${v.prod ? '' : `<span class="envtag" title="${esc(v.host || 'neznámý host')}">preview</span>`}<span class="when">${esc(v.ev[0].clock)}</span>${exts.length ? '<span class="pin" title="Má extent">◆</span>' : ''}<span class="meta">${meta} · ${rows.length} událostí</span></summary>
       <div class="cbody">
         ${only ? '' : `<div><div class="strip">${buildStrip(rows, t0)}</div><div class="ends"><span>+0:00</span><span>+${mmss(total)}</span></div></div>`}
         <ol class="ev">${list}</ol>
@@ -743,7 +755,7 @@ function renderMap(visits: Visit[]): void {
       const [lon, lat] = proj4('EPSG:5514', 'EPSG:4326', [(x[0] + x[2]) / 2, (x[1] + x[3]) / 2]);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
       withExt++;
-      const tip = `Klikněte pro kartu přístupu · ${v.day} ${v.tag} · ${e.clock}${e.plus ? ' (+' + e.plus + ' d)' : ''} · extent ${extSize(x)} · ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      const tip = `Klikněte pro kartu přístupu · ${v.day} ${v.tag} · ${e.clock}${e.plus ? ' (+' + e.plus + ' d)' : ''} · extent ${extSize(x)}${isKmExtent(e) ? ' (zaokr. 1 km)' : ''} · ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
       pts.push([mapX(lon), mapY(lat)]);
       dots += `<circle class="bod" data-vid="${esc(v.id)}" cx="${mapX(lon).toFixed(1)}" cy="${mapY(lat).toFixed(1)}" r="6"><title>${esc(tip)}</title></circle>`;
     }),

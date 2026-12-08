@@ -30,6 +30,13 @@ export interface StoredVisit {
   user?: string;
   /** Poloha z GeoIP `země:kraj` (`CZ:52`), z první události, která ji má. */
   geo?: string;
+  /**
+   * Volba ze souhlasové lišty — poslední známá v přístupu (vlastnost `consent`):
+   * `granted` = Povolit (ID, extent v metrech), `denied` = Pouze anonymně,
+   * `none` = bez volby (oba poslední extent zaokrouhlený na 1 km). U dat před
+   * zavedením vlastnosti chybí.
+   */
+  consent?: 'granted' | 'denied' | 'none';
   ev: StoredEvent[];
 }
 
@@ -75,7 +82,8 @@ const LINE_SQL = `multiIf(
   event = 'sample_load', concat('sl ', ifNull(toString(properties.sample), '?')),
   event = 'file_load', concat('fl ', ifNull(toString(properties.mode), '?'),
     if(properties.min_x IS NULL, '', concat(' ', toString(properties.min_x), ' ', toString(properties.min_y), ' ',
-      toString(properties.max_x), ' ', toString(properties.max_y)))),
+      toString(properties.max_x), ' ', toString(properties.max_y),
+      if(toString(properties.ext_prec) = 'km', ' km', '')))),
   event = 'svg_symbols', 'svg',
   event = 'overlay_toggle', concat('ov ', ifNull(toString(properties.overlay), '?')),
   event = 'terrain_load', concat('tl ', ifNull(toString(properties.via), '?')),
@@ -115,7 +123,8 @@ function eventsSql(sinceU: number, cursorU: number, pageSize: number): string {
     ${LINE_SQL} AS line,
     ifNull(toString(properties.$host), '') AS host,
     if(toString(properties.uid_persist) IN ('true', '1'), distinct_id, '') AS usr,
-    concat(ifNull(toString(properties.$geoip_country_code), ''), ':', ifNull(toString(properties.$geoip_subdivision_1_code), '')) AS geo
+    concat(ifNull(toString(properties.$geoip_country_code), ''), ':', ifNull(toString(properties.$geoip_subdivision_1_code), '')) AS geo,
+    ifNull(toString(properties.consent), '') AS cn
   FROM events
   WHERE timestamp >= toDateTime('${DATA_START} 00:00:00')
     ${cursorU > 0 ? `AND timestamp >= fromUnixTimestamp(${Math.floor(cursorU)})` : ''}
@@ -179,17 +188,18 @@ export async function syncData(
   const sinceU = prev && prev.lastU > 0 ? prev.lastU - OVERLAP : DATA_START_U;
 
   // ── události (stránkování) ─────────────────────────────────
-  const rows: [string, string, number, string, string, string, string][] = [];
+  const rows: [string, string, number, string, string, string, string, string][] = [];
   for (let cursor = 0; ; ) {
     onProgress?.(rows.length ? `Stahuji události (${rows.length}+)…` : 'Stahuji události…');
     const page = await hogql(key, eventsSql(sinceU, cursor, pageSize));
     let last = cursor;
     for (const r of page) {
-      const [id, ts, u, line, host, usr, geo] = r;
+      const [id, ts, u, line, host, usr, geo, cn] = r;
       if (typeof id !== 'string' || typeof ts !== 'string' || !TS.test(ts) || typeof line !== 'string') continue;
       rows.push([
         id, ts, Number(u), line.trim().replace(/\s+/g, ' '), typeof host === 'string' ? host : '',
         typeof usr === 'string' ? usr : '', typeof geo === 'string' && geo !== ':' ? geo : '',
+        typeof cn === 'string' ? cn : '',
       ]);
       if (Number(u) > last) last = Number(u);
     }
@@ -205,7 +215,7 @@ export async function syncData(
   let maxTs = '';
   const touched = new Set<string>();
   const seen = new Map<string, Set<string>>();
-  for (const [id, ts, u, line, host, usr, geo] of rows) {
+  for (const [id, ts, u, line, host, usr, geo, cn] of rows) {
     let v = data.visits[id];
     if (!v) {
       v = data.visits[id] = { day: '', tag: '', host: '', ev: [] };
@@ -214,6 +224,8 @@ export async function syncData(
     if (!v.host && host) v.host = host;
     if (!v.user && usr) v.user = usr;
     if (!v.geo && geo) v.geo = geo;
+    // řádky jdou podle času → zůstane poslední volba v přístupu
+    if (cn === 'granted' || cn === 'denied' || cn === 'none') v.consent = cn;
     let s = seen.get(id);
     if (!s) seen.set(id, (s = new Set(v.ev.map(([t, l]) => `${t}|${l}`))));
     if (Number.isFinite(u) && u > maxU) maxU = u;
