@@ -40,6 +40,16 @@ const phKeys = (page: Page): Promise<string[]> =>
   page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ph_')));
 
 test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
+  test('tlačítko Zpětná vazba nad mapou zmizí po 2 minutách', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('./');
+    await expect(page.locator('#btn-feedback')).toBeVisible();
+    await page.clock.fastForward('01:50');
+    await expect(page.locator('#btn-feedback')).toBeVisible();
+    await page.clock.fastForward('00:15');
+    await expect(page.locator('#btn-feedback')).toBeHidden();
+  });
+
   test('bez testovacího režimu se lišta neukáže a zpětnou vazbu nejde odeslat', async ({ page }) => {
     await page.goto('./');
     await expect(page.locator('#btn-feedback')).toBeVisible();
@@ -165,6 +175,9 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     expect(sent['mode']).toBe('jvf');
     expect(events.some((e) => e.event === 'feedback_open' && e.properties['via'] === 'consent')).toBe(true);
 
+    // Kdo odpověděl, tomu tlačítko nad mapou hned zmizí.
+    await expect(page.locator('#btn-feedback')).toBeHidden();
+
     // Tlačítko ve spouštěči otevře znovu prázdný formulář.
     await modal.locator('[data-fb="done"]').click();
     await page.locator('#btn-app-launcher').click();
@@ -172,6 +185,11 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     await expect(modal.locator('[data-fb="form"]')).toBeVisible();
     await expect(modal.locator('.feedback-star.on')).toHaveCount(0);
     await expect(modal.locator('[data-fb="text"]')).toHaveValue('');
+
+    // … a neukáže se ani po novém načtení stránky.
+    await page.reload();
+    await expect(page.locator('#btn-app-launcher')).toBeVisible();
+    await expect(page.locator('#btn-feedback')).toBeHidden();
   });
 });
 

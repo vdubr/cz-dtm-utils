@@ -1544,6 +1544,7 @@ html, body {
   cursor: pointer;
 }
 .map-feedback-btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container-lowest)); color: var(--md-sys-color-primary); }
+.map-feedback-btn[hidden] { display: none; }
 .map-feedback-btn:focus-visible { outline: 3px solid var(--md-sys-color-secondary); outline-offset: -3px; }
 .map-feedback-btn .material-symbols-outlined { font-size: 20px; }
 /* Ve 3D nad spodní lištou ovládání (#bottom-toolbars, ui/toggle3d.ts); sbalená

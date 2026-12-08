@@ -6,6 +6,7 @@
  * mapou, spouštěč nástrojů, O aplikaci, souhlasová lišta.
  */
 import { isMeasuring, isMeasuringBlocked, sendFeedback, track, type AnalyticsEvents } from '../analytics.js';
+import { markFeedbackSent } from '../state/feedbackSent.js';
 import { getAppMode } from '../state/appMode.js';
 import { getIs3dActive } from './toggle3d.js';
 
@@ -130,6 +131,10 @@ function build(): HTMLDivElement {
     }
     q('form').hidden = true;
     q('thanks').hidden = false;
+    // Kdo odpověděl, tomu se tlačítko nad mapou už neukazuje (state/feedbackSent.ts).
+    markFeedbackSent();
+    const mapBtn = document.getElementById('btn-feedback');
+    if (mapBtn) mapBtn.hidden = true;
     q<HTMLButtonElement>('done').focus();
   });
 

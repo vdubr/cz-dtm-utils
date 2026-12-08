@@ -4,6 +4,7 @@ import { injectSpeedInsights } from '@vercel/speed-insights';
 import { initAnalytics, isMeasuring, track, trackViewMode } from './analytics.js';
 import { openConsentBar, setupConsentBar } from './ui/consentBar.js';
 import { openFeedbackModal } from './ui/feedbackModal.js';
+import { hasSentFeedback } from './state/feedbackSent.js';
 import { type JvfDtm, type ObjektovyTyp } from 'jvf-parser';
 import { runAllChecks } from 'jvf-topology';
 import { markDialectObjekty } from './map/dialectStyle.js';
@@ -277,7 +278,15 @@ injectSpeedInsights();
 initAnalytics();
 // Souhlas s anonymním ID (jen kde se měří, bez platné volby) a zpětná vazba.
 setupConsentBar();
-document.getElementById('btn-feedback')?.addEventListener('click', () => openFeedbackModal('map'));
+// Tlačítko Zpětná vazba nad mapou: kdo už odpověděl, tomu se neukáže;
+// ostatním zmizí po 2 minutách (ve spouštěči a v O aplikaci zůstává).
+const FEEDBACK_BTN_MS = 2 * 60_000;
+const btnMapFeedback = document.getElementById('btn-feedback');
+btnMapFeedback?.addEventListener('click', () => openFeedbackModal('map'));
+if (btnMapFeedback) {
+  if (hasSentFeedback()) btnMapFeedback.hidden = true;
+  else setTimeout(() => (btnMapFeedback.hidden = true), FEEDBACK_BTN_MS);
+}
 addMeasurementActions();
 onViewModeChange(trackViewMode);
 document.querySelector('.linkedin-link')?.addEventListener('click', () => track('linkedin_click', {}));

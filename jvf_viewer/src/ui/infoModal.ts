@@ -537,11 +537,12 @@ ${when(DIALECTS, `
     smaže). Návštěvnost stránky měří i Vercel Web Analytics (bez cookies).
   </p>
   <p>
-    <strong>Zpětná vazba</strong> (tlačítko vpravo dole nad mapou, ve spouštěči
-    nástrojů nebo zde) — hodnocení hvězdičkami, slovní hodnocení, co vám
+    <strong>Zpětná vazba</strong> (ve spouštěči nástrojů, zde nahoře a první
+    2 minuty i tlačítkem vpravo dole nad mapou) — hodnocení hvězdičkami, slovní hodnocení, co vám
     chybí, kdo jste a k čemu prohlížečku používáte a volitelně kontaktní e-mail. Odesílá se do stejné služby (PostHog,
     EU) spolu s nástrojem a verzí aplikace; e-mail jen pokud ho vyplníte,
-    a použije se jen k odpovědi.
+    a použije se jen k odpovědi. Po odeslání si prohlížeč zapamatuje jen datum
+    odeslání, aby se tlačítko nad mapou už neukazovalo.
   </p>
 
   <h3>Omezení</h3>
