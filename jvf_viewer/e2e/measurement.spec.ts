@@ -108,7 +108,7 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     // Odvolání v O aplikaci: lišta znovu → „Ne“ smaže uložené ID.
     await page.locator('#btn-app-launcher').click();
     await page.getByRole('button', { name: 'O aplikaci a historie verzí' }).click();
-    await page.getByRole('button', { name: 'Nastavení měření (anonymní ID)' }).click();
+    await page.getByRole('button', { name: 'Nastavení měření', exact: true }).click();
     const bar = page.locator('#consent-bar');
     await expect(bar).toBeVisible();
     await expect(bar).toContainText('Teď: povoleno.');

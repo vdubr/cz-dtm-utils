@@ -1619,7 +1619,29 @@ html, body {
 .consent-choice { min-width: 88px; }
 
 /* Tlačítka v O aplikaci (sekce Měření používání). */
-.info-measure-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.info-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: -4px 0 8px;
+}
+.info-quick-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font: 500 13px/20px var(--md-sys-typescale-font);
+  cursor: pointer;
+}
+.info-quick-action:hover { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); }
+.info-quick-action:focus-visible { outline: 2px solid var(--md-sys-color-secondary); outline-offset: 1px; }
+.info-quick-action .material-symbols-outlined { font-size: 18px; }
 
 /* Modál zpětné vazby. */
 .feedback-dialog { width: min(520px, calc(100vw - 32px)); }

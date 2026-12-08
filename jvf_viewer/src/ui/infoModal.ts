@@ -533,7 +533,7 @@ ${when(DIALECTS, `
     možnost je <em>Pouze anonymně</em>) si aplikace
     v úložišti prohlížeče pamatuje <strong>náhodné anonymní ID</strong> na
     12 měsíců, abychom poznali, kolik lidí se vrací; nespojuje se s žádnými
-    osobními údaji a volbu můžete kdykoli změnit (tlačítko níže; odvolání ID
+    osobními údaji a volbu můžete kdykoli změnit (Nastavení měření nahoře; odvolání ID
     smaže). Návštěvnost stránky měří i Vercel Web Analytics (bez cookies).
   </p>
   <p>

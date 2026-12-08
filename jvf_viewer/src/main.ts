@@ -219,32 +219,33 @@ setupInfoModal();
  * se měří) a zpětná vazba. Mimo `INFO_CONTENT_HTML` — ten sdílí i statická
  * stránka /about, kde by tlačítka nefungovala.
  */
+// Nenápadné odkazy úplně nahoře v O aplikaci (nastavení měření, zpětná vazba).
 function addMeasurementActions(): void {
   const body = document.getElementById('info-modal-body');
-  const h = [...(body?.querySelectorAll('h3') ?? [])].find((x) => x.textContent?.trim() === 'Měření používání');
-  const para = h?.nextElementSibling;
-  if (!para) return;
+  if (!body) return;
   const box = document.createElement('div');
-  box.className = 'info-measure-actions';
-  const mk = (label: string, onClick: () => void): HTMLButtonElement => {
+  box.className = 'info-quick-actions';
+  const mk = (icon: string, label: string, title: string, onClick: () => void): HTMLButtonElement => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn btn-outlined';
-    b.textContent = label;
+    b.className = 'info-quick-action';
+    b.title = title;
+    b.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span>`;
+    b.append(label);
     b.addEventListener('click', onClick);
     return b;
   };
   if (isMeasuring()) {
-    box.append(mk('Nastavení měření (anonymní ID)', () => {
+    box.append(mk('tune', 'Nastavení měření', 'Změnit volbu: Povolit / Pouze anonymně (anonymní ID)', () => {
       document.getElementById('info-modal')!.style.display = 'none';
       openConsentBar();
     }));
   }
-  box.append(mk('Napsat zpětnou vazbu', () => {
+  box.append(mk('rate_review', 'Zpětná vazba', 'Napsat zpětnou vazbu', () => {
     document.getElementById('info-modal')!.style.display = 'none';
     openFeedbackModal('about');
   }));
-  para.after(box);
+  body.prepend(box);
 }
 setupLegendModal();
 setupSymbolLegendModal();
