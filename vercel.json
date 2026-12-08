@@ -4,6 +4,28 @@
   "installCommand": "npm install --ignore-scripts=false",
   "redirects": [
     {
+      "source": "/:tool(zxml|jzm)/:rest*",
+      "has": [
+        {
+          "type": "host",
+          "value": "cz-dtm-utils-git-feat-dtmz-vdubrs-projects.vercel.app"
+        }
+      ],
+      "destination": "https://superjvf.cz/",
+      "permanent": false
+    },
+    {
+      "source": "/:path(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "cz-dtm-utils-git-feat-dtmz-vdubrs-projects.vercel.app"
+        }
+      ],
+      "destination": "https://superjvf.cz/:path",
+      "permanent": false
+    },
+    {
       "source": "/:path(.*)",
       "has": [
         {
@@ -63,7 +85,7 @@
           "value": "jzm"
         }
       ],
-      "destination": "/jzm",
+      "destination": "/zxml",
       "statusCode": 301
     },
     {
@@ -75,7 +97,17 @@
           "value": "jzm"
         }
       ],
-      "destination": "/jzm",
+      "destination": "/zxml",
+      "statusCode": 301
+    },
+    {
+      "source": "/jzm",
+      "destination": "/zxml",
+      "statusCode": 301
+    },
+    {
+      "source": "/jzm/",
+      "destination": "/zxml",
       "statusCode": 301
     },
     {
@@ -104,11 +136,11 @@
       "destination": "/index.html"
     },
     {
-      "source": "/jzm",
+      "source": "/zxml",
       "destination": "/index.html"
     },
     {
-      "source": "/jzm/",
+      "source": "/zxml/",
       "destination": "/index.html"
     },
     {

@@ -3,7 +3,7 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { endConnectors, offsetPolyline, type ObjektovyTyp, type Geometry } from 'jvf-parser';
-import { resolveStyleForZaznam, type ResolvedLineStroke, type ResolvedStyle } from '../map/jvfLayers.js';
+import { MAX_SYMBOL_PX, resolveStyleForZaznam, type ResolvedLineStroke, type ResolvedStyle } from '../map/jvfLayers.js';
 import { addLineSymbols3d, addRepeatSymbols3d, countLineSymbols3d, lineSymbolDash3d } from './lineSymbols3d.js';
 import {
   isShowZapis,
@@ -13,11 +13,13 @@ import {
 } from '../state/changesetToggle.js';
 import { dtmIdOf, resolveZaznamId } from '../state/zaznamId.js';
 import {
+  isAttributeVisible,
   isContentPartVisible,
   isLevelVisible,
   isProjectVisible,
   resolveLevelKey,
   type LevelKey,
+  type RecordAttributes,
 } from '../state/featureFilter.js';
 import { resolveLayerKey, resolveProjectKey, getProjects } from '../state/projects.js';
 import {
@@ -263,6 +265,7 @@ function computeObjectVisibility(obj: THREE.Object3D): boolean {
   const projectKey = obj.userData['jvfProjectId'] as string | null | undefined;
   if (!isProjectVisible(projectKey)) return false;
   if (!isContentPartVisible(obj.userData['jvfPart'] as string | undefined)) return false;
+  if (!isAttributeVisible(obj.userData['jvfAttrs'] as RecordAttributes | undefined)) return false;
   return true;
 }
 
@@ -315,6 +318,15 @@ const MAX_SPRITE_TEXTURE_PX = 256;
 /** Sprity podle SVG — po načtení textury dostanou fyzickou velikost (bez procházení scény). */
 const spritesByTexture = new Map<string, Set<THREE.Sprite>>();
 
+/**
+ * Skutečná (fyzická, 1:500) velikost spritu v metrech. `scale` spritu se
+ * z ní odvozuje v `updateSpriteVisibility` se stropem `MAX_SYMBOL_PX`.
+ */
+function setSpriteRealSize(sprite: THREE.Sprite, w: number, h: number): void {
+  sprite.userData['jvfRealSize'] = [w, h];
+  sprite.scale.set(w, h, 1);
+}
+
 /** Nativní rozměry SVG (jednotky 0,01 mm) načtené textury, jinak `undefined`. */
 function svgSizeOf(tex: THREE.Texture): [number, number] | undefined {
   return tex.userData['svgSize'] as [number, number] | undefined;
@@ -353,8 +365,10 @@ function getSvgTexture(svgFile: string): THREE.Texture {
     tex.userData['svgSize'] = [w, h];
     tex.needsUpdate = true;
     for (const sprite of spritesByTexture.get(svgFile) ?? []) {
-      sprite.scale.set(w * SVG_PX_TO_METERS, h * SVG_PX_TO_METERS, 1);
+      setSpriteRealSize(sprite, w * SVG_PX_TO_METERS, h * SVG_PX_TO_METERS);
     }
+    // Strop velikosti na obrazovce i bez pohybu kamery.
+    if (state) updateSpriteVisibility(state.spriteObjects, state.camera, state.renderer.domElement.clientHeight);
   };
   img.src = SVG_BASE + svgFile;
   svgTextureCache.set(svgFile, tex);
@@ -459,7 +473,12 @@ function updateSpriteVisibility(spriteObjects: THREE.Object3D[], camera: THREE.P
   const pxPerMeter = (viewportPx || 600) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   for (const obj of spriteObjects) {
     const dist = camera.position.distanceTo(obj.position) || 1;
-    const big = (obj.scale.y * pxPerMeter) / dist >= MIN_SPRITE_PX;
+    const pxPerUnit = pxPerMeter / dist;
+    const [realW, realH] = (obj.userData['jvfRealSize'] as [number, number] | undefined) ?? [obj.scale.x, obj.scale.y];
+    // Puntík podle skutečné velikosti, strop `MAX_SYMBOL_PX` při přiblížení.
+    const big = realH * pxPerUnit >= MIN_SPRITE_PX;
+    const f = Math.min(1, MAX_SYMBOL_PX / (Math.max(realW, realH) * pxPerUnit));
+    obj.scale.set(realW * f, realH * f, 1);
     obj.userData['jvfSpriteBig'] = big;
     // AND s ostatními přepínači (vrstvy / changeset / filtr prvků) —
     // oddálení a přiblížení kamery nesmí od-skrýt jinak skrytý bod.
@@ -743,9 +762,9 @@ function buildSceneObjects(
               sprite.position.set(x, y3, z3);
               const size = svgSizeOf(tex);
               if (size) {
-                sprite.scale.set(size[0] * SVG_PX_TO_METERS, size[1] * SVG_PX_TO_METERS, 1);
+                setSpriteRealSize(sprite, size[0] * SVG_PX_TO_METERS, size[1] * SVG_PX_TO_METERS);
               } else {
-                sprite.scale.set(0.5, 0.5, 1); // placeholder, přepíše se po načtení
+                setSpriteRealSize(sprite, 0.5, 0.5); // placeholder, přepíše se po načtení
               }
               let registered = spritesByTexture.get(s.pointSvg);
               if (!registered) spritesByTexture.set(s.pointSvg, (registered = new Set()));
@@ -816,6 +835,7 @@ function buildSceneObjects(
                 lineObj.userData['jvfLevel'] = levelKey;
                 lineObj.userData['jvfProjectId'] = projectKey;
                 lineObj.userData['jvfPart'] = part;
+                lineObj.userData['jvfAttrs'] = zaz.attributes;
                 lineObj.visible = computeObjectVisibility(lineObj);
                 if (isChangesetZapis(zapisObjektu)) addZapisHalo(lineObj, zapisObjektu);
                 scene.add(lineObj);
@@ -834,6 +854,8 @@ function buildSceneObjects(
           obj.userData['jvfLevel'] = levelKey;
           obj.userData['jvfProjectId'] = projectKey;
           obj.userData['jvfPart'] = part;
+          // Odkaz (ne kopie) na atributy záznamu — filtr podle hodnoty atributu.
+          obj.userData['jvfAttrs'] = zaz.attributes;
           obj.visible = computeObjectVisibility(obj) && lodVisible(obj);
           if (isChangesetZapis(zapisObjektu)) addZapisHalo(obj, zapisObjektu);
           scene.add(obj);
@@ -841,7 +863,7 @@ function buildSceneObjects(
           const dot = obj.userData['jvfDot'] as THREE.Object3D | undefined;
           if (dot) {
             // Puntík nese identitu záznamu (výběr kliknutím, filtry, vrstvy).
-            for (const k of [DATA_TAG, LAYER_KEY_TAG, 'jvfObjectId', 'jvfDtmId', 'jvfZapisObjektu', 'jvfLevel', 'jvfProjectId', 'jvfPart']) {
+            for (const k of [DATA_TAG, LAYER_KEY_TAG, 'jvfObjectId', 'jvfDtmId', 'jvfZapisObjektu', 'jvfLevel', 'jvfProjectId', 'jvfPart', 'jvfAttrs']) {
               dot.userData[k] = obj.userData[k];
             }
             dot.visible = computeObjectVisibility(dot) && lodVisible(dot);
@@ -1895,8 +1917,12 @@ export function getLineSymbol3dCount(): number {
  */
 export function getScene3dStats(): {
   objects: number; drawCalls: number; sprites: number; spritesLoaded: number; spritesVisible: number; dotsVisible: number;
+  maxSpritePx: number;
 } | null {
   if (!state) return null;
+  const { camera } = state;
+  const pxPerMeter = (state.renderer.domElement.clientHeight || 600) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  let maxSpritePx = 0;
   let objects = 0;
   let sprites = 0;
   let spritesLoaded = 0;
@@ -1907,11 +1933,29 @@ export function getScene3dStats(): {
     if (o.userData['jvfDotFor'] && o.visible) dotsVisible++;
     if (!(o instanceof THREE.Sprite)) return;
     sprites++;
-    if (o.visible) spritesVisible++;
+    if (o.visible) {
+      spritesVisible++;
+      const dist = camera.position.distanceTo(o.position) || 1;
+      maxSpritePx = Math.max(maxSpritePx, (Math.max(o.scale.x, o.scale.y) * pxPerMeter) / dist);
+    }
     const map = (o.material as THREE.SpriteMaterial).map;
     if (map && svgSizeOf(map) && (map.image as HTMLCanvasElement).width > 1) spritesLoaded++;
   });
-  return { objects, drawCalls: state.renderer.info.render.calls, sprites, spritesLoaded, spritesVisible, dotsVisible };
+  return { objects, drawCalls: state.renderer.info.render.calls, sprites, spritesLoaded, spritesVisible, dotsVisible, maxSpritePx };
+}
+
+/**
+ * Viditelné záznamy ve 3D scéně: klíč `vrstva::id` → atributy záznamu
+ * (pro e2e kontrolu filtrů přes `__jvfDebug`). `null` bez scény.
+ */
+export function getVisibleRecords3d(): Map<string, Record<string, unknown> | undefined> | null {
+  if (!state) return null;
+  const out = new Map<string, Record<string, unknown> | undefined>();
+  state.scene.traverse((o) => {
+    if (o.userData[DATA_TAG] === undefined || !o.visible) return;
+    out.set(`${o.userData[DATA_TAG]}::${o.userData['jvfObjectId']}`, o.userData['jvfAttrs'] as Record<string, unknown> | undefined);
+  });
+  return out;
 }
 
 export function zoomToThreeFeature(elementName: string, objectId: string): void {

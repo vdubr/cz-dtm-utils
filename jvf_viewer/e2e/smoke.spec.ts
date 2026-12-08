@@ -99,27 +99,33 @@ test.describe('Režimy aplikace (JVF / UDM)', () => {
     expect(new URL(page.url()).pathname).toBe('/');
   });
 
-  test('starý odkaz ?mode=jzm se převede na /jzm', async ({ page }) => {
+  test('starý odkaz ?mode=jzm (dřív JŽM) se převede na /zxml', async ({ page }) => {
     await page.goto('/?mode=jzm');
-    await expect(page.locator('html')).toHaveAttribute('data-app', 'jzm');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'zxml');
     const url = new URL(page.url());
-    expect(url.pathname).toBe('/jzm');
+    expect(url.pathname).toBe('/zxml');
     expect(url.searchParams.get('mode')).toBeNull();
   });
 
-  test('spouštěč nástrojů: dlaždice jsou odkazy na /, /udm, /jzm; aktivní je zvýrazněná; Esc zavře', async ({ page }) => {
+  test('stará adresa /jzm (dřív JŽM) se převede na /zxml', async ({ page }) => {
+    await page.goto('/jzm');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'zxml');
+    expect(new URL(page.url()).pathname).toBe('/zxml');
+  });
+
+  test('spouštěč nástrojů: dlaždice jsou odkazy na /, /udm, /zxml; aktivní je zvýrazněná; Esc zavře', async ({ page }) => {
     await page.locator('#btn-app-launcher').click();
     const launcher = page.locator('#app-launcher');
     await expect(launcher).toBeVisible();
     await expect(page.locator('#btn-app-launcher')).toHaveAttribute('aria-expanded', 'true');
     const tiles = launcher.locator('.app-launcher-tile');
     await expect(tiles).toHaveCount(3);
-    expect(await tiles.evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).getAttribute('href')))).toEqual(['/', '/udm', '/jzm']);
+    expect(await tiles.evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).getAttribute('href')))).toEqual(['/', '/udm', '/zxml']);
     await expect(launcher.locator('.app-launcher-tile[data-mode-btn="jvf"]')).toHaveAttribute('aria-current', 'page');
     // Popis nástroje a formátu: aktivní, při najetí na dlaždici její nástroj.
     const desc = launcher.locator('.app-launcher-desc');
     await expect(desc).toContainText('JVF DTM 1.4.3');
-    await launcher.locator('.app-launcher-tile[data-mode-btn="jzm"]').hover();
+    await launcher.locator('.app-launcher-tile[data-mode-btn="zxml"]').hover();
     await expect(desc).toContainText('ŽXML 1.5.1.6');
     await page.mouse.move(5, 700);
     await expect(desc).toContainText('JVF DTM');
@@ -133,13 +139,13 @@ test.describe('Režimy aplikace (JVF / UDM)', () => {
     const jvf = await primary();
     await switchMode(page, 'udm');
     const udm = await primary();
-    await switchMode(page, 'jzm');
-    const jzm = await primary();
-    expect(new Set([jvf, udm, jzm]).size).toBe(3);
+    await switchMode(page, 'zxml');
+    const zxml = await primary();
+    expect(new Set([jvf, udm, zxml]).size).toBe(3);
     await page.locator('#btn-theme').click();
-    const jzmDark = await primary();
-    expect(jzmDark).not.toBe(jzm);
-    await expect(page.locator('#app-badge')).toHaveText('JŽM');
+    const zxmlDark = await primary();
+    expect(zxmlDark).not.toBe(zxml);
+    await expect(page.locator('#app-badge')).toHaveText('ŽXML');
   });
 
   test('soubor UDM v režimu JVF: Zrušit = nenačte se, Přepnout = načte se v UDM', async ({ page }) => {
@@ -439,21 +445,23 @@ test.describe('Načtení JVF souboru', () => {
   });
 });
 
-test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
-  test('/jzm: ukázky ŽXML v nabídce, Export do CAD a Legenda znaků viditelné', async ({ page }) => {
-    await page.goto('/jzm');
-    await expect(page.locator('html')).toHaveAttribute('data-app', 'jzm');
+test.describe('Režim ŽXML (data Správy železnic)', () => {
+  test('/zxml: ukázky ŽXML v nabídce, Export do CAD a jediná legenda', async ({ page }) => {
+    await page.goto('/zxml');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'zxml');
     await page.locator('#btn-upload-menu').click();
-    await expect(page.locator('.upload-menu-item:visible')).toHaveCount(4);
+    await expect(page.locator('.upload-menu-item:visible')).toHaveCount(5);
     await expect(page.locator('.upload-menu-item[data-sample="zxml_nadrazi.xml"]')).toBeVisible();
     await expect(page.locator('#btn-export-cad')).toBeVisible();
-    await expect(page.locator('#btn-symbol-legend')).toBeVisible();
+    // Jedna legenda pro všechny nástroje (samostatná Legenda znaků zrušena).
+    await expect(page.locator('#btn-legend')).toBeVisible();
+    await expect(page.locator('#btn-symbol-legend')).toHaveCount(0);
   });
 
   test('vzorník znaků SŽ: souběžné čáry, značky podél linie, rozšíření číselníků SŽ (2D, legenda, 3D)', async ({ page }) => {
     const webglErrors: string[] = [];
     page.on('console', (m) => { if (/GL_INVALID/.test(m.text())) webglErrors.push(m.text()); });
-    await switchMode(page, 'jzm');
+    await switchMode(page, 'zxml');
     await page.locator('#btn-upload-menu').click();
     await page.locator('.upload-menu-item[data-sample="zxml_vzornik.xml"]').click();
     await expect(page.locator('#loading-overlay')).toBeHidden();
@@ -482,12 +490,11 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
     expect(info.zabradli).toBe(true);
     expect(info.elektro).toBeGreaterThan(3);
 
-    await page.locator('#btn-symbol-legend').click();
-    await page.locator('#symbol-legend-modal-search').fill('značka v linii');
-    await expect(page.locator('.symbol-legend-item').first()).toBeVisible();
-    await page.locator('#symbol-legend-modal-search').fill('kabelová rezerva');
-    await expect(page.locator('.symbol-legend-item', { hasText: 'zařízení elektrické sítě' }).first()).toBeVisible();
-    await page.locator('#symbol-legend-modal-close').click();
+    // Legenda DTM: varianty SŽ podle hodnot číselníku i rozšíření číselníků SŽ u objektů JVF.
+    await page.locator('#btn-legend').click();
+    await page.locator('#legend-modal-search').fill('kabelová rezerva');
+    await expect(page.locator('#legend-modal-body .legend-tile', { hasText: 'zařízení elektrické sítě' }).first()).toBeVisible();
+    await page.locator('#legend-modal-close').click();
 
     await page.locator('#btn-3d').click();
     await expect(page.locator('#three-canvas')).toBeVisible();
@@ -520,13 +527,23 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
     expect(webglErrors).toEqual([]);
   });
 
-  test('soubor ŽXML v režimu JVF nabídne přepnutí do JŽM', async ({ page }) => {
-    await expect(page.locator('#btn-symbol-legend')).toBeHidden();
-    await page.setInputFiles('#file-input', fixturePath('zxml-prvky-sz.xml'));
-    await expect(page.locator('#confirm-modal-title')).toHaveText(/režimu JŽM/);
-    await page.locator('#confirm-modal-footer button', { hasText: 'Přepnout do JŽM' }).click();
+  test('testovací data SŽ (ŽXML 1.4.2.1, 15 MB, tisíce &quot;) se načtou jako první ukázka', async ({ page }) => {
+    await switchMode(page, 'zxml');
+    await page.locator('#btn-upload-menu').click();
+    const first = page.locator('.upload-menu-item:visible').first();
+    await expect(first).toHaveAttribute('data-sample', 'zxml_ukazkova_data.xml');
+    await first.click();
+    await expect(page.locator('.project-item .project-name')).toHaveAttribute('title', /ŽXML 1\.4\.2\.1/, { timeout: 60_000 });
     await expect(page.locator('#loading-overlay')).toBeHidden();
-    await expect(page.locator('html')).toHaveAttribute('data-app', 'jzm');
+    await expect(page.locator('#jvf-layers-list .layer-item').first()).toBeVisible();
+  });
+
+  test('soubor ŽXML v režimu JVF nabídne přepnutí do ŽXML', async ({ page }) => {
+    await page.setInputFiles('#file-input', fixturePath('zxml-prvky-sz.xml'));
+    await expect(page.locator('#confirm-modal-title')).toHaveText(/režimu ŽXML/);
+    await page.locator('#confirm-modal-footer button', { hasText: 'Přepnout do ŽXML' }).click();
+    await expect(page.locator('#loading-overlay')).toBeHidden();
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'zxml');
     await expect(page.locator('.project-item .project-name')).toHaveAttribute(
       'title',
       'Verze ŽXML 1.4.2.1 (JVF 1.4.3)',
@@ -534,7 +551,7 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
   });
 
   test('nádraží ŽXML 1.5.1.6: symboly SŽ, obsahové části SŽ, export DXF', async ({ page }) => {
-    await switchMode(page, 'jzm');
+    await switchMode(page, 'zxml');
     const szSymbol = page.waitForRequest(/\/symboly\/zxml\/sz-[0-9a-f]+_[0-9a-f]{6}\.svg$/);
     await page.locator('#btn-upload-menu').click();
     await page.locator('.upload-menu-item[data-sample="zxml_nadrazi.xml"]').click();
@@ -558,29 +575,28 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
     expect(dxf).toMatch(/SZ_[0-9a-f]{8}/);
   });
 
-  test('Legenda znaků: po přepnutí do JVF je modal zavřený a tlačítko skryté', async ({ page }) => {
-    await switchMode(page, 'jzm');
-    await page.locator('#btn-symbol-legend').click();
-    await expect(page.locator('#symbol-legend-modal')).toBeVisible();
-    await page.locator('#symbol-legend-modal-close').click();
-    await switchMode(page, 'jvf');
-    // Tlačítko se řídí verzí (čisté JVF nemá vlastní znaky), modal je zavřený.
-    await expect(page.locator('#btn-symbol-legend')).toBeHidden();
-    await expect(page.locator('#symbol-legend-modal')).toBeHidden();
-  });
-
-  test('Legenda znaků JŽM stáhne SVG v balíku ZIP', async ({ page }) => {
-    await switchMode(page, 'jzm');
-    await page.locator('#btn-symbol-legend').click();
-    await expect(page.locator('#symbol-legend-modal')).toBeVisible();
-    await expect(page.locator('#symbol-legend-modal-title')).toHaveText(/ŽXML 1\.5\.1\.6/);
-    await expect(page.locator('.symbol-legend-item').first()).toBeVisible();
-    await page.locator('#symbol-legend-modal-search').fill('balíza');
-    await expect(page.locator('.symbol-legend-item').first()).toContainText(/Balíza/);
-    await page.locator('#symbol-legend-modal-search').fill('');
+  test('Legenda DTM v ŽXML: dlaždice ve vzhledu SŽ podle hodnot číselníku, stažení SVG (ZIP)', async ({ page }) => {
+    await switchMode(page, 'zxml');
+    await page.locator('#btn-legend').click();
+    await expect(page.locator('#legend-modal-title')).toHaveText(/ŽXML 1\.5\.1\.6/);
+    // Brzda: varianty podle typu (jednostranná / oboustranná) — souběžné čáry.
+    await page.locator('#legend-modal-search').fill('brzda');
+    const brzda = page.locator('#legend-modal-body .legend-tile', { hasText: 'oboustranná' });
+    await expect(brzda).toHaveCount(1);
+    expect(await brzda.locator('svg path').count()).toBeGreaterThan(1);
+    // Balíza: značka SŽ pro každý typ.
+    await page.locator('#legend-modal-search').fill('balíza');
+    const prepinatelna = page.locator('#legend-modal-body .legend-tile').filter({
+      has: page.locator('.legend-variant', { hasText: /^přepínatelná$/ }),
+    });
+    await expect(prepinatelna.locator('image')).toHaveCount(1);
+    // Plot (objekt JVF): Katalog jako „ostatní hodnoty" + rozšíření SŽ.
+    await page.locator('#legend-modal-search').fill('plot');
+    await expect(page.locator('#legend-modal-body .legend-tile', { hasText: 'ostatní hodnoty' })).toHaveCount(1);
+    await page.locator('#legend-modal-search').fill('');
 
     const downloadPromise = page.waitForEvent('download');
-    await page.locator('#symbol-legend-download').click();
+    await page.locator('#legend-download-svg').click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('znaky-zxml-1.5.1.6.zip');
     const { readFile } = await import('node:fs/promises');
@@ -590,11 +606,40 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
     expect(zip.toString('utf-8')).toContain('<svg');
   });
 
-  test('Legenda znaků UDM ukáže knihovnu znaků ČKZ', async ({ page }) => {
+  for (const mode of ['jvf', 'udm', 'zxml'] as const) {
+    test(`Legenda DTM (${mode}): lišta obsahových částí skočí na část a zvýrazní ji`, async ({ page }) => {
+      if (mode !== 'jvf') await switchMode(page, mode);
+      await page.locator('#btn-legend').click();
+      const chips = page.locator('#legend-modal-parts .legend-part-chip');
+      await expect(chips.first()).toHaveClass(/active/);
+      const all = await chips.count();
+      const target = mode === 'jvf' ? 'TI' : mode === 'udm' ? 'DIUDM' : 'ZDT';
+      await page.locator(`.legend-part-chip[data-part="${target}"]`).click();
+      await expect(page.locator(`.legend-part-chip[data-part="${target}"]`)).toHaveClass(/active/);
+      // Sekce části je nahoře v legendě.
+      await expect.poll(() => page.evaluate((part) => {
+        const body = document.getElementById('legend-modal-body')!;
+        const sec = body.querySelector(`.legend-cast-group[data-part="${part}"]`)!;
+        return Math.round(sec.getBoundingClientRect().top - body.getBoundingClientRect().top);
+      }, target)).toBeLessThanOrEqual(1);
+      // Hledání zúží lištu na části s výsledky.
+      await page.locator('#legend-modal-search').fill('budova');
+      await expect.poll(() => chips.count()).toBeLessThan(all);
+    });
+  }
+
+  test('Legenda DTM v JVF: bez stažení SVG, titulek Legenda DTM', async ({ page }) => {
+    await page.locator('#btn-legend').click();
+    await expect(page.locator('#legend-modal-title')).toHaveText('Legenda DTM');
+    await expect(page.locator('#legend-download-svg')).toBeHidden();
+  });
+
+  test('Legenda DTM v UDM: vzhledy z knihovny ČKZ', async ({ page }) => {
     await switchMode(page, 'udm');
-    await page.locator('#btn-symbol-legend').click();
-    await expect(page.locator('#symbol-legend-modal-title')).toHaveText(/UDM 2\.1\.1/);
-    expect(await page.locator('.symbol-legend-item').count()).toBeGreaterThan(100);
+    await page.locator('#btn-legend').click();
+    await expect(page.locator('#legend-modal-title')).toHaveText(/UDM 2\.1\.1/);
+    await expect(page.locator('#legend-download-svg')).toBeVisible();
+    expect(await page.locator('#legend-modal-body .legend-tile').count()).toBeGreaterThan(100);
   });
 });
 
@@ -846,8 +891,9 @@ test.describe('Modály a ovládání', () => {
     await page.locator('#btn-legend').click();
     await expect(page.locator('#legend-modal')).toBeVisible();
     await page.locator('#legend-modal-search').fill('trasa elektrické sítě');
-    // Varianty podle napěťové hladiny = dlaždice pro každou (NN, VN, VVN, …).
-    await expect(page.locator('.legend-item').first()).toBeVisible();
+    // Varianty podle napěťové hladiny = dlaždice pro každou (NN, VN, VVN, …);
+    // hledání překreslí legendu se zpožděním — počkat na výsledek.
+    await expect(page.locator('#legend-modal-body .legend-name').first()).toContainText(/trasa elektrické sítě/i);
 
     // Swatch trasy elektrické sítě nese červenou (#e60000) z variant — ne
     // oranžový TI fallback. (#ff9800 zůstává jen barvou hlavičky obsahové části.)
@@ -917,6 +963,159 @@ test.describe('Modály a ovládání', () => {
     await page.locator('#btn-features').click();
     await expect(page.locator('#features-panel')).toBeVisible();
     await expect(page.locator('.features-filter-btn')).toHaveText(['Vše', 'ZPS']);
+  });
+
+  test('znaky bodů se při přiblížení nezvětšují nad 20 px (2D i 3D)', async ({ page }) => {
+    test.setTimeout(120_000);
+    await loadSample(page, 'ukazka_ZPS.xml');
+    // Velikosti SVG ikon bodů na obrazovce při dané resolution: [px, scale, nativní max].
+    const iconSizes = (res: number): Promise<{ px: number; scale: number; native: number }[]> =>
+      page.evaluate((res) => {
+        const d = (window as unknown as { __jvfDebug: {
+          olMap: import('ol/Map').default;
+          getJvfLayers: () => Array<{ olLayer: import('ol/layer/Vector').default }>;
+        } }).__jvfDebug;
+        d.olMap.getView().setResolution(res);
+        const out: { px: number; scale: number; native: number }[] = [];
+        for (const { olLayer } of d.getJvfLayers()) {
+          const fn = olLayer.getStyleFunction()!;
+          for (const f of olLayer.getSource()!.getFeatures()) {
+            const st = fn(f, res);
+            for (const one of Array.isArray(st) ? st : st ? [st] : []) {
+              const img = one.getImage();
+              if (!img || !('getSrc' in img)) continue; // jen SVG ikony (ne tečky)
+              const size = img.getSize();
+              if (!size) { img.load(); continue; } // mimo výřez se obrázek načte až teď
+              const scale = img.getScale() as number;
+              const native = Math.max(size[0]!, size[1]!);
+              out.push({ px: scale * native, scale, native });
+            }
+          }
+        }
+        return out;
+      }, res);
+
+    // Velké přiblížení: žádná ikona nad 20 px.
+    await expect.poll(async () => (await iconSizes(0.01)).length, { timeout: 20_000 }).toBeGreaterThan(0);
+    const near = await iconSizes(0.01);
+    expect(Math.max(...near.map((i) => i.px))).toBeLessThanOrEqual(20.001);
+    // Oddálení: ikony pod stropem mají skutečnou velikost 1:500 (scale = 0,005 / res).
+    const far = await iconSizes(1);
+    expect(far.length).toBeGreaterThan(0);
+    for (const i of far.filter((x) => 0.005 * x.native < 20)) expect(i.scale).toBeCloseTo(0.005, 6);
+
+    // 3D se SVG značkami: přiblížit kameru, největší viditelná značka ≤ 20 px.
+    await page.locator('#btn-3d').click();
+    await expect(page.locator('#three-canvas')).toBeVisible();
+    await page.locator('#toggle-svg-symbols').check({ force: true });
+    type Stats = { sprites: number; spritesLoaded: number; spritesVisible: number; maxSpritePx: number } | null;
+    const stats = () => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: { scene3dStats: () => Stats } }).__jvfDebug.scene3dStats());
+    await expect.poll(async () => { const st = await stats(); return !!st && st.sprites > 0 && st.spritesLoaded === st.sprites; }).toBe(true);
+    for (let i = 0; i < 12 && ((await stats())?.spritesVisible ?? 0) === 0; i++) {
+      await page.locator('[data-nav="zoom-in"]').click();
+    }
+    for (let i = 0; i < 6; i++) await page.locator('[data-nav="zoom-in"]').click();
+    await page.waitForTimeout(500);
+    const st = (await stats())!;
+    expect(st.spritesVisible).toBeGreaterThan(0);
+    expect(st.maxSpritePx).toBeLessThanOrEqual(20.5);
+  });
+
+  test('filtr podle atributu: stavba PS/SO u ŽXML filtruje tabulku, 2D, 3D i export', async ({ page }) => {
+    test.setTimeout(180_000);
+    // Hodnoty atributu u prvků, které 2D mapa kreslí.
+    const drawnValues = (attr: string): Promise<string[]> => page.evaluate((attr) => {
+      const d = (window as unknown as { __jvfDebug: {
+        olMap: import('ol/Map').default;
+        getJvfLayers: () => Array<{ olLayer: import('ol/layer/Vector').default }>;
+      } }).__jvfDebug;
+      const res = d.olMap.getView().getResolution() ?? 1;
+      const out: string[] = [];
+      for (const { olLayer } of d.getJvfLayers()) {
+        if (!olLayer.getVisible()) continue;
+        const fn = olLayer.getStyleFunction()!;
+        for (const f of olLayer.getSource()!.getFeatures()) {
+          const style = fn(f, res);
+          if (Array.isArray(style) ? style.length > 0 : !!style) {
+            out.push(String((f.get('jvfAttrs') as Record<string, unknown> | undefined)?.[attr] ?? ''));
+          }
+        }
+      }
+      return out;
+    }, attr);
+
+    await switchMode(page, 'zxml');
+    await page.locator('#btn-upload-menu').click();
+    await page.locator('.upload-menu-item[data-sample="zxml_ukazkova_data.xml"]').click();
+    await expect(page.locator('.project-item .project-name')).toHaveAttribute('title', /ŽXML 1\.4\.2\.1/, { timeout: 60_000 });
+    await expect(page.locator('#loading-overlay')).toBeHidden();
+    await page.locator('#btn-features').click();
+    const summary = page.locator('#features-summary');
+    await expect(summary).toHaveText('98 typů, 9915 záznamů');
+
+    // Předvolba stavby je první atribut ve výběru.
+    const select = page.locator('#features-attr-filter .attr-filter-select');
+    await select.focus();
+    await expect(select.locator('option').nth(1)).toHaveText(/^Stavba \(PS\/SO\) · CisStaOb/);
+    await select.selectOption('CisStaOb');
+    const row = page.locator('.attr-filter-row', { hasText: 'PS 02-01-71 — ŽST HÝSKOV, ETCS' });
+    await expect(row.locator('.attr-filter-value-count')).toHaveText('85');
+
+    // „jen tato“ → jen PS 02-01-71 v tabulce i v mapě.
+    await row.hover();
+    await row.locator('.attr-filter-only').click();
+    await expect(page.locator('.attr-filter-chip')).toContainText('CisStaOb: PS 02-01-71 — ŽST HÝSKOV, ETCS');
+    // Odznak aktivního filtru na tlačítku „Přehled prvků“.
+    await expect(page.locator('#features-filter-badge')).toBeVisible();
+    await expect(summary).toContainText('85 z 9915 záznamů');
+    const drawn = await drawnValues('CisStaOb');
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(new Set(drawn)).toEqual(new Set(['PS 02-01-71']));
+
+    // Přidat SO01 → dvě hodnoty.
+    await page.locator('.attr-filter-row', { hasText: /^SO01 — / }).locator('input[type=checkbox]').check();
+    await expect(summary).toContainText('161 z 9915 záznamů');
+    expect(new Set(await drawnValues('CisStaOb'))).toEqual(new Set(['PS 02-01-71', 'SO01']));
+
+    // 3D: viditelné jen vybrané záznamy.
+    await page.locator('#btn-3d').click();
+    await expect.poll(() => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: { visibleRecords3d: (a: string) => string[] | null } }).__jvfDebug
+        .visibleRecords3d('CisStaOb')?.length ?? 0), { timeout: 60_000 }).toBeGreaterThan(0);
+    const vis3d = await page.evaluate(() =>
+      (window as unknown as { __jvfDebug: { visibleRecords3d: (a: string) => string[] | null } }).__jvfDebug
+        .visibleRecords3d('CisStaOb'));
+    expect(new Set(vis3d)).toEqual(new Set(['PS 02-01-71', 'SO01']));
+
+    // Export do CAD: volba „jen podle filtru“ s počtem záznamů → soubor *_filtr.dxf.
+    await page.locator('#btn-export-cad').click();
+    await expect(page.locator('label', { has: page.locator('#cad-filtered') })).toContainText('(161 záznamů)');
+    await page.locator('#cad-filtered').check();
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#confirm-modal-footer button', { hasText: 'Exportovat' }).click();
+    expect((await downloadPromise).suggestedFilename()).toMatch(/_filtr\.dxf$/);
+
+    // Čip filtr zruší.
+    await page.locator('.attr-filter-chip').click();
+    await expect(summary).toHaveText('98 typů, 9915 záznamů');
+    await expect(page.locator('.attr-filter-chip')).toHaveCount(0);
+    await expect(page.locator('#features-filter-badge')).toBeHidden();
+  });
+
+  test('filtr podle atributu funguje i u JVF (bez předvolby stavby)', async ({ page }) => {
+    await loadSample(page, 'ukazka_ZPS.xml');
+    await page.locator('#btn-features').click();
+    const select = page.locator('#features-attr-filter .attr-filter-select');
+    await select.focus();
+    await expect.poll(() => select.locator('option').count()).toBeGreaterThan(1);
+    await expect(select.locator('option', { hasText: 'Stavba (PS/SO)' })).toHaveCount(0);
+    await select.selectOption({ index: 1 });
+    const first = page.locator('.attr-filter-row').first();
+    await first.hover();
+    await first.locator('.attr-filter-only').click();
+    await expect(page.locator('.attr-filter-chip')).toBeVisible();
+    await expect(page.locator('#features-summary')).toContainText(' z ');
   });
 
   test('filtr úrovní umístění je vidět i s jedinou úrovní a filtruje tabulku i mapu', async ({ page }) => {
@@ -1953,12 +2152,14 @@ test.describe('Připomínky 2026-11-06', () => {
     await expect(dot).not.toHaveCSS('background-color', 'rgb(45, 164, 78)');
   });
 
-  test('změny v souboru: vše nové → bez filtru typů, jen obarvení', async ({ page }) => {
+  test('změny v souboru: vše nové → zaškrtávátko Nové i obarvení', async ({ page }) => {
     await expect(page.locator('#changes-control')).toBeHidden();
     await loadSample(page, 'ukazka_DI.xml');
     await page.locator('#btn-changes-menu').click();
     await expect(page.locator('#changes-card')).toBeVisible();
-    await expect(page.locator('#changeset-rows')).toBeHidden();
+    // I jediný typ má zaškrtávátko (filtr), nápověda řekne, že je vše nové.
+    await expect(page.locator('#row-show-inserted')).toBeVisible();
+    await expect(page.locator('#row-show-updated')).toBeHidden();
     await expect(page.locator('#toggle-highlight-zapis')).toBeChecked();
     await expect(page.locator('#changeset-hint')).toContainText('Všechny záznamy jsou nové (7)');
     await expect(page.locator('#btn-changes-menu')).toHaveClass(/is-on/);

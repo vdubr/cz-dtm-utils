@@ -2,6 +2,7 @@ import { defineConfig, type Connect, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { aboutPage } from './aboutPage';
+import { APP_MODE_IDS, normalizeAppModeId, type AppModeId } from './src/state/appModeIds';
 
 /**
  * Interní přehled používání `/analytics` = samostatná stránka `analytics.html`
@@ -29,14 +30,23 @@ const buildTime = new Date().toISOString();
 const releaseBuild = process.env['VERCEL_ENV'] === 'production' || process.env['VITE_RELEASE_BUILD'] === '1';
 
 /**
- * Nástroje (režimy aplikace) zapnuté v buildu. Vydané zatím jen JVF — UDM
- * a JŽM jsou hotové, ale nevydané. Ručně přepsat: `VITE_APP_MODES=jvf,udm`.
- * Vydání dalšího nástroje = přidat ho do `RELEASED_APP_MODES`.
+ * Nástroje (režimy aplikace) zapnuté v buildu. Vydané JVF a ŽXML (data
+ * Správy železnic); UDM je hotové, ale nevydané. Ručně přepsat:
+ * `VITE_APP_MODES=jvf,udm`. Vydání dalšího nástroje = přidat ho do
+ * `RELEASED_APP_MODES`.
  */
-const RELEASED_APP_MODES = ['jvf'];
-const ALL_APP_MODES = ['jvf', 'udm', 'jzm'];
+const RELEASED_APP_MODES: AppModeId[] = ['jvf', 'zxml'];
+const ALL_APP_MODES: AppModeId[] = [...APP_MODE_IDS];
+/** `VITE_APP_MODES` — starší id (`jzm`) převede, na neznámé id build skončí chybou. */
+function parseAppModes(raw: string): AppModeId[] {
+  return raw.split(',').map((m) => m.trim()).filter(Boolean).map((m) => {
+    const id = normalizeAppModeId(m);
+    if (!id) throw new Error(`VITE_APP_MODES: neznámý nástroj „${m}" (známé: ${APP_MODE_IDS.join(', ')})`);
+    return id;
+  });
+}
 const appModes = process.env['VITE_APP_MODES']
-  ? process.env['VITE_APP_MODES'].split(',').map((m) => m.trim()).filter(Boolean)
+  ? parseAppModes(process.env['VITE_APP_MODES'])
   : releaseBuild
     ? RELEASED_APP_MODES
     : ALL_APP_MODES;
@@ -51,7 +61,7 @@ const define = {
 
 export default defineConfig({
   define,
-  // Nástroje na kořeni domény: / (JVF), /udm, /jzm (vercel.json přepisy).
+  // Nástroje na kořeni domény: / (JVF), /udm, /zxml (vercel.json přepisy).
   base: '/',
   optimizeDeps: {
     include: ['ol', 'proj4', 'three'],

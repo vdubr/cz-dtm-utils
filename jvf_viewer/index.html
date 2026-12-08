@@ -96,7 +96,7 @@
         <button id="btn-drawer" class="m3-icon-btn drawer-toggle" type="button" aria-label="Otevřít panel vrstev" aria-controls="layer-panel" aria-expanded="false" title="Panel vrstev">
           <span class="material-symbols-outlined">menu</span>
         </button>
-        <button id="btn-app-launcher" class="m3-icon-btn app-launcher-btn" type="button" aria-label="Nástroje DTM (JVF, UDM, JŽM)" aria-haspopup="dialog" aria-controls="app-launcher" aria-expanded="false" title="Nástroje DTM — JVF, UDM, JŽM">
+        <button id="btn-app-launcher" class="m3-icon-btn app-launcher-btn" type="button" aria-label="Nástroje DTM (JVF, UDM, ŽXML)" aria-haspopup="dialog" aria-controls="app-launcher" aria-expanded="false" title="Nástroje DTM — JVF, UDM, ŽXML">
           <span class="material-symbols-outlined">apps</span>
         </button>
         <span id="app-badge" class="app-badge app-logo" data-app-badge data-app-id="jvf" aria-hidden="true">JVF</span>
@@ -122,10 +122,11 @@
             <button class="upload-menu-item" data-mode="udm" data-sample="UDM_ukazka-1.xml" role="menuitem" title="Univerzální datový model ČKZ 2.1.1 — ukázka reálných dat (ČKZ)">UDM_ukazka-1.xml</button>
             <button class="upload-menu-item" data-mode="udm" data-sample="udm_minimal.xml" role="menuitem" title="Univerzální datový model ČKZ 2.1.1 — minimální testovací soubor">udm_minimal.xml</button>
             <button class="upload-menu-item" data-mode="udm" data-sample="udm_pontonovy_most.xml" role="menuitem" title="Univerzální datový model ČKZ 2.1.1 — pontonový most (obvod mostu + komunikace s dřevěným povrchem)">udm_pontonovy_most.xml</button>
-            <button class="upload-menu-item" data-mode="jzm" data-sample="zxml_nadrazi.xml" role="menuitem" title="ŽXML 1.5.1.6 — schematické nádraží v místě stanice Řevnice (koleje, nástupiště, výhybky, návěstidla, balízy, přejezd, staničení; smyšlená data)">zxml_nadrazi.xml</button>
-            <button class="upload-menu-item" data-mode="jzm" data-sample="zxml_vzornik.xml" role="menuitem" title="ŽXML 1.5.1.6 — vzorník znaků SŽ: každý objekt SŽ ve všech vzhledech stylů SLD (body, linie se souběžnými čarami a značkami, plochy) a objekty JVF s rozšířením číselníků SŽ; smyšlená data">zxml_vzornik.xml</button>
-            <button class="upload-menu-item" data-mode="jzm" data-sample="zxml_minimal.xml" role="menuitem" title="ŽXML 1.5.1.6 — minimální změnové věty (Ins / Upd / Del, staničení)">zxml_minimal.xml</button>
-            <button class="upload-menu-item" data-mode="jzm" data-sample="zxml-prvky-sz.xml" role="menuitem" title="ŽXML 1.4.2.1 — oficiální ukázka Správy železnic (kolejnicový mazník, přejezd)">zxml-prvky-sz.xml</button>
+            <button class="upload-menu-item" data-mode="zxml" data-sample="zxml_ukazkova_data.xml" role="menuitem" title="ŽXML 1.4.2.1 — testovací ukázková data (9 915 záznamů, 98 typů objektů: ZPS, TI, DI a objekty SŽ ZDT / ZDD / H3D / ODSZ; změnové věty)">zxml_ukazkova_data.xml</button>
+            <button class="upload-menu-item" data-mode="zxml" data-sample="zxml_nadrazi.xml" role="menuitem" title="ŽXML 1.5.1.6 — schematické nádraží v místě stanice Řevnice (koleje, nástupiště, výhybky, návěstidla, balízy, přejezd, staničení; smyšlená data)">zxml_nadrazi.xml</button>
+            <button class="upload-menu-item" data-mode="zxml" data-sample="zxml_vzornik.xml" role="menuitem" title="ŽXML 1.5.1.6 — vzorník znaků SŽ: každý objekt SŽ ve všech vzhledech stylů SLD (body, linie se souběžnými čarami a značkami, plochy) a objekty JVF s rozšířením číselníků SŽ; smyšlená data">zxml_vzornik.xml</button>
+            <button class="upload-menu-item" data-mode="zxml" data-sample="zxml_minimal.xml" role="menuitem" title="ŽXML 1.5.1.6 — minimální změnové věty (Ins / Upd / Del, staničení)">zxml_minimal.xml</button>
+            <button class="upload-menu-item" data-mode="zxml" data-sample="zxml-prvky-sz.xml" role="menuitem" title="ŽXML 1.4.2.1 — oficiální ukázka Správy železnic (kolejnicový mazník, přejezd)">zxml-prvky-sz.xml</button>
           </div>
         </div>
         <input type="file" id="file-input" accept=".xml,.jvf" multiple style="display:none" />
@@ -134,8 +135,12 @@
         </button>
         <button id="btn-features" class="btn btn-secondary" disabled title="Nejprve nahrajte JVF soubor">
           <span class="material-symbols-outlined">list</span><span class="btn-label">Přehled prvků</span>
+          <!-- Odznak aktivního filtru Přehledu prvků (ui/featuresPanel.ts) -->
+          <span id="features-filter-badge" class="btn-filter-badge" role="img" aria-label="aktivní filtr" hidden>
+            <span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>
+          </span>
         </button>
-        <button id="btn-export-cad" class="btn btn-outlined" data-mode="jvf udm jzm" disabled title="Nejprve nahrajte JVF soubor">
+        <button id="btn-export-cad" class="btn btn-outlined" data-mode="jvf udm zxml" disabled title="Nejprve nahrajte JVF soubor">
           <span class="material-symbols-outlined">download</span><span class="btn-label">Export do CAD</span>
         </button>
         <button id="btn-theme" class="btn btn-icon-round btn-theme" data-theme="light" title="Přepnout na tmavý motiv (aplikace, 2D mapa i 3D scéna)" aria-label="Přepnout na tmavý motiv"><span class="material-symbols-outlined">dark_mode</span></button>
@@ -145,7 +150,7 @@
     <div id="app-launcher" class="app-launcher" role="dialog" aria-label="Nástroje DTM" hidden></div>
     <div id="app-body">
       <aside id="layer-panel">
-        <button id="btn-app-launcher-drawer" class="drawer-app-btn" type="button" aria-haspopup="dialog" aria-controls="app-launcher" aria-expanded="false" title="Přepnout nástroj (JVF, UDM, JŽM)">
+        <button id="btn-app-launcher-drawer" class="drawer-app-btn" type="button" aria-haspopup="dialog" aria-controls="app-launcher" aria-expanded="false" title="Přepnout nástroj (JVF, UDM, ŽXML)">
           <span class="app-badge" data-app-badge data-app-id="jvf" aria-hidden="true">JVF</span>
           <span class="drawer-app-name" data-app-name>JVF Prohlížeč</span>
           <span class="material-symbols-outlined" aria-hidden="true">apps</span>
@@ -163,9 +168,6 @@
             <div class="panel-section-title">Vrstvy výkresu</div>
             <button id="btn-legend" class="section-icon-btn" title="Zobrazit legendu všech typů DTM">
               <span class="material-symbols-outlined">legend_toggle</span>
-            </button>
-            <button id="btn-symbol-legend" class="section-icon-btn" hidden title="Legenda znaků dialektu (symboly) — náhled a stažení SVG v balíku ZIP">
-              <span class="material-symbols-outlined">category</span>
             </button>
           </div>
           <input type="text" id="layer-search" class="legend-search layer-search" placeholder="Hledat vrstvu (název, kód)…" aria-label="Hledat vrstvu" hidden />
@@ -402,6 +404,8 @@
           </div>
           <div id="features-project-filter" class="features-level-filter" style="display:none"></div>
           <div id="features-level-filter" class="features-level-filter" style="display:none"></div>
+          <!-- Filtr podle hodnoty atributu (ui/attributeFilter.ts) -->
+          <div id="features-attr-filter" class="features-level-filter features-attr-filter" style="display:none"></div>
           <input id="features-search" class="features-search" type="text" placeholder="Filtrovat podle názvu nebo ID…" />
         </div>
         <div id="features-list" class="features-list"></div>
@@ -423,25 +427,14 @@
     <div class="modal-dialog modal-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="legend-modal-title">
       <div class="modal-header">
         <h2 id="legend-modal-title">Legenda DTM</h2>
-        <input type="text" id="legend-modal-search" class="legend-search" placeholder="Hledat (název, kód, kategorie)…" />
+        <input type="text" id="legend-modal-search" class="legend-search" placeholder="Hledat (název, kód, kategorie, hodnota)…" />
+        <button id="legend-download-svg" class="btn btn-secondary" hidden title="Stáhnout znaky datového modelu jako SVG soubory v balíku ZIP (se seznamem znaky.csv)">Stáhnout SVG (ZIP)</button>
         <button id="legend-modal-close" class="modal-close" title="Zavřít">
           <span class="material-symbols-outlined">close</span>
         </button>
       </div>
+      <nav id="legend-modal-parts" class="legend-parts" aria-label="Obsahové části — skok v legendě"></nav>
       <div class="modal-body" id="legend-modal-body"></div>
-    </div>
-  </div>
-  <div id="symbol-legend-modal" class="modal-overlay" style="display:none">
-    <div class="modal-dialog modal-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="symbol-legend-modal-title">
-      <div class="modal-header">
-        <h2 id="symbol-legend-modal-title">Legenda znaků</h2>
-        <input type="text" id="symbol-legend-modal-search" class="legend-search" placeholder="Hledat (objekt, hodnota, kód znaku)…" />
-        <button id="symbol-legend-download" class="btn btn-secondary" title="Stáhnout zobrazené znaky jako SVG soubory v balíku ZIP (se seznamem znaky.csv)">Stáhnout SVG (ZIP)</button>
-        <button id="symbol-legend-modal-close" class="modal-close" title="Zavřít">
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      </div>
-      <div class="modal-body" id="symbol-legend-modal-body"></div>
     </div>
   </div>
   <div id="confirm-modal" class="modal-overlay" style="display:none">

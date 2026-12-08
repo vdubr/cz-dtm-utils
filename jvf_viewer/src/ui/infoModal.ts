@@ -3,18 +3,48 @@
 
 import { JVF_VERSIONS, UDM_VERSIONS, ZXML_VERSIONS, formatVersionLabel } from 'jvf-parser';
 import { buildChangelogHtml } from './changelog.js';
-import { isAppModeEnabled } from '../state/appMode.js';
+import { APP_MODES, isAppModeEnabled, type AppMode } from '../state/appMode.js';
+import { joinCs } from '../util/text.js';
 
 const VERSIONS_DISPLAY = JVF_VERSIONS.join(', ');
 const UDM_DISPLAY = UDM_VERSIONS.map(formatVersionLabel).join(', ');
 const ZXML_DISPLAY = ZXML_VERSIONS.map(formatVersionLabel).join(', ');
 
-// Texty o nástrojích UDM a JŽM jen v buildu, kde jsou zapnuté (produkce
-// zatím jen JVF — viz `__APP_MODES__` ve vite.config.ts).
+// Texty o nástrojích UDM a ŽXML jen v buildu, kde jsou zapnuté (produkce
+// JVF a ŽXML, UDM zatím ne — viz `__APP_MODES__` ve vite.config.ts).
 const UDM = isAppModeEnabled('udm');
-const JZM = isAppModeEnabled('jzm');
-const DIALECTS = UDM || JZM;
+const ZXML_ON = isAppModeEnabled('zxml');
+const DIALECTS = UDM || ZXML_ON;
 const when = (on: boolean, html: string): string => (on ? html : '');
+/** Zapnuté nástroje (z `APP_MODES`) a nástroje / formáty dialektů. */
+const TOOLS = APP_MODES.map((m) => m.label);
+const DIALECT_MODES = APP_MODES.filter((m) => m.dialect);
+const DIALECT_TOOLS = DIALECT_MODES.map((m) => m.label);
+const DIALECT_FORMATS = DIALECT_MODES.map((m) => m.dataFormat);
+const TOOLS_SLASH = TOOLS.join(' / ');
+/** Víc dialektů zároveň (množné číslo v textu). */
+const MANY = DIALECT_TOOLS.length > 1;
+/** Text nástroje podle zapnutých nástrojů (pořadí `APP_MODES`). */
+const perTool = (texts: Partial<Record<AppMode, string>>): string[] =>
+  APP_MODES.flatMap((m) => (texts[m.id] ? [texts[m.id]!] : []));
+
+const TOOL_DESCRIPTIONS = joinCs(perTool({
+  jvf: `<strong>JVF Prohlížeč</strong> (modrý, výchozí, na
+    <code>/</code> — JVF DTM, symbologie dle Katalogu ČÚZK)`,
+  udm: `<strong>UDM Prohlížeč</strong> (zelený, <code>/udm</code> — Univerzální
+    datový model ČKZ)`,
+  zxml: `<strong>ŽXML Prohlížeč</strong> (oranžový jako Správa
+    železnic, <code>/zxml</code> — data DTMŽ Správy železnic ve formátu
+    ŽXML se znaky SŽ)`,
+}));
+const LEGEND_DESCRIPTIONS = joinCs(perTool({
+  zxml: 'objekty SŽ podle stylů SLD (souběžné čáry brzdy, spojky izolované kolejnice, značky opakované podél plotu, značky bodů podle hodnot číselníků — balíza, návěstidla…) a u objektů JVF i hodnoty z rozšíření číselníků SŽ (kabelová rezerva…)',
+  udm: 'objekty UDM podle knihovny ČKZ',
+}));
+const PARSER_DIALECTS = joinCs(perTool({
+  udm: 'UDM 2.1.1 (ČKZ)',
+  zxml: 'ŽXML 1.4.2.1 / 1.5.1.6 (Správa železnic)',
+}));
 
 /**
  * Obsah O aplikaci (HTML). Sdílí ho dialog ve vieweru i statická stránka
@@ -27,7 +57,7 @@ export const INFO_CONTENT_HTML = `
     Webový prohlížeč souborů <strong>JVF DTM</strong> (Jednotný výměnný formát
     Digitální technické mapy ČR). Podporované verze specifikace:
     <strong>${VERSIONS_DISPLAY}</strong>${when(UDM, ` a rozšíření
-    <strong>${UDM_DISPLAY}</strong> (Univerzální datový model ČKZ)`)}${when(JZM, ` a
+    <strong>${UDM_DISPLAY}</strong> (Univerzální datový model ČKZ)`)}${when(ZXML_ON, ` a
     <strong>${ZXML_DISPLAY}</strong> (železniční data DTMŽ Správy železnic)`)}
     (verze se detekuje automaticky
     z načteného souboru; konkrétní verzi každého souboru ukáže tooltip
@@ -47,7 +77,7 @@ export const INFO_CONTENT_HTML = `
       vodotisk uprostřed levého panelu; klik na jeho ikonu otevře výběr
       souboru stejně jako <em>Nahrát soubor</em>). Parsování probíhá v prohlížeči. Vedle
       tlačítka je šipka s rychlým výběrem přiložených
-      <strong>ukázkových souborů</strong> (ZPS, DI, KI, OPL${when(UDM, ', UDM')}${when(JZM, ', ŽXML')}${when(DIALECTS, ` —
+      <strong>ukázkových souborů</strong> (ZPS, DI, KI, OPL${when(UDM, ', UDM')}${when(ZXML_ON, ', ŽXML')}${when(DIALECTS, ` —
       nabídka ukazuje ukázky aktivního režimu`)}).
     </li>
     <li>
@@ -70,7 +100,7 @@ export const INFO_CONTENT_HTML = `
       odškrtnutý projekt se skryje v tabulce i ve 2D a 3D mapě.
       V detailu záznamu (rozbalený řádek v Přehledu prvků) je uvedeno,
       do kterého projektu patří. Verze každého souboru se detekuje automaticky
-      (podporované ${VERSIONS_DISPLAY}${when(UDM, ' i UDM')}${when(JZM, ' i ŽXML')}); topologická validace běží pro každý
+      (podporované ${VERSIONS_DISPLAY}${when(UDM, ' i UDM')}${when(ZXML_ON, ' i ŽXML')}); topologická validace běží pro každý
       projekt zvlášť dle jeho verze. 3D
       terén se při více projektech stahuje <strong>zvlášť kolem každého
       projektu</strong> (okolí 800&nbsp;m) — dva projekty daleko od sebe
@@ -134,7 +164,9 @@ export const INFO_CONTENT_HTML = `
       1 SVG-pixel odpovídá 0,5 cm v terénu (referenční měřítko 1:500), takže
       se s mapou přibližují a oddalují stejně jako linie a polygony.
       Při velkém oddálení (zhruba nad 4 m/pixel) se symbol nahradí malou
-      barevnou tečkou, jinak by byl menší než pixel obrazovky.
+      barevnou tečkou, jinak by byl menší než pixel obrazovky; při velkém
+      přiblížení se nezvětšuje nad <strong>20 px</strong>, aby se značky
+      nepřekrývaly.
     </li>
     <li>
       <strong>Ovládání</strong> — rozhraní používá standardní komponenty
@@ -144,8 +176,8 @@ export const INFO_CONTENT_HTML = `
       v liště. Na úzké obrazovce (mobil, tablet na výšku) je levý panel
       vrstev <strong>výsuvný</strong> — otevře se ikonou nabídky vlevo
       nahoře, zavře klepnutím vedle panelu nebo klávesou Esc${when(DIALECTS, `; nahoře v panelu
-      je aktuální nástroj, klepnutím se otevře spouštěč nástrojů (JVF / UDM /
-      JŽM) jako spodní panel`)}.
+      je aktuální nástroj, klepnutím se otevře spouštěč nástrojů (${TOOLS_SLASH})
+      jako spodní panel`)}.
     </li>
     <li>
       <strong>Měření</strong> — tlačítko s pravítkem vlevo dole (ve 2D mapě
@@ -188,7 +220,7 @@ export const INFO_CONTENT_HTML = `
       otáčení (pivot)</em> na zvolené místo. Volitelné převýšení výšky
       (1× / 2× / 5× / 10×) a možnost renderovat
       body jako SVG symboly (shodné s 2D; ikona menší než pár pixelů se při
-      oddálení nahradí puntíkem, jako ve 2D). Viditelnost vrstev se zachovává
+      oddálení nahradí puntíkem a při přiblížení nepřeroste 20 px, jako ve 2D). Viditelnost vrstev se zachovává
       mezi 2D a 3D režimem.
     </li>
     <li>
@@ -228,7 +260,12 @@ export const INFO_CONTENT_HTML = `
       tenkou čarou jako linie; ve 2D se při oddálení nečitelné značky
       vynechají). Export do CAD kreslí zatím jen čárkování. Objekty, jejichž značka závisí na atributu (podpěrné zařízení
       podle typu, trasy sítí podle napětí, …), mají dlaždici pro každou
-      hodnotu — hledání najde i ji (např. „konzola"). Panel vrstev
+      hodnotu — hledání najde i ji (např. „konzola"). Lišta
+      <strong>obsahových částí</strong> nad legendou (ZPS, TI, DI, …, v UDM
+      a ŽXML i jejich části) přeskočí na část a ukazuje, ve které jste;
+      výběr <em>Kategorie</em> v nadpisu části skočí na kategorii, nadpis
+      části a kategorie zůstávají při scrollování nahoře; klávesa
+      <kbd>/</kbd> přejde do hledání. Panel vrstev
       a Přehled prvků ukazují značku nejčastější hodnoty v načtených datech
       (výčet v tooltipu řádku vrstvy); vrstvy jsou seskupené podle obsahové
       části s celým názvem (např. „DI Dopravní infrastruktura") a pole
@@ -261,38 +298,41 @@ export const INFO_CONTENT_HTML = `
       <strong>Editované</strong> · <strong>Mazané</strong> (s barevnou
       tečkou a počtem záznamů) jsou <strong>filtr</strong> — záznamy daného
       typu skryjí / zobrazí, i bez obarvení (bez obarvení je tečka šedá).
-      Zaškrtávátko je jen pro typ obsažený v datech a chybí úplně, když jsou
-      všechny záznamy stejného typu (skrytí by jen vyprázdnilo mapu).
+      Zaškrtávátko je pro každý typ obsažený v datech (i když jsou všechny
+      záznamy stejného typu — pak jeho vypnutí skryje všechny změny).
       Tlačítko svítí, když je zapnuté obarvení nebo filtr. ${DIALECTS ? `U čistého JVF je
-      obarvení ve výchozím stavu zapnuté, u souborů <strong>UDM</strong>
-      a <strong>ŽXML</strong> (data geodeta celá jako nová) vypnuté.` : 'Obarvení je ve výchozím stavu zapnuté.'}
+      obarvení ve výchozím stavu zapnuté, u souborů ${joinCs(DIALECT_FORMATS.map((f) => `<strong>${f}</strong>`))}
+      (data geodeta celá jako nová) vypnuté.` : 'Obarvení je ve výchozím stavu zapnuté.'}
     </li>
     <li>
-      <strong>Export do CAD</strong>${when(DIALECTS, ' (ve všech režimech — JVF, UDM i JŽM)')}
+      <strong>Export do CAD</strong>${when(DIALECTS, ` (ve všech režimech — ${joinCs(TOOLS, ' i ')})`)}
       — tlačítko v hlavičce vyexportuje načtený projekt do
       <strong>AutoCAD DXF</strong> ve vzhledu datového modelu — stejném
       jako v mapě: hladiny podle objektových typů (barva, tloušťka, typ
       čáry), značky jako bloky (JVF podle Katalogu DTM ČR — značky
-      kartografického balíčku ČÚZK v jejich barvě${when(UDM, ', UDM z knihovny ČKZ')}${when(JZM, `, ŽXML
+      kartografického balíčku ČÚZK v jejich barvě${when(UDM, ', UDM z knihovny ČKZ')}${when(ZXML_ON, `, ŽXML
       znaky SŽ ze stylů SLD v jejich barvě`)}, natočené podle atributu
       <code>Natoceni</code>), u JVF plochy
       vyplněné barvou Katalogu (lze vypnout), popisy a názvy jako texty
       (výšky pro 1:500) a atributy objektů v XDATA (v AutoCADu
       příkaz <code>XDLIST</code>). Na výběr je DXF pro AutoCAD 2013+ (barvy
-      přesně) nebo DXF R2000 pro starší CAD; volitelně i mazané záznamy
-      a 2D výkres. Souřadnice zůstávají v EPSG:5514. Typy čar mají
+      přesně) nebo DXF R2000 pro starší CAD; volitelně i mazané záznamy,
+      2D výkres a — je-li v Přehledu prvků aktivní filtr — jen prvky podle
+      filtru (např. jedno PS stavby). Souřadnice zůstávají v EPSG:5514. Typy čar mají
       čárkování dle vzoru (bez vložených značek).
       <strong>DWG</strong> získáte tak, že DXF otevřete
       v AutoCADu a uložíte jako DWG. Export běží lokálně v prohlížeči.
     </li>
 ${when(DIALECTS, `
     <li>
-      <strong>Legenda znaků</strong> (v režimech UDM a JŽM) — ikona vedle
-      „Legendy DTM" v panelu vrstev otevře přehled všech znaků datového
-      modelu po objektech a hodnotách číselníků (s hledáním). Tlačítkem
-      <strong>Stáhnout SVG (ZIP)</strong> získáte znaky jako SVG soubory
-      v balíku ZIP (složka podle objektu) se seznamem
-      <code>znaky.csv</code> (objekt, kód, atribut, hodnota, barva).
+      <strong>Legenda v ${MANY ? 'nástrojích' : 'nástroji'} ${joinCs(DIALECT_TOOLS)}</strong>
+      — stejná <em>Legenda DTM</em> (jedna legenda ve všech nástrojích)
+      ukazuje objekty datového modelu ve vzhledu jeho stylů, přesně jako mapa:
+      ${LEGEND_DESCRIPTIONS}; dlaždice pro každou hodnotu číselníku s českým popiskem
+      (hledání najde i ji). Tlačítkem <strong>Stáhnout SVG (ZIP)</strong>
+      v hlavičce legendy získáte znaky jako SVG soubory v balíku ZIP
+      (složka podle objektu) se seznamem <code>znaky.csv</code> (objekt, kód,
+      atribut, hodnota, barva).
     </li>
 `)}
     <li>
@@ -305,14 +345,22 @@ ${when(DIALECTS, `
       vrstev, tabulku, 2D mapu i 3D scénu (skrytá kategorie je ztlumená).
       Části skryté filtrem obsahové části se ztlumí i v panelu vrstev. Lze
       filtrovat podle obsahové části — nabízí se ty, které v datech jsou
-      (JVF: ZPS / TI / DI / GAD / OPL${when(UDM, ', UDM navíc ZPSUDM / DIUDM / OST')}${when(JZM, `,
+      (JVF: ZPS / TI / DI / GAD / OPL${when(UDM, ', UDM navíc ZPSUDM / DIUDM / OST')}${when(ZXML_ON, `,
       ŽXML ZDT / ZDD / H3D / ODSZ / SKLEP`)}); lze jich zaškrtnout více
       (klik část přidá / odebere, „Vše" výběr zruší), souhrn pak ukazuje
       vybrané části a počty ve filtru — a hledat v názvu, <code>elementName</code> nebo ID. Řádek
       <em>Úroveň</em> ukazuje <em>úrovně umístění</em> přítomné v datech
       (LEVEL −3 až +3 z atributů <code>UrovenUmisteniObjektu*</code>, případně
       „bez úrovně") s přepínatelnými chipy — odškrtnuté úrovně se skryjí.
-      Filtr obsahové části i úrovní platí pro tabulku i pro 2D a 3D mapu
+      Řádek <em>Atribut</em> filtruje podle <strong>hodnoty atributu</strong>:
+      vyberte atribut přítomný v datech, zaškrtněte hodnoty (s počtem záznamů
+      a hledáním; „jen tato" jedním klikem) a zobrazí se jen odpovídající
+      prvky; čip filtru ho křížkem zruší, lupa přiblíží na vybrané prvky.
+      Při jakémkoli aktivním filtru má tlačítko <em>Přehled prvků</em>
+      vpravo dole odznak s ikonou filtru (i se zavřeným panelem).${when(ZXML_ON, ` U ŽXML je
+      nahoře předvolba <em>Stavba (PS/SO)</em> — číslo stavebního objektu nebo
+      provozního souboru <code>CisStaOb</code> s názvem z <code>NazStaOb</code>.`)}
+      Filtr obsahové části, úrovní i atributu platí pro tabulku i pro 2D a 3D mapu
       (kombinuje se s viditelností vrstev a filtrem Změny) a resetuje
       se při načtení nového souboru.
       Klik na záznam zoomuje
@@ -445,7 +493,7 @@ ${when(UDM, `
     v režimu UDM v nabídce vedle tlačítka „Nahrát soubor".
   </p>
 `)}
-${when(JZM, `
+${when(ZXML_ON, `
   <p>
     <strong>ŽXML — železniční data Správy železnic (${ZXML_DISPLAY}):</strong>
     výměnný formát Digitální technické mapy železnice (DTMŽ). Od 1. 7. 2024
@@ -453,7 +501,7 @@ ${when(JZM, `
     <strong>1.4.2.1</strong> stojí na JVF DTM 1.4.3, verze
     <strong>1.5.1.6</strong> (platná od <strong>23. 11. 2026</strong>,
     datový model DTMŽ 1.5.0.2 V23) na JVF DTM 1.5.0.2. S ŽXML se pracuje
-    v <strong>režimu JŽM</strong> (Jednotná železniční mapa); soubor se pozná
+    v <strong>nástroji ŽXML Prohlížeč</strong>; soubor se pozná
     podle elementu <code>VerzeZXML</code>. Objekty Správy železnic (kód
     <code>999…</code>, např. balízy, návěstidla, výhybky, staničníky,
     přejezdová zařízení) tvoří obsahové části <strong>ZDT</strong>
@@ -471,39 +519,35 @@ ${when(JZM, `
     i souběžné čáry s odsazením (MIB, ztužující kolejnice, brzda jen ze
     souběžných čar), spojky s osou na koncích (izolovaná kolejnice)
     a značky opakované podél linie (zábradlí, ploty) — ve 2D, 3D, legendě
-    i v exportu do CAD. Objekty JVF se v JŽM kreslí Katalogem DTM ČR (ISTEM
+    i v exportu do CAD. Objekty JVF se v ŽXML kreslí Katalogem DTM ČR (ISTEM
     pro ně používá tytéž značky ČÚZK); jen hodnoty z <strong>rozšíření
     číselníků SŽ</strong> (např. kabelová rezerva u zařízení elektrické sítě,
     typ koleje u osy koleje) se kreslí podle SLD — v čistém JVF se nepoužijí.
     Všechny znaky ukazuje vzorník <code>zxml_vzornik.xml</code> v nabídce
     ukázek. Meziobjektová topologie se pro ŽXML spouští jako pro podkladovou
-    verzi JVF (objekty SŽ do párů nevstupují). Ukázky ŽXML jsou v režimu JŽM
-    v nabídce vedle tlačítka „Nahrát soubor" (oficiální ukázka SŽ,
-    schematické nádraží v Řevnicích a vzorník znaků SŽ se smyšlenými daty).
+    verzi JVF (objekty SŽ do párů nevstupují). Ukázky ŽXML jsou v ŽXML Prohlížeči
+    v nabídce vedle tlačítka „Nahrát soubor" (testovací ukázková data
+    s téměř 10 000 záznamy, oficiální ukázka SŽ, schematické nádraží
+    v Řevnicích a vzorník znaků SŽ se smyšlenými daty).
   </p>
 
 `)}
 ${when(DIALECTS, `
-  <h3>Nástroje JVF / UDM / JŽM</h3>
+  <h3>Nástroje ${TOOLS_SLASH}</h3>
   <p>
-    DTM Prohlížeč jsou tři nástroje na jedné adrese, každý pro jiný datový
+    DTM Prohlížeč jsou ${TOOLS.length > 2 ? 'tři' : 'dva'} nástroje na jedné adrese, každý pro jiný datový
     model, s vlastním názvem a <strong>barevným schématem</strong> (ve světlém
-    i tmavém motivu): <strong>JVF Prohlížeč</strong> (modrý, výchozí, na
-    <code>/</code> — JVF DTM, symbologie dle Katalogu ČÚZK),
-    <strong>UDM Prohlížeč</strong> (zelený, <code>/udm</code> — Univerzální
-    datový model ČKZ) a <strong>JŽM Prohlížeč</strong> (oranžový jako Správa
-    železnic, <code>/jzm</code> — Jednotná železniční
-    mapa, data ŽXML Správy železnic se znaky SŽ). UDM a JŽM mají vlastní ukázkové soubory a <em>Legendu
-    znaků</em>; <em>Export do CAD</em> je ve všech nástrojích. Mezi nástroji
+    i tmavém motivu): ${TOOL_DESCRIPTIONS}. ${joinCs(DIALECT_TOOLS)} ${MANY ? 'mají' : 'má'} vlastní ukázkové soubory; <em>Legenda DTM</em>
+    a <em>Export do CAD</em> jsou ve všech nástrojích (ve vzhledu datového modelu). Mezi nástroji
     se přepíná <strong>spouštěčem</strong> (ikona mřížky vlevo v hlavičce,
     na mobilu nahoře v panelu vrstev) — pod dlaždicemi je stručný popis
     nástroje a formátu (aktivního, nebo toho pod kurzorem); dlaždice jsou odkazy, takže nástroj
     jde otevřít i v nové záložce (prostřední klik, Ctrl+klik). Přepnutí
     v místě zavře načtené soubory (při načtených datech se aplikace nejdřív
-    zeptá). Načtete-li soubor jiného modelu (např. ŽXML v JVF), aplikace
+    zeptá). Načtete-li soubor jiného modelu (např. ${DIALECT_FORMATS[0]} v JVF), aplikace
     nabídne přepnutí — bez něj se soubor nenačte. Adresu nástroje lze
-    sdílet; starší odkazy <code>?mode=udm</code> se převedou na
-    <code>/udm</code>.
+    sdílet${when(UDM, `; starší odkazy <code>?mode=udm</code> se převedou na
+    <code>/udm</code>`)}.
   </p>
 
 `)}
@@ -512,7 +556,7 @@ ${when(DIALECTS, `
     Abychom věděli, které funkce se používají, aplikace na produkční adrese
     anonymně měří <strong>použití funkcí a čas v aplikaci</strong> (služba
     PostHog, data v EU — Frankfurt): načtení souboru nebo ukázky (režim, verze
-    JVF, velikost jen v hrubém pásmu, u vlastních souborů i extent dat), ${when(DIALECTS, 'přepnutí režimu JVF / UDM / JŽM, ')}
+    JVF, velikost jen v hrubém pásmu, u vlastních souborů i extent dat), ${when(DIALECTS, `přepnutí režimu ${TOOLS_SLASH}, `)}
     kontrolu, Přehled prvků, klik na prvek v mapě (jen typ objektu, např.
     „budova"), měření, podkladové mapy, překryvy DTM / katastru,
     dotaz na parcelu, dobu ve 3D, zapnutí SVG symbolů a terénu ve 3D, motiv,
@@ -581,8 +625,7 @@ ${when(DIALECTS, `
     <li>
       <strong>jvf-parser</strong> — parser JVF XML do typovaných objektů.
       Postavený nad <code>fast-xml-parser</code>, podporuje JVF DTM 1.4.3,
-      1.5.0.1 a 1.5.0.2${when(DIALECTS, ` a dialekty UDM 2.1.1 (ČKZ) a ŽXML 1.4.2.1 / 1.5.1.6
-      (Správa železnic)`)} — verzní router${when(DIALECTS, ' s registrem dialektů')}
+      1.5.0.1 a 1.5.0.2${when(DIALECTS, ` a ${MANY ? 'dialekty' : 'dialekt'} ${PARSER_DIALECTS}`)} — verzní router${when(DIALECTS, ' s registrem dialektů')}
       a auto-detekcí — a samostatný parser protokolu chyb.
     </li>
     <li>
@@ -592,7 +635,7 @@ ${when(DIALECTS, `
       (rozsahy S-JTSK, duplicity, blízkost). Závisí pouze na typech.
     </li>
     <li>
-      <strong>jvf-cad</strong> — export JVF DTM${when(DIALECTS, ', UDM a ŽXML')} do AutoCAD DXF
+      <strong>jvf-cad</strong> — export ${joinCs(['JVF DTM', ...DIALECT_FORMATS])} do AutoCAD DXF
       (R2013 i R2000) ve vzhledu datového modelu, bez externích závislostí.
     </li>
     <li>
