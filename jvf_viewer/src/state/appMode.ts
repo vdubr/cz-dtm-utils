@@ -4,11 +4,11 @@
  *   - `jvf` — JVF DTM (výchozí): symbologie dle Katalogu ČÚZK, ukázky JVF,
  *   - `udm` — Univerzální datový model ČKZ: symbologie UDM, ukázky UDM,
  *     Export do CAD,
- *   - `jzm` — Jednotná železniční mapa: data DTMŽ Správy železnic ve
- *     formátu ŽXML, symbologie SŽ (styly SLD z LDM DTMŽ), Export do CAD.
+ *   - `zxml` — ŽXML: data DTMŽ (Digitální technická mapa železnic) Správy
+ *     železnic ve formátu ŽXML, symbologie SŽ (styly SLD z LDM DTMŽ), Export do CAD.
  *
  * Každý režim je samostatný nástroj na vlastní adrese — `/` (JVF), `/udm`,
- * `/jzm` — s vlastním názvem a barevným schématem (app-themes.css). Do jiného
+ * `/zxml` — s vlastním názvem a barevným schématem (app-themes.css). Do jiného
  * nástroje se uživatel přepíná vědomě (spouštěč nástrojů v hlavičce, nebo
  * nabídka při načtení souboru jiného modelu); přepnutí zavře načtené
  * projekty. Starý tvar `?mode=udm` se při načtení převede na cestu. Režim
@@ -16,7 +16,7 @@
  * režim = nová položka `ALL_APP_MODES`.
  *
  * Které nástroje build obsahuje, určuje `__APP_MODES__` (vite.config.ts) —
- * produkce JVF a JŽM (UDM zatím ne). Vypnutý nástroj chybí ve spouštěči, jeho adresa
+ * produkce JVF a ŽXML (UDM zatím ne). Vypnutý nástroj chybí ve spouštěči, jeho adresa
  * vede na JVF a jeho soubory se odmítnou (`isAppModeEnabled`).
  */
 import {
@@ -32,7 +32,7 @@ import {
   type JvfVersion,
 } from 'jvf-parser';
 
-export type AppMode = 'jvf' | 'udm' | 'jzm';
+export type AppMode = 'jvf' | 'udm' | 'zxml';
 
 export interface AppModeDef {
   id: AppMode;
@@ -93,20 +93,20 @@ const ALL_APP_MODES: readonly AppModeDef[] = [
       `rozšířená o další objekty. Formát ${versionList(UDM_VERSIONS)} (XML), vzhled podle knihovny ČKZ.`,
     dataFormat: 'UDM',
   }),
-  dialectMode('jzm', 'JŽM', 'JŽM — Jednotná železniční mapa (ŽXML, DTMŽ Správy železnic)', 'zxml', {
-    appName: 'JŽM Prohlížeč',
+  dialectMode('zxml', 'ŽXML', 'ŽXML — data DTMŽ Správy železnic', 'zxml', {
+    appName: 'ŽXML Prohlížeč',
     org: 'SŽ',
-    path: 'jzm',
-    docTitle: 'JŽM Prohlížeč — Jednotná železniční mapa (ŽXML, Správa železnic) · DTM Prohlížeč',
+    path: 'zxml',
+    docTitle: 'ŽXML Prohlížeč — data DTMŽ Správy železnic · DTM Prohlížeč',
     description:
-      `Jednotná železniční mapa Správy železnic — data DTMŽ (koleje, nástupiště, zabezpečovací ` +
-      `zařízení, staničení). Formát ${versionList(ZXML_VERSIONS)} (XML), znaky SŽ.`,
+      `Data DTMŽ (Digitální technická mapa železnic) Správy železnic — koleje, nástupiště, zabezpečovací ` +
+      `zařízení, staničení. Formát ${versionList(ZXML_VERSIONS)} (XML), znaky SŽ.`,
     dataFormat: 'ŽXML',
   }),
 ];
 
 /** Nástroje zapnuté v buildu (JVF vždy). */
-const ENABLED = new Set<string>(['jvf', ...(typeof __APP_MODES__ === 'undefined' ? ['udm', 'jzm'] : __APP_MODES__)]);
+const ENABLED = new Set<string>(['jvf', ...(typeof __APP_MODES__ === 'undefined' ? ['udm', 'zxml'] : __APP_MODES__)]);
 
 /** Nástroje dostupné v tomto buildu (spouštěč, adresy). */
 export const APP_MODES: readonly AppModeDef[] = ALL_APP_MODES.filter((m) => ENABLED.has(m.id));
@@ -119,6 +119,15 @@ export function isAppModeEnabled(mode: AppMode): boolean {
 export const DEFAULT_APP_MODE: AppMode = 'jvf';
 /** Starý tvar odkazu (`?mode=udm`) — při načtení se převede na cestu. */
 const LEGACY_PARAM = 'mode';
+/** Starší id / cesty nástrojů (ŽXML se do 2026-12-09 jmenoval JŽM, `/jzm`) — převedou se na nové. */
+const LEGACY_IDS: Readonly<Record<string, AppMode>> = { jzm: 'zxml' };
+
+/** Režim podle prvního segmentu cesty jen pro staré adresy (`/jzm` → `zxml`). */
+function legacyModeFromPath(pathname: string): AppMode | null {
+  const base = import.meta.env.BASE_URL;
+  const rest = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.replace(/^\//, '');
+  return LEGACY_IDS[rest.split('/').filter(Boolean)[0] ?? ''] ?? null;
+}
 
 export function appModeDef(mode: AppMode): AppModeDef {
   return ALL_APP_MODES.find((m) => m.id === mode)!;
@@ -142,7 +151,7 @@ function isAppMode(v: string | null): v is AppMode {
   return APP_MODES.some((m) => m.id === v);
 }
 
-/** Adresa nástroje (`/`, `/udm`, `/jzm` — za `BASE_URL`). */
+/** Adresa nástroje (`/`, `/udm`, `/zxml` — za `BASE_URL`). */
 export function appModeHref(target: AppMode): string {
   return import.meta.env.BASE_URL + appModeDef(target).path;
 }
@@ -158,8 +167,9 @@ export function appModeFromPath(pathname: string): AppMode | null {
 /** Režim z URL; vypnutý nástroj (`/udm` v buildu jen s JVF) → JVF. */
 function readModeFromUrl(): AppMode {
   try {
-    const fromPath = appModeFromPath(window.location.pathname);
-    const legacy = new URLSearchParams(window.location.search).get(LEGACY_PARAM);
+    const fromPath = appModeFromPath(window.location.pathname) ?? legacyModeFromPath(window.location.pathname);
+    const param = new URLSearchParams(window.location.search).get(LEGACY_PARAM);
+    const legacy = param !== null ? (LEGACY_IDS[param] ?? param) : null;
     const wanted = fromPath ?? (isAppMode(legacy) ? legacy : DEFAULT_APP_MODE);
     return isAppModeEnabled(wanted) ? wanted : DEFAULT_APP_MODE;
   } catch {

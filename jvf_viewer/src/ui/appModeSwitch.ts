@@ -1,7 +1,7 @@
 /**
- * Spouštěč nástrojů (JVF / UDM / JŽM) v hlavičce a dialogy kolem přepnutí.
+ * Spouštěč nástrojů (JVF / UDM / ŽXML) v hlavičce a dialogy kolem přepnutí.
  *
- * - Každý nástroj má vlastní adresu (`/`, `/udm`, `/jzm`), název v hlavičce
+ * - Každý nástroj má vlastní adresu (`/`, `/udm`, `/zxml`), název v hlavičce
  *   a barevné schéma (`data-app` na <html> → app-themes.css).
  * - Dlaždice spouštěče jsou odkazy: prostřední klik / Ctrl+klik otevře
  *   nástroj v nové záložce; běžný klik přepne v místě — jsou-li načtené
@@ -45,7 +45,7 @@ function closingNote(): string {
 /**
  * Promítne nástroj do UI: barevné schéma (`data-app`), název a odznak
  * v hlavičce, titulek stránky, aktivní dlaždici spouštěče a prvky patřící
- * jen některým nástrojům (`data-mode="udm jzm"` — ukázky, …).
+ * jen některým nástrojům (`data-mode="udm zxml"` — ukázky, …).
  */
 export function applyAppModeToUi(mode: AppMode = getAppMode()): void {
   const def = appModeDef(mode);

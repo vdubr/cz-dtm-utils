@@ -9,7 +9,7 @@ Formát Digitální Technické Mapy* (Unified Exchange Format for the Digital
 Technical Map). It provides a parser, a topological validator, and a browser-based
 viewer/validator UI for JVF DTM files (1.4.3, 1.5.0.1, 1.5.0.2) and the
 dialects UDM 2.1.1 (ČKZ) and ŽXML 1.4.2.1 / 1.5.1.6 (railway DTMŽ data of
-Správa železnic) — the viewer has dedicated modes JVF / UDM / JŽM with
+Správa železnic) — the viewer has dedicated modes JVF / UDM / ŽXML with
 dialect symbology, a symbol legend with SVG download and DXF export.
 
 > **Live demo:** https://superjvf.cz/

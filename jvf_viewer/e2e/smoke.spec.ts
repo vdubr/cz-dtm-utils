@@ -99,27 +99,33 @@ test.describe('Režimy aplikace (JVF / UDM)', () => {
     expect(new URL(page.url()).pathname).toBe('/');
   });
 
-  test('starý odkaz ?mode=jzm se převede na /jzm', async ({ page }) => {
+  test('starý odkaz ?mode=jzm (dřív JŽM) se převede na /zxml', async ({ page }) => {
     await page.goto('/?mode=jzm');
-    await expect(page.locator('html')).toHaveAttribute('data-app', 'jzm');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'zxml');
     const url = new URL(page.url());
-    expect(url.pathname).toBe('/jzm');
+    expect(url.pathname).toBe('/zxml');
     expect(url.searchParams.get('mode')).toBeNull();
   });
 
-  test('spouštěč nástrojů: dlaždice jsou odkazy na /, /udm, /jzm; aktivní je zvýrazněná; Esc zavře', async ({ page }) => {
+  test('stará adresa /jzm (dřív JŽM) se převede na /zxml', async ({ page }) => {
+    await page.goto('/jzm');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'zxml');
+    expect(new URL(page.url()).pathname).toBe('/zxml');
+  });
+
+  test('spouštěč nástrojů: dlaždice jsou odkazy na /, /udm, /zxml; aktivní je zvýrazněná; Esc zavře', async ({ page }) => {
     await page.locator('#btn-app-launcher').click();
     const launcher = page.locator('#app-launcher');
     await expect(launcher).toBeVisible();
     await expect(page.locator('#btn-app-launcher')).toHaveAttribute('aria-expanded', 'true');
     const tiles = launcher.locator('.app-launcher-tile');
     await expect(tiles).toHaveCount(3);
-    expect(await tiles.evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).getAttribute('href')))).toEqual(['/', '/udm', '/jzm']);
+    expect(await tiles.evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).getAttribute('href')))).toEqual(['/', '/udm', '/zxml']);
     await expect(launcher.locator('.app-launcher-tile[data-mode-btn="jvf"]')).toHaveAttribute('aria-current', 'page');
     // Popis nástroje a formátu: aktivní, při najetí na dlaždici její nástroj.
     const desc = launcher.locator('.app-launcher-desc');
     await expect(desc).toContainText('JVF DTM 1.4.3');
-    await launcher.locator('.app-launcher-tile[data-mode-btn="jzm"]').hover();
+    await launcher.locator('.app-launcher-tile[data-mode-btn="zxml"]').hover();
     await expect(desc).toContainText('ŽXML 1.5.1.6');
     await page.mouse.move(5, 700);
     await expect(desc).toContainText('JVF DTM');
@@ -133,13 +139,13 @@ test.describe('Režimy aplikace (JVF / UDM)', () => {
     const jvf = await primary();
     await switchMode(page, 'udm');
     const udm = await primary();
-    await switchMode(page, 'jzm');
-    const jzm = await primary();
-    expect(new Set([jvf, udm, jzm]).size).toBe(3);
+    await switchMode(page, 'zxml');
+    const zxml = await primary();
+    expect(new Set([jvf, udm, zxml]).size).toBe(3);
     await page.locator('#btn-theme').click();
-    const jzmDark = await primary();
-    expect(jzmDark).not.toBe(jzm);
-    await expect(page.locator('#app-badge')).toHaveText('JŽM');
+    const zxmlDark = await primary();
+    expect(zxmlDark).not.toBe(zxml);
+    await expect(page.locator('#app-badge')).toHaveText('ŽXML');
   });
 
   test('soubor UDM v režimu JVF: Zrušit = nenačte se, Přepnout = načte se v UDM', async ({ page }) => {
@@ -439,10 +445,10 @@ test.describe('Načtení JVF souboru', () => {
   });
 });
 
-test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
-  test('/jzm: ukázky ŽXML v nabídce, Export do CAD a jediná legenda', async ({ page }) => {
-    await page.goto('/jzm');
-    await expect(page.locator('html')).toHaveAttribute('data-app', 'jzm');
+test.describe('Režim ŽXML (data Správy železnic)', () => {
+  test('/zxml: ukázky ŽXML v nabídce, Export do CAD a jediná legenda', async ({ page }) => {
+    await page.goto('/zxml');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'zxml');
     await page.locator('#btn-upload-menu').click();
     await expect(page.locator('.upload-menu-item:visible')).toHaveCount(5);
     await expect(page.locator('.upload-menu-item[data-sample="zxml_nadrazi.xml"]')).toBeVisible();
@@ -455,7 +461,7 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
   test('vzorník znaků SŽ: souběžné čáry, značky podél linie, rozšíření číselníků SŽ (2D, legenda, 3D)', async ({ page }) => {
     const webglErrors: string[] = [];
     page.on('console', (m) => { if (/GL_INVALID/.test(m.text())) webglErrors.push(m.text()); });
-    await switchMode(page, 'jzm');
+    await switchMode(page, 'zxml');
     await page.locator('#btn-upload-menu').click();
     await page.locator('.upload-menu-item[data-sample="zxml_vzornik.xml"]').click();
     await expect(page.locator('#loading-overlay')).toBeHidden();
@@ -522,7 +528,7 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
   });
 
   test('testovací data SŽ (ŽXML 1.4.2.1, 15 MB, tisíce &quot;) se načtou jako první ukázka', async ({ page }) => {
-    await switchMode(page, 'jzm');
+    await switchMode(page, 'zxml');
     await page.locator('#btn-upload-menu').click();
     const first = page.locator('.upload-menu-item:visible').first();
     await expect(first).toHaveAttribute('data-sample', 'zxml_ukazkova_data.xml');
@@ -532,12 +538,12 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
     await expect(page.locator('#jvf-layers-list .layer-item').first()).toBeVisible();
   });
 
-  test('soubor ŽXML v režimu JVF nabídne přepnutí do JŽM', async ({ page }) => {
+  test('soubor ŽXML v režimu JVF nabídne přepnutí do ŽXML', async ({ page }) => {
     await page.setInputFiles('#file-input', fixturePath('zxml-prvky-sz.xml'));
-    await expect(page.locator('#confirm-modal-title')).toHaveText(/režimu JŽM/);
-    await page.locator('#confirm-modal-footer button', { hasText: 'Přepnout do JŽM' }).click();
+    await expect(page.locator('#confirm-modal-title')).toHaveText(/režimu ŽXML/);
+    await page.locator('#confirm-modal-footer button', { hasText: 'Přepnout do ŽXML' }).click();
     await expect(page.locator('#loading-overlay')).toBeHidden();
-    await expect(page.locator('html')).toHaveAttribute('data-app', 'jzm');
+    await expect(page.locator('html')).toHaveAttribute('data-app', 'zxml');
     await expect(page.locator('.project-item .project-name')).toHaveAttribute(
       'title',
       'Verze ŽXML 1.4.2.1 (JVF 1.4.3)',
@@ -545,7 +551,7 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
   });
 
   test('nádraží ŽXML 1.5.1.6: symboly SŽ, obsahové části SŽ, export DXF', async ({ page }) => {
-    await switchMode(page, 'jzm');
+    await switchMode(page, 'zxml');
     const szSymbol = page.waitForRequest(/\/symboly\/zxml\/sz-[0-9a-f]+_[0-9a-f]{6}\.svg$/);
     await page.locator('#btn-upload-menu').click();
     await page.locator('.upload-menu-item[data-sample="zxml_nadrazi.xml"]').click();
@@ -569,8 +575,8 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
     expect(dxf).toMatch(/SZ_[0-9a-f]{8}/);
   });
 
-  test('Legenda DTM v JŽM: dlaždice ve vzhledu SŽ podle hodnot číselníku, stažení SVG (ZIP)', async ({ page }) => {
-    await switchMode(page, 'jzm');
+  test('Legenda DTM v ŽXML: dlaždice ve vzhledu SŽ podle hodnot číselníku, stažení SVG (ZIP)', async ({ page }) => {
+    await switchMode(page, 'zxml');
     await page.locator('#btn-legend').click();
     await expect(page.locator('#legend-modal-title')).toHaveText(/ŽXML 1\.5\.1\.6/);
     // Brzda: varianty podle typu (jednostranná / oboustranná) — souběžné čáry.
@@ -600,7 +606,7 @@ test.describe('Režim JŽM (ŽXML Správy železnic)', () => {
     expect(zip.toString('utf-8')).toContain('<svg');
   });
 
-  for (const mode of ['jvf', 'udm', 'jzm'] as const) {
+  for (const mode of ['jvf', 'udm', 'zxml'] as const) {
     test(`Legenda DTM (${mode}): lišta obsahových částí skočí na část a zvýrazní ji`, async ({ page }) => {
       if (mode !== 'jvf') await switchMode(page, mode);
       await page.locator('#btn-legend').click();
@@ -1039,7 +1045,7 @@ test.describe('Modály a ovládání', () => {
       return out;
     }, attr);
 
-    await switchMode(page, 'jzm');
+    await switchMode(page, 'zxml');
     await page.locator('#btn-upload-menu').click();
     await page.locator('.upload-menu-item[data-sample="zxml_ukazkova_data.xml"]').click();
     await expect(page.locator('.project-item .project-name')).toHaveAttribute('title', /ŽXML 1\.4\.2\.1/, { timeout: 60_000 });

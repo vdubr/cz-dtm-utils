@@ -34,7 +34,7 @@ nasazení nové verze — nikdy ne průběžně.
    i. Vercel auto-deployne `main`.
 
 - Produkční URL: **https://superjvf.cz/** (JVF), nástroje
-  **/udm** a **/jzm** (přepisy ve `vercel.json`, Vite `base: '/'`; staré
+  **/udm** a **/zxml** (přepisy ve `vercel.json`, Vite `base: '/'`; staré
   `/jvf_viewer/` a `?mode=…` se trvale přesměrují). `cz-dtm-utils.vercel.app`
   a `www.superjvf.cz` se trvale (308) přesměrují na `superjvf.cz` (hlavní
   adresa pro vyhledávače: `canonical`, sitemap). Stránka **/about** =

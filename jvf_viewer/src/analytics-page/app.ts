@@ -81,7 +81,7 @@ const OVERLAY: Record<string, string> = { dtm: 'DTM', kn: 'katastr nemovitostí'
 const TERRAIN: Record<string, string> = { overlay: 'přes překryv', toggle: 'přepínačem', basemap: 'kvůli podkladu' };
 const BASEMAP: Record<string, string> = { none: 'bez podkladu', ortofoto: 'ortofoto', zm: 'základní mapa' };
 /** Název formátu podle režimu (odmítnuté soubory). */
-const TOOL_NAME: Record<string, string> = { jvf: 'JVF', udm: 'UDM', jzm: 'ŽXML' };
+const TOOL_NAME: Record<string, string> = { jvf: 'JVF', udm: 'UDM', zxml: 'ŽXML', jzm: 'ŽXML' };
 const CAT: Record<string, string> = {
   ex: 'soubor', tc: 'soubor', mc: 'soubor', ms: 'mapa', kq: 'mapa', li: 'ui', pv: 'pv', sl: 'soubor', fl: 'soubor',
   fc: 'mapa', fp: 'mapa', ov: 'podklad', bm: 'podklad', tl: 'podklad', v3: '3d', th: 'ui', svg: 'ui', at: 'pv',
@@ -101,10 +101,10 @@ const TYP_CODE: Record<Typ, string> = { ukazka: 'sl', vlastni: 'fl' };
 /** Prostředí: produkční hosty (`PRODUCTION_HOSTS`) / preview a localhost. */
 type Env = 'prod' | 'preview';
 const ENVS: Env[] = ['prod', 'preview'];
-/** Filtr nástroje (JŽM = data ŽXML). */
-type Tool = 'jvf' | 'jzm';
-const TOOLS: Tool[] = ['jvf', 'jzm'];
-const TOOL_LABEL: Record<Tool, string> = { jvf: 'JVF', jzm: 'ŽXML' };
+/** Filtr nástroje (JVF / ŽXML; staré události mají místo `zxml` id `jzm`). */
+type Tool = 'jvf' | 'zxml';
+const TOOLS: Tool[] = ['jvf', 'zxml'];
+const TOOL_LABEL: Record<Tool, string> = { jvf: 'JVF', zxml: 'ŽXML' };
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const esc = (s: unknown): string =>
@@ -153,24 +153,27 @@ function toVisits(data: StoredData): Visit[] {
 const DIRECT = 'přímý přístup';
 const refLabel = (ref: string): string => (ref === '$direct' ? DIRECT : ref);
 
-/** Nástroj podle cesty stránky (`/jzm` → jzm, `/udm` → udm, jinak jvf). */
+/** Starší id nástroje ŽXML (do 2026-12-09 se jmenoval JŽM, `jzm`) → `zxml`. */
+const normTool = (t: string): string => (t === 'jzm' ? 'zxml' : t);
+
+/** Nástroj podle cesty stránky (`/zxml` i starší `/jzm` → zxml, `/udm` → udm, jinak jvf). */
 const toolOfPath = (path: string | undefined): string => {
-  const seg = (path ?? '/').split('/').filter(Boolean)[0] ?? '';
-  return seg === 'jzm' || seg === 'udm' ? seg : 'jvf';
+  const seg = normTool((path ?? '/').split('/').filter(Boolean)[0] ?? '');
+  return seg === 'zxml' || seg === 'udm' ? seg : 'jvf';
 };
 
 /**
- * Nástroje přístupu: cesta u načtení stránky (`pv /jzm`) a režim u načtení souboru / ukázky,
- * kontroly, exportu a přepnutí nástroje (`fl jzm …`, `mc udm`). V produkci jsou zatím
+ * Nástroje přístupu: cesta u načtení stránky (`pv /zxml`) a režim u načtení souboru / ukázky,
+ * kontroly, exportu a přepnutí nástroje (`fl zxml …`, `mc udm`). V produkci jsou zatím
  * vydané jen JVF — adresa nevydaného nástroje se přesměruje na `/` dřív, než se měří.
  */
 function toolsOf(ev: Ev[]): Set<string> {
   const tools = new Set<string>();
   for (const e of ev) {
     if (e.code === 'pv') tools.add(toolOfPath(e.a[0]));
-    else if (['fl', 'sl', 'tc', 'ex', 'mc', 'fe'].includes(e.code) && /^(jvf|udm|jzm)$/.test(e.a[0] ?? '')) tools.add(e.a[0]);
+    else if (['fl', 'sl', 'tc', 'ex', 'mc', 'fe'].includes(e.code) && /^(jvf|udm|zxml|jzm)$/.test(e.a[0] ?? '')) tools.add(normTool(e.a[0]));
     // odmítnutý soubor nevydaného nástroje — uživatel zkoušel jeho data
-    else if (e.code === 'fr' && e.a[0] === 'tool' && /^(udm|jzm)$/.test(e.a[1] ?? '')) tools.add(e.a[1]);
+    else if (e.code === 'fr' && e.a[0] === 'tool' && /^(udm|zxml|jzm)$/.test(e.a[1] ?? '')) tools.add(normTool(e.a[1]));
   }
   if (!tools.size) tools.add('jvf');
   return tools;

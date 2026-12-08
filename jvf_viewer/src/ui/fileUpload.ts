@@ -304,7 +304,7 @@ async function loadSample(
 ): Promise<void> {
   loadingOverlay.style.display = 'flex';
   try {
-    // Absolutně od `BASE_URL` — stránka může být na /udm, /jzm.
+    // Absolutně od `BASE_URL` — stránka může být na /udm, /zxml.
     const resp = await fetch(`${import.meta.env.BASE_URL}fixtures/${name}`);
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status} — soubor nenalezen`);

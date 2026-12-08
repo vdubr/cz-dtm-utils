@@ -29,13 +29,13 @@ const buildTime = new Date().toISOString();
 const releaseBuild = process.env['VERCEL_ENV'] === 'production' || process.env['VITE_RELEASE_BUILD'] === '1';
 
 /**
- * Nástroje (režimy aplikace) zapnuté v buildu. Vydané JVF a JŽM (ŽXML
+ * Nástroje (režimy aplikace) zapnuté v buildu. Vydané JVF a ŽXML (data
  * Správy železnic); UDM je hotové, ale nevydané. Ručně přepsat:
  * `VITE_APP_MODES=jvf,udm`. Vydání dalšího nástroje = přidat ho do
  * `RELEASED_APP_MODES`.
  */
-const RELEASED_APP_MODES = ['jvf', 'jzm'];
-const ALL_APP_MODES = ['jvf', 'udm', 'jzm'];
+const RELEASED_APP_MODES = ['jvf', 'zxml'];
+const ALL_APP_MODES = ['jvf', 'udm', 'zxml'];
 const appModes = process.env['VITE_APP_MODES']
   ? process.env['VITE_APP_MODES'].split(',').map((m) => m.trim()).filter(Boolean)
   : releaseBuild
@@ -52,7 +52,7 @@ const define = {
 
 export default defineConfig({
   define,
-  // Nástroje na kořeni domény: / (JVF), /udm, /jzm (vercel.json přepisy).
+  // Nástroje na kořeni domény: / (JVF), /udm, /zxml (vercel.json přepisy).
   base: '/',
   optimizeDeps: {
     include: ['ol', 'proj4', 'three'],
