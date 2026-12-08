@@ -178,7 +178,7 @@ html, body {
 }
 .upload-menu-item:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
 
-/* Spouštěč nástrojů (JVF / UDM / JŽM) a odznak nástroje — ui/appModeSwitch.ts.
+/* Spouštěč nástrojů (JVF / UDM / ŽXML) a odznak nástroje — ui/appModeSwitch.ts.
    Barva odznaku = barva značky nástroje (stejná ve světlém i tmavém motivu),
    barvy rozhraní nástroje = app-themes.css. */
 .app-badge {
@@ -194,9 +194,9 @@ html, body {
   font: 700 12px/1 var(--md-sys-typescale-font);
   letter-spacing: 0.2px;
 }
-/* UDM zelená; JŽM oranžová Správy železnic (#ff5200 z loga SŽ). */
+/* UDM zelená; ŽXML oranžová Správy železnic (#ff5200 z loga SŽ). */
 .app-badge[data-app-id='udm'] { background: #2e7d32; }
-.app-badge[data-app-id='jzm'] { background: #ff5200; }
+.app-badge[data-app-id='zxml'] { background: #ff5200; }
 .app-title { display: flex; flex-direction: column; min-width: 0; }
 #app-header .app-title h1 { margin: 0; font: 500 18px/24px var(--md-sys-typescale-font); white-space: nowrap; }
 .app-family { font: 400 12px/16px var(--md-sys-typescale-font); color: var(--md-sys-color-on-surface-variant); white-space: nowrap; }

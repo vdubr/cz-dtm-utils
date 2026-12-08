@@ -63,7 +63,7 @@
           "value": "jzm"
         }
       ],
-      "destination": "/jzm",
+      "destination": "/zxml",
       "statusCode": 301
     },
     {
@@ -75,7 +75,17 @@
           "value": "jzm"
         }
       ],
-      "destination": "/jzm",
+      "destination": "/zxml",
+      "statusCode": 301
+    },
+    {
+      "source": "/jzm",
+      "destination": "/zxml",
+      "statusCode": 301
+    },
+    {
+      "source": "/jzm/",
+      "destination": "/zxml",
       "statusCode": 301
     },
     {
@@ -104,11 +114,11 @@
       "destination": "/index.html"
     },
     {
-      "source": "/jzm",
+      "source": "/zxml",
       "destination": "/index.html"
     },
     {
-      "source": "/jzm/",
+      "source": "/zxml/",
       "destination": "/index.html"
     },
     {

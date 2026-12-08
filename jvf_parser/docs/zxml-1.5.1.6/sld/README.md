@@ -7,12 +7,12 @@ logického datového modelu DTMŽ (SQLite, tabulka `CS_OBJEKT_DTM`, sloupec
 pravidla podle hodnot číselníků a natočení.
 
 Objekty JVF (`0100…`) kreslí ISTEM stejnými značkami a barvami jako Katalog
-DTM ČR (shodné SVG, šířky i čárkování) — viewer i CAD je proto v JŽM kreslí
+DTM ČR (shodné SVG, šířky i čárkování) — viewer i CAD je proto v ŽXML kreslí
 Katalogem (`usesDialectStyle`). Ze SLD objektů JVF se přebírají jen pravidla
 na **rozšíření číselníků SŽ** (`ZXML_JVF_EXTENSIONS`, `getExtensionTable`):
 hodnoty, které JVF nezná (`CS_REFKODY_DOMEN.JVF_XSD_KOD` chybí nebo se liší
 od kódu v ŽXML — kabelová rezerva u zařízení elektrické sítě → JVF 98),
-a atributy SŽ u objektů JVF (typ koleje, typ plochy železnice). Jen v JŽM.
+a atributy SŽ u objektů JVF (typ koleje, typ plochy železnice). Jen v ŽXML.
 
 ## Původ
 

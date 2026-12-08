@@ -262,7 +262,7 @@ setupM3Sliders();
 // nebo nově vytvořený soubor).
 setupChangesetToggle(() => currentJvfLayers);
 
-// Režim aplikace (JVF / UDM / JŽM): verze pro legendu a číselníky podle
+// Režim aplikace (JVF / UDM / ŽXML): verze pro legendu a číselníky podle
 // režimu; přepnutí režimu zavře načtené projekty (potvrzení řeší appModeSwitch).
 setActiveVersion(appModeDef(getAppMode()).defaultVersion);
 setupAppModeSwitch();

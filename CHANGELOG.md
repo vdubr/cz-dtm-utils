@@ -30,15 +30,15 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   Export do CAD nabízí volbu **jen prvky podle filtru**; souhrn Přehledu
   prvků ukazuje počty „z celkem“ při jakémkoli filtru a tlačítko Přehled
   prvků má při aktivním filtru odznak s ikonou filtru.
-- **Testovací ukázková data ŽXML** jako první ukázka JŽM
+- **Testovací ukázková data ŽXML** jako první ukázka nástroje ŽXML
   (`zxml_ukazkova_data.xml`, ŽXML 1.4.2.1, 9 915 záznamů, 98 typů objektů).
-- **Rychlá navigace v legendě** (JVF, UDM i JŽM) — lišta obsahových částí
+- **Rychlá navigace v legendě** (JVF, UDM i ŽXML) — lišta obsahových částí
   s počty typů nad legendou: klik přeskočí na část, aktivní část se při
   scrollování zvýrazní, při hledání zůstanou jen části s výsledky; výběr
   kategorie v nadpisu části a nadpisy části i kategorie přišpendlené
   nahoře; klávesa `/` skočí do hledání.
-- **Nástroj JŽM — Jednotná železniční mapa** (`/jzm`) vedle JVF (`/`)
-  — vlastní název v hlavičce (JŽM Prohlížeč), titulek stránky a barevné
+- **Nástroj ŽXML — data DTMŽ Správy železnic** (`/zxml`) vedle JVF (`/`)
+  — vlastní název v hlavičce (ŽXML Prohlížeč), titulek stránky a barevné
   schéma Material 3 (oranžová jako Správa železnic; světlý i tmavý motiv).
   Mezi nástroji se přepíná **spouštěčem** (ikona mřížky v hlavičce, na
   mobilu spodní panel z panelu vrstev); dlaždice jsou odkazy (nová záložka
@@ -61,16 +61,16 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   na koncích (izolovaná kolejnice) a značky opakované podél linie
   (zábradlí, ploty) — v mapě 2D i 3D, v legendě, panelech i v exportu
   do CAD (souběžné čáry jako polylinie, značky jako bloky).
-- **Rozšíření číselníků SŽ u objektů JVF (jen JŽM)** — hodnoty, které SŽ
+- **Rozšíření číselníků SŽ u objektů JVF (jen ŽXML)** — hodnoty, které SŽ
   přidala k číselníkům JVF (kabelová rezerva u zařízení elektrické sítě,
   armatura plynovodu, lapol…), a atributy SŽ u objektů JVF (typ koleje,
   typ plochy železnice, druh plotu…) se kreslí podle SLD; ostatní objekty
   JVF Katalogem DTM ČR (ISTEM pro ně používá tytéž značky ČÚZK). Pravidla
   SLD na neplatné hodnoty číselníků se nepřebírají.
 - **Vzorník znaků SŽ** (`zxml_vzornik.xml`, nabídka u „Nahrát soubor"
-  v JŽM) — každý objekt SŽ ve všech vzhledech a objekty JVF s rozšířením
+  v ŽXML) — každý objekt SŽ ve všech vzhledech a objekty JVF s rozšířením
   číselníků SŽ.
-- **Jedna legenda ve vzhledu SŽ** — Legenda DTM v JŽM kreslí objekty SŽ
+- **Jedna legenda ve vzhledu SŽ** — Legenda DTM v ŽXML kreslí objekty SŽ
   přesně jako mapa: dlaždice pro každou hodnotu číselníku s českým popiskem
   (brzda jednostranná / oboustranná souběžnými čarami, izolovaná kolejnice
   se spojkami, balíza podle typu, návěstidla…) a u objektů JVF i hodnoty
@@ -80,7 +80,7 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 - **Ukázkové soubory ŽXML** — oficiální ukázka SŽ (1.4.2.1), minimální
   změnové věty a schematické nádraží v místě stanice Řevnice (1.5.1.6,
   smyšlená data, validní proti XSD SŽ).
-- **Export do CAD i v JŽM** — výkres ve vzhledu datového modelu: znaky SŽ
+- **Export do CAD i v ŽXML** — výkres ve vzhledu datového modelu: znaky SŽ
   ze stylů SLD jako bloky v jejich barvě, objekty JVF podle Katalogu
   DTM ČR, atributy objektů v XDATA.
 - **Kurzor „ruka" nad klikatelným prvkem** ve 2D mapě i ve 3D scéně —
@@ -126,7 +126,7 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   entity, ochrana proti entitám z DTD zůstává. Týká se JVF, UDM i ŽXML.
 - **Široké značky SŽ ve 3D** (tabulky návěstidel s ramenem) mají velikost
   podle šířky (`Size type="width"` v SLD), ne 5× větší.
-- **JŽM: objekty JVF podle Katalogu ČÚZK i v exportu do CAD** — DXF ze
+- **ŽXML: objekty JVF podle Katalogu ČÚZK i v exportu do CAD** — DXF ze
   souboru ŽXML kreslil objekty JVF jen barvou obsahové části, viewer je
   přitom kreslil podle Katalogu; teď jedno sdílené pravidlo
   (`usesDialectStyle`).
@@ -134,7 +134,7 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 ### Nevydané — UDM
 > Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý
 > (`RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`, zadání #11
-> `tasks/vydani-udm-jzm/`). Při vydání verze s JŽM tato podsekce zůstane
+> `tasks/vydani-udm-jzm/`). Při vydání verze s ŽXML tato podsekce zůstane
 > v `[Unreleased]`.
 
 - **Nástroj UDM** (`/udm`, zelené schéma) jako třetí nástroj ve spouštěči;

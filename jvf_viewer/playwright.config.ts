@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Testy si samy nastartují Vite dev server (`npm run dev`) na fixním portu
  * a jedou proti němu. Base `/` odpovídá `vite.config.ts`, takže vstupní
- * URL je `http://localhost:5173/` (JVF), nástroje `/udm`, `/jzm`.
+ * URL je `http://localhost:5173/` (JVF), nástroje `/udm`, `/zxml`.
  *
  * Poznámka k síti: podkladové mapy (ČÚZK WMS) a 3D terén (DMR5G) vyžadují
  * externí síť přes dev proxy. Smoke testy níže na těchto externích zdrojích

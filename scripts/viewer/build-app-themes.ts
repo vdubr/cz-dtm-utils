@@ -1,11 +1,11 @@
 /**
  * Generátor barevných schémat nástrojů DTM Prohlížeče (Material 3).
  *
- * Každý nástroj (JVF / UDM / JŽM) má vlastní barevné schéma rozhraní ze
- * základní barvy (seed), pro světlý i tmavý motiv: UDM zelené, JŽM
+ * Každý nástroj (JVF / UDM / ŽXML) má vlastní barevné schéma rozhraní ze
+ * základní barvy (seed), pro světlý i tmavý motiv: UDM zelené, ŽXML
  * oranžové jako Správa železnic (#ff5200 z loga SŽ). Primární paleta má plnou sytost základní barvy
  * (TonalSpot by ji zašedil), role a tóny jsou podle M3 (TonalSpot, 2021). JVF zůstává u ručně
- * laděného schématu v `jvf_viewer/src/m3.css` (`:root`), UDM a JŽM se
+ * laděného schématu v `jvf_viewer/src/m3.css` (`:root`), UDM a ŽXML se
  * generují sem jako přepis proměnných `--md-sys-color-*` pod
  * `:root[data-app='…']`. Barvy chyb / varování / úspěchu a barvy dat v mapě
  * se nemění.
@@ -41,7 +41,7 @@ interface AppTheme {
 /** Nástroje s vlastním schématem (JVF = výchozí v m3.css). */
 const APPS: AppTheme[] = [
   { id: 'udm', name: 'UDM — Univerzální datový model ČKZ (zelená)', seed: '#2e7d32' },
-  { id: 'jzm', name: 'JŽM — Jednotná železniční mapa (oranžová SŽ)', seed: '#ff5200' },
+  { id: 'zxml', name: 'ŽXML — data DTMŽ Správy železnic (oranžová SŽ)', seed: '#ff5200' },
 ];
 
 /** Schéma M3: primární paleta s plnou sytostí základu, ostatní podle TonalSpot / kontrastní barvy. */
