@@ -1528,7 +1528,7 @@ html, body {
 .map-feedback-btn {
   position: absolute;
   right: 12px;
-  bottom: 28px;
+  bottom: calc(28px + var(--hover-status-h, 0px));
   z-index: 6;
   display: inline-flex;
   align-items: center;
@@ -1548,10 +1548,10 @@ html, body {
 .map-feedback-btn .material-symbols-outlined { font-size: 20px; }
 /* Ve 3D nad spodní lištou ovládání (#bottom-toolbars, ui/toggle3d.ts); sbalená
    lišta má jen přepínač uprostřed — pak tlačítko zůstává dole. */
-:has(> #bottom-toolbars[style*='flex']:not(.collapsed)) > .map-feedback-btn { bottom: 84px; }
+:has(> #bottom-toolbars[style*='flex']:not(.collapsed)) > .map-feedback-btn { bottom: calc(84px + var(--hover-status-h, 0px)); }
 /* Na úzké obrazovce jen ikona. */
 @media (max-width: 640px) {
-  :has(> #bottom-toolbars[style*='flex']:not(.collapsed)) > .map-feedback-btn { bottom: 140px; }
+  :has(> #bottom-toolbars[style*='flex']:not(.collapsed)) > .map-feedback-btn { bottom: calc(140px + var(--hover-status-h, 0px)); }
   .map-feedback-btn { width: 44px; padding: 0; justify-content: center; }
   .map-feedback-label { display: none; }
 }
@@ -1560,7 +1560,7 @@ html, body {
 .consent-bar {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: calc(16px + var(--hover-status-h, 0px));
   /* pod modály (1000) — formulář zpětné vazby otevřený z lišty je nad ní */
   z-index: 900;
   transform: translateX(-50%);
