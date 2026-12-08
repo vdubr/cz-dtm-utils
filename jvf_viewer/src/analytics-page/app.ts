@@ -14,6 +14,7 @@ import proj4 from 'proj4';
 import { KRAJE } from './kraje.js';
 import { PRODUCTION_HOSTS } from './posthog.js';
 import type { StoredData } from './sync.js';
+import { normalizeAppModeId } from '../state/appModeIds.js';
 
 type Extent = [number, number, number, number];
 
@@ -81,7 +82,12 @@ const OVERLAY: Record<string, string> = { dtm: 'DTM', kn: 'katastr nemovitostí'
 const TERRAIN: Record<string, string> = { overlay: 'přes překryv', toggle: 'přepínačem', basemap: 'kvůli podkladu' };
 const BASEMAP: Record<string, string> = { none: 'bez podkladu', ortofoto: 'ortofoto', zm: 'základní mapa' };
 /** Název formátu podle režimu (odmítnuté soubory). */
-const TOOL_NAME: Record<string, string> = { jvf: 'JVF', udm: 'UDM', zxml: 'ŽXML', jzm: 'ŽXML' };
+const TOOL_NAME: Record<string, string> = { jvf: 'JVF', udm: 'UDM', zxml: 'ŽXML' };
+/** Název nástroje z id v události (i starší `jzm` → ŽXML). */
+const toolName = (id: string | undefined, fallback = 'jvf'): string => {
+  const t = normalizeAppModeId(id ?? fallback);
+  return t ? TOOL_NAME[t] : (id ?? '').toUpperCase();
+};
 const CAT: Record<string, string> = {
   ex: 'soubor', tc: 'soubor', mc: 'soubor', ms: 'mapa', kq: 'mapa', li: 'ui', pv: 'pv', sl: 'soubor', fl: 'soubor',
   fc: 'mapa', fp: 'mapa', ov: 'podklad', bm: 'podklad', tl: 'podklad', v3: '3d', th: 'ui', svg: 'ui', at: 'pv',
@@ -153,27 +159,29 @@ function toVisits(data: StoredData): Visit[] {
 const DIRECT = 'přímý přístup';
 const refLabel = (ref: string): string => (ref === '$direct' ? DIRECT : ref);
 
-/** Starší id nástroje ŽXML (do 2026-12-09 se jmenoval JŽM, `jzm`) → `zxml`. */
-const normTool = (t: string): string => (t === 'jzm' ? 'zxml' : t);
-
 /** Nástroj podle cesty stránky (`/zxml` i starší `/jzm` → zxml, `/udm` → udm, jinak jvf). */
-const toolOfPath = (path: string | undefined): string => {
-  const seg = normTool((path ?? '/').split('/').filter(Boolean)[0] ?? '');
-  return seg === 'zxml' || seg === 'udm' ? seg : 'jvf';
-};
+const toolOfPath = (path: string | undefined): string =>
+  normalizeAppModeId((path ?? '/').split('/').filter(Boolean)[0] ?? '') ?? 'jvf';
 
 /**
  * Nástroje přístupu: cesta u načtení stránky (`pv /zxml`) a režim u načtení souboru / ukázky,
- * kontroly, exportu a přepnutí nástroje (`fl zxml …`, `mc udm`). V produkci jsou zatím
- * vydané jen JVF — adresa nevydaného nástroje se přesměruje na `/` dřív, než se měří.
+ * kontroly, exportu a přepnutí nástroje (`fl zxml …`, `mc udm`). Starší id (`jzm`) se
+ * převádějí na současná. Adresa nástroje, který v buildu není zapnutý (v produkci zatím
+ * UDM), se přesměruje na `/` dřív, než se měří — jeho data prozradí jen odmítnutý soubor.
  */
 function toolsOf(ev: Ev[]): Set<string> {
   const tools = new Set<string>();
   for (const e of ev) {
     if (e.code === 'pv') tools.add(toolOfPath(e.a[0]));
-    else if (['fl', 'sl', 'tc', 'ex', 'mc', 'fe'].includes(e.code) && /^(jvf|udm|zxml|jzm)$/.test(e.a[0] ?? '')) tools.add(normTool(e.a[0]));
+    else if (['fl', 'sl', 'tc', 'ex', 'mc', 'fe'].includes(e.code)) {
+      const t = normalizeAppModeId(e.a[0] ?? '');
+      if (t) tools.add(t);
+    }
     // odmítnutý soubor nevydaného nástroje — uživatel zkoušel jeho data
-    else if (e.code === 'fr' && e.a[0] === 'tool' && /^(udm|zxml|jzm)$/.test(e.a[1] ?? '')) tools.add(normTool(e.a[1]));
+    else if (e.code === 'fr' && e.a[0] === 'tool') {
+      const t = normalizeAppModeId(e.a[1] ?? '');
+      if (t && t !== 'jvf') tools.add(t);
+    }
   }
   if (!tools.size) tools.add('jvf');
   return tools;
@@ -204,7 +212,7 @@ function describe(v: Visit): Row[] {
       case 'sl': label = 'Načtena ukázka'; small = a[0] ?? ''; break;
       case 'fl': {
         label = 'Načten vlastní soubor';
-        small = (a[0] ?? 'jvf').toUpperCase();
+        small = toolName(a[0]);
         const x = extentOf(e);
         if (x) small += ` · extent ${extSize(x)}`;
         break;
@@ -216,19 +224,19 @@ function describe(v: Visit): Row[] {
       case 'fc': label = 'Klik na prvek'; small = `${a[0] ?? '?'} · ${(a[1] ?? '').toUpperCase()}`; break;
       case 'fp': label = 'Otevřen Přehled prvků'; small = a[0] === 'map_click' ? 'klikem v mapě' : 'tlačítkem'; break;
       case 'th': label = 'Změněn motiv'; small = a[0] === 'dark' ? 'tmavý' : 'světlý'; break;
-      case 'tc': label = 'Spuštěna kontrola topologie'; small = (a[0] ?? 'jvf').toUpperCase(); break;
+      case 'tc': label = 'Spuštěna kontrola topologie'; small = toolName(a[0]); break;
       case 'ms': label = 'Zapnuto měření'; small = (a[0] ?? '').toUpperCase(); break;
       case 'kq': label = 'Dotaz do katastru'; small = (a[0] ?? '').toUpperCase(); break;
-      case 'mc': label = 'Přepnut nástroj'; small = (a[0] ?? '').toUpperCase(); break;
+      case 'mc': label = 'Přepnut nástroj'; small = toolName(a[0], ''); break;
       case 'fe': label = 'Soubor se nepodařilo načíst'; small = a[1] === 'read' ? 'chyba čtení' : 'chyba zpracování'; break;
       case 'fr':
         label = 'Soubor odmítnut';
-        small = a[0] === 'tool' ? `formát ${TOOL_NAME[a[1] ?? ''] ?? a[1]} (nevydaný nástroj)` : `nepodporovaná verze ${a[1] ?? ''}`;
+        small = a[0] === 'tool' ? `formát ${toolName(a[1], '')} (nevydaný nástroj)` : `nepodporovaná verze ${a[1] ?? ''}`;
         break;
       case 'mm': label = 'Posun mapy'; small = `${a[1] ?? '?'}× · ${(a[0] ?? '').toUpperCase()}`; break;
       case 'lt': label = a[1] === 'on' ? 'Zapnuta vrstva' : 'Vypnuta vrstva'; small = `${a[0] ?? '?'} · ${a[2] === 'features' ? 'Přehled prvků' : 'panel vrstev'}`; break;
       case 'li': label = 'Klik na odkaz autora'; small = 'LinkedIn'; break;
-      case 'ex': label = 'Export do CAD (DXF)'; small = a[1] && a[1] !== '?' ? 'DXF ' + a[1] : (a[0] ?? 'jvf').toUpperCase(); break;
+      case 'ex': label = 'Export do CAD (DXF)'; small = a[1] && a[1] !== '?' ? 'DXF ' + a[1] : toolName(a[0]); break;
       case 'at': label = 'Aktivní čas'; small = a[0] + ' s'; bar = { s: Math.max(t0, e.t - +a[0]), e: e.t, kind: 'act' }; break;
       case 'v3': label = 'Čas ve 3D'; small = a[0] + ' s'; bar = { s: Math.max(t0, e.t - +a[0]), e: e.t, kind: 'v3d' }; break;
       default: label = e.code; small = a.join(' ');
@@ -616,7 +624,10 @@ function readHash(): Sel | null {
   const t = /typ=([a-z,]+)/.exec(h);
   state.typ = new Set((t ? t[1].split(',') : []).filter((x): x is Typ => TYPY.includes(x as Typ)));
   const n = /nastroj=([a-z,]+)/.exec(h);
-  state.tool = new Set((n ? n[1].split(',') : []).filter((x): x is Tool => TOOLS.includes(x as Tool)));
+  // i starší záložky s `nastroj=jzm` (→ zxml)
+  state.tool = new Set(
+    (n ? n[1].split(',') : []).map((x) => normalizeAppModeId(x) ?? x).filter((x): x is Tool => TOOLS.includes(x as Tool)),
+  );
   const pe = /prostredi=([a-z,]+)/.exec(h);
   const env = new Set((pe ? pe[1].split(',') : []).filter((x): x is Env => ENVS.includes(x as Env)));
   state.env = env.size ? env : new Set(['prod']);

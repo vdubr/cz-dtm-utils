@@ -30,6 +30,8 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   mobilu spodní panel z panelu vrstev); dlaždice jsou odkazy (nová záložka
   prostředním klikem). Přepnutí zavře načtené soubory (s potvrzením);
   soubor ŽXML načtený v JVF (a naopak) nabídne přepnutí nástroje.
+  Dřívější název nástroje v náhledové verzi „JŽM" — staré odkazy `/jzm`
+  a `?mode=jzm` se přesměrují na `/zxml`.
 - **Data ŽXML Správy železnic (DTMŽ)** — podpora ŽXML 1.4.2.1
   (nad JVF 1.4.3) a 1.5.1.6 (nad JVF 1.5.0.2, platí od 23. 11. 2026).
   Soubor se rozpozná podle `VerzeZXML`. Katalog obsahuje všechny objekty

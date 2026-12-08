@@ -31,8 +31,9 @@ import {
   type JvfDtm,
   type JvfVersion,
 } from 'jvf-parser';
+import { normalizeAppModeId, type AppModeId } from './appModeIds';
 
-export type AppMode = 'jvf' | 'udm' | 'zxml';
+export type AppMode = AppModeId;
 
 export interface AppModeDef {
   id: AppMode;
@@ -119,15 +120,6 @@ export function isAppModeEnabled(mode: AppMode): boolean {
 export const DEFAULT_APP_MODE: AppMode = 'jvf';
 /** Starý tvar odkazu (`?mode=udm`) — při načtení se převede na cestu. */
 const LEGACY_PARAM = 'mode';
-/** Starší id / cesty nástrojů (ŽXML se do 2026-12-09 jmenoval JŽM, `/jzm`) — převedou se na nové. */
-const LEGACY_IDS: Readonly<Record<string, AppMode>> = { jzm: 'zxml' };
-
-/** Režim podle prvního segmentu cesty jen pro staré adresy (`/jzm` → `zxml`). */
-function legacyModeFromPath(pathname: string): AppMode | null {
-  const base = import.meta.env.BASE_URL;
-  const rest = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.replace(/^\//, '');
-  return LEGACY_IDS[rest.split('/').filter(Boolean)[0] ?? ''] ?? null;
-}
 
 export function appModeDef(mode: AppMode): AppModeDef {
   return ALL_APP_MODES.find((m) => m.id === mode)!;
@@ -156,20 +148,28 @@ export function appModeHref(target: AppMode): string {
   return import.meta.env.BASE_URL + appModeDef(target).path;
 }
 
-/** Režim podle cesty (první segment za `BASE_URL`), nebo `null` — i vypnutý nástroj. */
-export function appModeFromPath(pathname: string): AppMode | null {
+/** První segment cesty za `BASE_URL` (`''` = kořen). */
+function pathSegment(pathname: string): string {
   const base = import.meta.env.BASE_URL;
   const rest = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.replace(/^\//, '');
-  const segment = rest.split('/').filter(Boolean)[0] ?? '';
-  return ALL_APP_MODES.find((m) => m.path !== '' && m.path === segment)?.id ?? null;
+  return rest.split('/').filter(Boolean)[0] ?? '';
+}
+
+/**
+ * Režim podle cesty (první segment za `BASE_URL`), nebo `null` — i vypnutý
+ * nástroj; i starší adresa (`/jzm` → `zxml`, viz `LEGACY_APP_MODE_IDS`).
+ */
+export function appModeFromPath(pathname: string): AppMode | null {
+  const id = normalizeAppModeId(pathSegment(pathname));
+  return ALL_APP_MODES.find((m) => m.path !== '' && m.id === id)?.id ?? null;
 }
 
 /** Režim z URL; vypnutý nástroj (`/udm` v buildu jen s JVF) → JVF. */
 function readModeFromUrl(): AppMode {
   try {
-    const fromPath = appModeFromPath(window.location.pathname) ?? legacyModeFromPath(window.location.pathname);
+    const fromPath = appModeFromPath(window.location.pathname);
     const param = new URLSearchParams(window.location.search).get(LEGACY_PARAM);
-    const legacy = param !== null ? (LEGACY_IDS[param] ?? param) : null;
+    const legacy = param !== null ? normalizeAppModeId(param) : null;
     const wanted = fromPath ?? (isAppMode(legacy) ? legacy : DEFAULT_APP_MODE);
     return isAppModeEnabled(wanted) ? wanted : DEFAULT_APP_MODE;
   } catch {
@@ -190,10 +190,11 @@ function writeModeToUrl(target: AppMode): void {
 }
 
 let mode: AppMode = typeof window === 'undefined' ? DEFAULT_APP_MODE : readModeFromUrl();
-// Starý odkaz `?mode=udm` → `/udm`; adresa vypnutého nástroje → `/`.
+// Starý odkaz `?mode=udm` → `/udm`, stará adresa `/jzm` → `/zxml`, adresa
+// vypnutého nástroje → `/`: přepsat, kdykoli cesta není kanonická cesta režimu.
 if (
   typeof window !== 'undefined' &&
-  (new URLSearchParams(window.location.search).has(LEGACY_PARAM) || appModeFromPath(window.location.pathname) !== (mode === DEFAULT_APP_MODE ? null : mode))
+  (new URLSearchParams(window.location.search).has(LEGACY_PARAM) || pathSegment(window.location.pathname) !== appModeDef(mode).path)
 ) {
   writeModeToUrl(mode);
 }
