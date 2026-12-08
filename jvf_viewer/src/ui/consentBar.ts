@@ -20,6 +20,7 @@ function build(): HTMLElement {
   el.setAttribute('aria-label', 'Souhlas s anonymním ID pro měření používání');
   el.hidden = true;
   el.innerHTML = `
+    <span class="material-symbols-outlined consent-icon" aria-hidden="true">engineering</span>
     <p class="consent-text">
       <strong>Pomozte nám zlepšit aplikaci.</strong> Anonymně měříme, které funkce se používají.
       Smíme si navíc pamatovat náhodné ID tohoto prohlížeče, abychom věděli, kolik lidí se vrací?
