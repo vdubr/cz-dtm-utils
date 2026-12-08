@@ -84,6 +84,9 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   parcelu a nastavování středu otáčení zůstává křížek.
 
 ### Změněno
+- **Prvek vybraný kliknutím v mapě se v Přehledu prvků posune nahoru**
+  (hned pod přišpendlenou hlavičku své kategorie) místo doprostřed
+  seznamu — pod ním je místo pro rozbalené atributy.
 - **Dialekty JVF DTM jako registr** (revize UDM / DTM) — UDM i ŽXML jsou
   položky jednoho registru (`DIALECTS` v `jvf-dtm-types`, `PARSER_DIALECTS`
   v parseru); router, topologie, export do CAD i viewer se řídí registrem

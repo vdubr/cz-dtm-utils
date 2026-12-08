@@ -326,7 +326,8 @@ ${when(DIALECTS, `
       Funguje to i opačně:
       klik na prvek v mapě (2D i 3D; nad klikatelným prvkem se kurzor změní
       na ruku) se synchronně promítne do panelu — rozbalí
-      jeho skupinu, scrollne na řádek a označí ho jako vybraný.
+      jeho skupinu, posune řádek nahoru seznamu (pod hlavičku kategorie)
+      a označí ho jako vybraný.
       <strong>Je-li panel „Přehled prvků" zavřený, klik na prvek v mapě ho
       automaticky otevře</strong> a prvek rovnou vybere (klik do prázdné plochy
       nedělá nic). ZapisObjektu se

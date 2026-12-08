@@ -797,8 +797,17 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
     if (detailEl?.classList.contains('feature-detail')) {
       (detailEl as HTMLElement).style.display = '';
     }
+    // Vybraný řádek nahoru seznamu, hned pod přišpendlenou hlavičku své
+    // kategorie (ta by ho jinak zakryla); detail se rozbalí pod ním.
     // Vlastní animace max 300 ms (smooth scrollIntoView trval přes sekundu).
-    scrollIntoViewFast(list, row);
+    let header = row.previousElementSibling;
+    while (header && !header.classList.contains('feature-group-header')) {
+      header = header.previousElementSibling;
+    }
+    scrollIntoViewFast(list, row, {
+      align: 'start',
+      offsetTop: (header as HTMLElement | null)?.offsetHeight ?? 0,
+    });
   }
 }
 
