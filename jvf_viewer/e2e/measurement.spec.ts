@@ -150,6 +150,7 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     await modal.locator('[data-fb="email"]').fill('test@example.cz');
     await modal.locator('[data-fb="text"]').fill('Skvělý nástroj');
     await modal.locator('[data-fb="missing"]').fill('Export do PDF');
+    await modal.locator('[data-fb="about"]').fill('Projektant, kontroluji data od geodetů');
     await submit.click();
     await expect(modal.locator('[data-fb="thanks"]')).toBeVisible();
 
@@ -159,6 +160,7 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
     expect(sent['$survey_response_ea08e889-4dfa-4a4d-8c2f-1beef8c5b2a8']).toBe(4);
     expect(sent['$survey_response_b09f2a59-eac0-46ae-a88a-eb12c130610a']).toBe('Skvělý nástroj');
     expect(sent['$survey_response_35be56d2-6a58-484c-8820-d5c9a3f74f7c']).toBe('Export do PDF');
+    expect(sent['$survey_response_c85c3643-8429-44fa-90f9-956c0efb753c']).toBe('Projektant, kontroluji data od geodetů');
     expect(sent['$survey_response_106c6e3f-7b9e-46ca-be7f-6c645e94e893']).toBe('test@example.cz');
     expect(sent['mode']).toBe('jvf');
     expect(events.some((e) => e.event === 'feedback_open' && e.properties['via'] === 'consent')).toBe(true);
@@ -181,7 +183,7 @@ test.describe('/analytics: uživatelé a zpětná vazba', () => {
     await page.route('https://eu.posthog.com/api/**', async (route) => {
       const q = (JSON.parse(route.request().postData() ?? '{}') as { query?: { query?: string } }).query?.query ?? '';
       const results = q.includes('$survey_id')
-        ? [['2026-12-02T10:05:00', 'v2', '5', 'Paráda', 'Tisk', 'a@b.cz', 'jvf', 'superjvf.cz']]
+        ? [['2026-12-02T10:05:00', 'v2', '5', 'Paráda', 'Tisk', 'a@b.cz', 'Geodet, kontrola JVF', 'jvf', 'superjvf.cz']]
         : [
               ['v1', '2026-12-01T09:00:00', 1764576000, 'pv / $direct', 'superjvf.cz', 'user-a', 'CZ:52'],
               ['v1', '2026-12-01T09:01:00', 1764576060, 'sl ukazka_ZPS.xml', 'superjvf.cz', 'user-a', 'CZ:52'],
@@ -204,6 +206,7 @@ test.describe('/analytics: uživatelé a zpětná vazba', () => {
     await expect(page.locator('#feedback-h')).toContainText('1 odpověď · průměr 5 ★');
     await expect(page.locator('#feedback .fb')).toContainText('Paráda');
     await expect(page.locator('#feedback .fb')).toContainText('a@b.cz');
+    await expect(page.locator('#feedback .fb')).toContainText('Kdo je a k čemu používá: Geodet, kontrola JVF');
 
     // Klik na čip = filtr na uživatele (v adrese i v poli).
     await chips.first().click();

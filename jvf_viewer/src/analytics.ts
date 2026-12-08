@@ -195,6 +195,7 @@ const FEEDBACK_QUESTIONS = [
   { id: 'ea08e889-4dfa-4a4d-8c2f-1beef8c5b2a8', question: 'Jak jste s aplikací spokojeni?' },
   { id: 'b09f2a59-eac0-46ae-a88a-eb12c130610a', question: 'Slovní hodnocení' },
   { id: '35be56d2-6a58-484c-8820-d5c9a3f74f7c', question: 'Co vám v aplikaci chybí?' },
+  { id: 'c85c3643-8429-44fa-90f9-956c0efb753c', question: 'Kdo jsem a k čemu prohlížečku používám' },
   { id: '106c6e3f-7b9e-46ca-be7f-6c645e94e893', question: 'Kontaktní e-mail (pokud chcete odpověď)' },
 ] as const;
 
@@ -203,6 +204,8 @@ export interface FeedbackAnswers {
   rating: number | null;
   text: string;
   missing: string;
+  /** Kdo jsem a k čemu prohlížečku používám (nepovinné). */
+  about: string;
   email: string;
   /** Kontext: nástroj, verze aplikace, pohled. */
   mode: string;
@@ -216,7 +219,7 @@ export interface FeedbackAnswers {
  */
 export function sendFeedback(a: FeedbackAnswers): boolean {
   if (!enabled) return false;
-  const values = [a.rating === null ? '' : String(a.rating), a.text.trim(), a.missing.trim(), a.email.trim()];
+  const values = [a.rating === null ? '' : String(a.rating), a.text.trim(), a.missing.trim(), a.about.trim(), a.email.trim()];
   const props: Record<string, unknown> = {
     $survey_id: FEEDBACK_SURVEY_ID,
     $survey_questions: FEEDBACK_QUESTIONS.map((q, i) => ({ id: q.id, question: q.question, response: values[i] || null })),

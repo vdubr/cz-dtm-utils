@@ -13,8 +13,8 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 ### Přidáno
 - **Zpětná vazba** — formulář vždy po ruce (tlačítko vpravo dole nad mapou,
   ve spouštěči nástrojů, v O aplikaci a v souhlasové liště): hodnocení
-  hvězdičkami 1–5, slovní hodnocení, co vám v aplikaci chybí a volitelně
-  kontaktní e-mail.
+  hvězdičkami 1–5, slovní hodnocení, co vám v aplikaci chybí, kdo jste
+  a k čemu prohlížečku používáte a volitelně kontaktní e-mail.
 - **Dobrovolné anonymní ID prohlížeče** — lišta při první návštěvě se zeptá
   (**Povolit** / **Pouze anonymně**), zda si aplikace smí pamatovat náhodné
   anonymní ID prohlížeče (na 12 měsíců, bez osobních údajů), abychom věděli,

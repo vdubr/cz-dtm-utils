@@ -539,7 +539,7 @@ ${when(DIALECTS, `
   <p>
     <strong>Zpětná vazba</strong> (tlačítko vpravo dole nad mapou, ve spouštěči
     nástrojů nebo zde) — hodnocení hvězdičkami, slovní hodnocení, co vám
-    chybí a volitelně kontaktní e-mail. Odesílá se do stejné služby (PostHog,
+    chybí, kdo jste a k čemu prohlížečku používáte a volitelně kontaktní e-mail. Odesílá se do stejné služby (PostHog,
     EU) spolu s nástrojem a verzí aplikace; e-mail jen pokud ho vyplníte,
     a použije se jen k odpovědi.
   </p>

@@ -1006,6 +1006,7 @@ function renderFeedback(): void {
         <header>${stars}<span class="fb-meta">${esc(meta)}</span>${v?.uLabel ? `<button type="button" class="uchip" data-user="${esc(v.uLabel)}" title="Zobrazit jen přístupy uživatele ${esc(v.uLabel)}">${esc(v.uLabel)}</button>` : ''}</header>
         ${f.text ? `<p><b>Hodnocení:</b> ${esc(f.text)}</p>` : ''}
         ${f.missing ? `<p><b>Chybí:</b> ${esc(f.missing)}</p>` : ''}
+        ${f.about ? `<p><b>Kdo je a k čemu používá:</b> ${esc(f.about)}</p>` : ''}
         ${f.email ? `<p><b>Kontakt:</b> <a href="mailto:${esc(f.email)}">${esc(f.email)}</a></p>` : ''}
       </article>`;
     })

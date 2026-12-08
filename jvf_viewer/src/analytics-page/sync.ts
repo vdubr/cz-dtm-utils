@@ -49,6 +49,8 @@ export interface StoredFeedback {
   rating: number | null;
   text: string;
   missing: string;
+  /** Kdo jsem a k čemu prohlížečku používám (u starších odpovědí prázdné). */
+  about: string;
   email: string;
   mode: string;
   host: string;
@@ -139,6 +141,7 @@ const Q = {
   rating: 'ea08e889-4dfa-4a4d-8c2f-1beef8c5b2a8',
   text: 'b09f2a59-eac0-46ae-a88a-eb12c130610a',
   missing: '35be56d2-6a58-484c-8820-d5c9a3f74f7c',
+  about: 'c85c3643-8429-44fa-90f9-956c0efb753c',
   email: '106c6e3f-7b9e-46ca-be7f-6c645e94e893',
 };
 
@@ -147,6 +150,7 @@ function feedbackSql(): string {
   const r = (id: string): string => `ifNull(toString(properties['$survey_response_${id}']), '')`;
   return `SELECT formatDateTime(toTimeZone(timestamp, 'Europe/Prague'), '%Y-%m-%dT%H:%i:%S') AS ts,
     ${VISIT_SQL} AS vk, ${r(Q.rating)} AS rating, ${r(Q.text)} AS text, ${r(Q.missing)} AS missing, ${r(Q.email)} AS email,
+    ${r(Q.about)} AS about,
     ifNull(toString(properties.mode), '') AS mode, ifNull(toString(properties.$host), '') AS host
   FROM events
   WHERE event = 'survey sent' AND toString(properties.$survey_id) = '${FEEDBACK_SURVEY_ID}'
@@ -269,10 +273,10 @@ export async function syncData(
   onProgress?.('Stahuji zpětnou vazbu…');
   data.feedback = [];
   for (const r of await hogql(key, feedbackSql())) {
-    const [ts, vk, rating, text, missing, email, mode, host] = r.map((x) => (typeof x === 'string' ? x : String(x ?? '')));
+    const [ts, vk, rating, text, missing, email, about, mode, host] = r.map((x) => (typeof x === 'string' ? x : String(x ?? '')));
     if (!TS.test(ts)) continue;
     const n = Number(rating);
-    data.feedback.push({ ts, visit: vk, rating: n >= 1 && n <= 5 ? n : null, text, missing, email, mode, host });
+    data.feedback.push({ ts, visit: vk, rating: n >= 1 && n <= 5 ? n : null, text, missing, about, email, mode, host });
   }
 
   data.lastU = maxU;

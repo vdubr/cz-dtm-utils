@@ -43,6 +43,9 @@ function build(): HTMLDivElement {
           <label class="feedback-field">Co vám v aplikaci chybí?
             <textarea data-fb="missing" rows="3" maxlength="4000" placeholder="Funkce, data, nástroj…"></textarea>
           </label>
+          <label class="feedback-field">Kdo jsem a k čemu prohlížečku používám
+            <textarea data-fb="about" rows="2" maxlength="4000" placeholder="Např. geodet, projektant, správce sítě — kontrola dat před odevzdáním…"></textarea>
+          </label>
           <label class="feedback-field">Kontaktní e-mail <span class="feedback-optional">(nepovinné — jen pokud chcete odpověď)</span>
             <input type="email" data-fb="email" maxlength="200" autocomplete="email" placeholder="vas@email.cz" />
           </label>
@@ -65,6 +68,7 @@ function build(): HTMLDivElement {
   const stars = [...el.querySelectorAll<HTMLButtonElement>('.feedback-star')];
   const text = q<HTMLTextAreaElement>('text');
   const missing = q<HTMLTextAreaElement>('missing');
+  const about = q<HTMLTextAreaElement>('about');
   const email = q<HTMLInputElement>('email');
   const submit = q<HTMLButtonElement>('submit');
   const note = q<HTMLParagraphElement>('note');
@@ -82,7 +86,7 @@ function build(): HTMLDivElement {
   };
   const emailOk = (): boolean => email.value.trim() === '' || email.checkValidity();
   const update = (): void => {
-    const any = rating !== null || text.value.trim() !== '' || missing.value.trim() !== '';
+    const any = rating !== null || text.value.trim() !== '' || missing.value.trim() !== '' || about.value.trim() !== '';
     submit.disabled = !isMeasuring() || !any || !emailOk();
     email.setAttribute('aria-invalid', String(!emailOk()));
   };
@@ -101,7 +105,7 @@ function build(): HTMLDivElement {
       e.preventDefault();
     });
   });
-  for (const f of [text, missing, email]) f.addEventListener('input', update);
+  for (const f of [text, missing, about, email]) f.addEventListener('input', update);
 
   q<HTMLFormElement>('form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -110,6 +114,7 @@ function build(): HTMLDivElement {
       rating,
       text: text.value,
       missing: missing.value,
+      about: about.value,
       email: email.value,
       mode: getAppMode(),
       view: getIs3dActive() ? '3d' : '2d',
@@ -138,7 +143,7 @@ function build(): HTMLDivElement {
     if (!q('thanks').hidden) {
       q('thanks').hidden = true;
       q('form').hidden = false;
-      text.value = missing.value = email.value = '';
+      text.value = missing.value = about.value = email.value = '';
       setRating(null);
     }
     note.hidden = isMeasuring();
