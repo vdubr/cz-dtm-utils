@@ -933,13 +933,16 @@ export function renderApp(data: StoredData): void {
       const value = (e.target as HTMLInputElement).value;
       uid = setTimeout(() => setUzivatel(value), 150);
     });
-    // Klik na čip uživatele v kartě přístupu = filtr na uživatele (čip je v <summary>).
-    $('days').addEventListener('click', (e) => {
+    // Klik na čip uživatele v kartě přístupu (čip je v <summary>) i u odpovědi
+    // zpětné vazby = filtr na uživatele.
+    const onUserChip = (e: MouseEvent): void => {
       const chip = (e.target as HTMLElement).closest<HTMLElement>('.uchip');
       if (!chip) return;
       e.preventDefault();
       setUzivatel(chip.dataset.user ?? '');
-    });
+    };
+    $('days').addEventListener('click', onUserChip);
+    $('feedback').addEventListener('click', onUserChip);
     let tid: ReturnType<typeof setTimeout> | undefined;
     window.addEventListener('resize', () => {
       clearTimeout(tid);
@@ -978,13 +981,15 @@ function renderUzivatelList(): void {
 /* ── Zpětná vazba (PostHog Surveys) ─────────────────────────── */
 const feedbackDay = (f: StoredFeedback): number => parseIso(f.ts.slice(0, 10));
 
-/** Odpovědi ve vybraném období (a u vybraného uživatele), nejnovější nahoře. */
+/** Odpovědi ve vybraném období a prostředí (a u vybraného uživatele), nejnovější nahoře. */
 function renderFeedback(): void {
   const el = document.getElementById('feedback');
   if (!el) return;
   const byVisit = new Map(state.visits.map((v) => [v.id, v]));
   const list = (state.data?.feedback ?? [])
     .filter((f) => inSel(feedbackDay(f)))
+    // stejný filtr prostředí jako u přístupů (testovací odpovědi z preview / localhostu)
+    .filter((f) => state.env.has(PRODUCTION_HOSTS.includes(f.host) ? 'prod' : 'preview'))
     .filter((f) => !state.uzivatel.trim() || (byVisit.get(f.visit)?.uLabel ?? '').toLowerCase() === state.uzivatel.trim().toLowerCase())
     .slice()
     .reverse();

@@ -215,5 +215,31 @@ test.describe('/analytics: uživatelé a zpětná vazba', () => {
     await expect(page.locator('#days .card')).toHaveCount(2);
     await page.locator('#uzivatel').fill('');
     await expect(page.locator('#days .card')).toHaveCount(3);
+
+    // Čip u odpovědi zpětné vazby filtruje stejně.
+    await page.locator('#feedback .uchip').click();
+    await expect(page.locator('#uzivatel')).toHaveValue('HK-1');
+    await expect(page.locator('#days .card')).toHaveCount(2);
+  });
+
+  test('zpětná vazba z preview se nezapočítá do produkčního přehledu', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('cz-dtm-analytics:key', 'phx_test'));
+    await page.route('https://eu.posthog.com/api/**', async (route) => {
+      const q = (JSON.parse(route.request().postData() ?? '{}') as { query?: { query?: string } }).query?.query ?? '';
+      const results = q.includes('$survey_id')
+        ? [
+            ['2026-12-02T10:05:00', 'v1', '5', 'Produkce', '', '', '', 'jvf', 'superjvf.cz'],
+            ['2026-12-02T11:05:00', 'p1', '1', 'Test z preview', '', '', '', 'jvf', 'localhost'],
+          ]
+        : [
+            ['v1', '2026-12-02T10:00:00', 1764666000, 'pv / $direct', 'superjvf.cz', '', 'CZ:52'],
+            ['p1', '2026-12-02T11:00:00', 1764669600, 'pv / $direct', 'localhost', '', ''],
+          ];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+    });
+    await page.goto('./analytics');
+    await expect(page.locator('#app')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#feedback-h')).toContainText('1 odpověď · průměr 5 ★');
+    await expect(page.locator('#feedback')).not.toContainText('Test z preview');
   });
 });

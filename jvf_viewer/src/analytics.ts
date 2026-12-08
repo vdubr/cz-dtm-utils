@@ -30,6 +30,7 @@
  */
 import type { PostHog } from 'posthog-js';
 import { readConsent, writeConsent, type ConsentChoice } from './state/measureConsent.js';
+import { FEEDBACK_Q, FEEDBACK_QUESTIONS, FEEDBACK_SURVEY_ID } from './feedbackSurvey.js';
 
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
 
@@ -129,8 +130,15 @@ type Pending = [EventName, Record<string, unknown>, boolean];
 let client: PostHog | null = null;
 let enabled = false;
 const pending: Pending[] = [];
-/** Volání klienta čekající na načtení PostHogu (souhlas, zpětná vazba). */
+/** Volání klienta čekající na načtení PostHogu (souhlas). */
 const pendingCalls: ((ph: PostHog) => void)[] = [];
+/** Klient po načtení PostHogu, `null` = načtení selhalo (blokátor, síť). */
+let resolveReady: (ph: PostHog | null) => void = () => {};
+const clientReady = new Promise<PostHog | null>((r) => {
+  resolveReady = r;
+});
+/** Jak dlouho čekat na načtení PostHogu při odeslání zpětné vazby. */
+const READY_TIMEOUT_MS = 10_000;
 
 /** Identifikátor tohoto načtení stránky (přístupu) — u všech událostí jako `visit_id`. */
 const VISIT_ID = (() => {
@@ -140,6 +148,14 @@ const VISIT_ID = (() => {
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   }
 })();
+
+/** PostHog se měl načíst, ale nenačetl (blokátor reklam, síť). */
+let loadFailed = false;
+
+/** Měření je v tomto prostředí zapnuté, ale PostHog se nepodařilo načíst? */
+export function isMeasuringBlocked(): boolean {
+  return loadFailed;
+}
 
 /** Měří se v tomto prostředí (produkční host, nebo testovací režim e2e)? */
 export function isMeasuring(): boolean {
@@ -182,22 +198,12 @@ export function applyConsent(choice: ConsentChoice): void {
       ph.reset();
       ph.set_config({ persistence: 'memory' });
       clearStoredId();
-      ph.register({ visit_id: VISIT_ID, uid_persist: false, consent: choice });
+      ph.register({ uid_persist: false, consent: choice });
     }
   });
-  if (choice === 'denied') clearStoredId();
   track('consent', { choice });
 }
 
-/** ID průzkumu „Zpětná vazba superjvf“ v PostHog Surveys a jeho otázky (pořadí = formulář). */
-const FEEDBACK_SURVEY_ID = '01a24c40-598a-0000-ee4d-99b270140df3';
-const FEEDBACK_QUESTIONS = [
-  { id: 'ea08e889-4dfa-4a4d-8c2f-1beef8c5b2a8', question: 'Jak jste s aplikací spokojeni?' },
-  { id: 'b09f2a59-eac0-46ae-a88a-eb12c130610a', question: 'Slovní hodnocení' },
-  { id: '35be56d2-6a58-484c-8820-d5c9a3f74f7c', question: 'Co vám v aplikaci chybí?' },
-  { id: 'c85c3643-8429-44fa-90f9-956c0efb753c', question: 'Kdo jsem a k čemu prohlížečku používám' },
-  { id: '106c6e3f-7b9e-46ca-be7f-6c645e94e893', question: 'Kontaktní e-mail (pokud chcete odpověď)' },
-] as const;
 
 export interface FeedbackAnswers {
   /** Hodnocení 1–5, `null` = nevyplněno. */
@@ -213,26 +219,44 @@ export interface FeedbackAnswers {
 }
 
 /**
- * Odešle zpětnou vazbu jako odpověď průzkumu (`survey sent`). PostHog
- * událost frontuje a při výpadku sítě opakuje. `false` = neměří se
- * (preview, localhost) — nic se neodeslalo.
+ * Odešle zpětnou vazbu jako odpověď průzkumu (`survey sent`). Počká na
+ * načtení PostHogu (nejvýš `READY_TIMEOUT_MS`); PostHog pak událost frontuje
+ * a při výpadku sítě opakuje. `false` = neodeslalo se — neměří se (preview,
+ * localhost), nebo se PostHog nenačetl (blokátor, síť); formulář to ukáže
+ * a odpověď nezahodí.
  */
-export function sendFeedback(a: FeedbackAnswers): boolean {
+export async function sendFeedback(a: FeedbackAnswers): Promise<boolean> {
   if (!enabled) return false;
-  const values = [a.rating === null ? '' : String(a.rating), a.text.trim(), a.missing.trim(), a.about.trim(), a.email.trim()];
+  const ph = await Promise.race([
+    clientReady,
+    new Promise<null>((r) => setTimeout(() => r(null), READY_TIMEOUT_MS)),
+  ]);
+  if (!ph) return false;
+  const values: Record<keyof typeof FEEDBACK_Q, string> = {
+    rating: a.rating === null ? '' : String(a.rating),
+    text: a.text.trim(),
+    missing: a.missing.trim(),
+    about: a.about.trim(),
+    email: a.email.trim(),
+  };
   const props: Record<string, unknown> = {
     $survey_id: FEEDBACK_SURVEY_ID,
-    $survey_questions: FEEDBACK_QUESTIONS.map((q, i) => ({ id: q.id, question: q.question, response: values[i] || null })),
+    $survey_questions: FEEDBACK_QUESTIONS.map((q) => ({ id: FEEDBACK_Q[q.field], question: q.question, response: values[q.field] || null })),
     $survey_completed: true,
     mode: a.mode,
     view: a.view,
     app_version: typeof __COMMIT_HASH__ === 'string' ? __COMMIT_HASH__ : '',
   };
-  FEEDBACK_QUESTIONS.forEach((q, i) => {
-    if (values[i]) props[`$survey_response_${q.id}`] = i === 0 ? Number(values[i]) : values[i];
-  });
-  withClient((ph) => ph.capture('survey sent', props));
-  return true;
+  for (const q of FEEDBACK_QUESTIONS) {
+    const v = values[q.field];
+    if (v) props[`$survey_response_${FEEDBACK_Q[q.field]}`] = q.field === 'rating' ? Number(v) : v;
+  }
+  try {
+    ph.capture('survey sent', props);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Velikost souboru jako hrubé pásmo (ne přesná hodnota). */
@@ -387,6 +411,8 @@ export function initAnalytics(): void {
   import('posthog-js')
     .then(({ default: posthog }) => {
       const granted = readConsent() === 'granted';
+      // Bez platného souhlasu (i po vypršení 12 měsíců) nesmí zůstat staré ID.
+      if (!granted) clearStoredId();
       posthog.init(key!, {
         api_host: POSTHOG_HOST,
         // Bez souhlasu jen v paměti (každé načtení = nový anonymní návštěvník),
@@ -412,15 +438,25 @@ export function initAnalytics(): void {
         disable_external_dependency_loading: true,
         advanced_disable_flags: true,
         mask_personal_data_properties: true,
+        // `visit_id` jen pro tuto stránku — ne jako trvalá super vlastnost:
+        // ta by se se souhlasem uložila do localStorage sdíleného záložkami
+        // a po návratu do záložky (bfcache) by se přístupy slily.
+        before_send: (ev) => {
+          if (ev) ev.properties = { ...ev.properties, visit_id: VISIT_ID };
+          return ev;
+        },
       });
-      posthog.register({ visit_id: VISIT_ID, uid_persist: granted, consent: readConsent() ?? 'none' });
+      posthog.register({ uid_persist: granted, consent: readConsent() ?? 'none' });
       client = posthog;
+      resolveReady(posthog);
       for (const fn of pendingCalls.splice(0)) fn(posthog);
       for (const [event, props, beacon] of pending.splice(0)) {
         posthog.capture(event, props, beacon ? { transport: 'sendBeacon' } : undefined);
       }
     })
     .catch(() => {
+      resolveReady(null);
+      loadFailed = true;
       enabled = false;
       pending.length = 0;
       pendingCalls.length = 0;

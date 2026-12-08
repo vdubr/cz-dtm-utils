@@ -5,7 +5,7 @@
  * tam, kde se měří (produkce). Dostupné vždy: tlačítko vpravo dole nad
  * mapou, spouštěč nástrojů, O aplikaci, souhlasová lišta.
  */
-import { isMeasuring, sendFeedback, track, type AnalyticsEvents } from '../analytics.js';
+import { isMeasuring, isMeasuringBlocked, sendFeedback, track, type AnalyticsEvents } from '../analytics.js';
 import { getAppMode } from '../state/appMode.js';
 import { getIs3dActive } from './toggle3d.js';
 
@@ -107,10 +107,12 @@ function build(): HTMLDivElement {
   });
   for (const f of [text, missing, about, email]) f.addEventListener('input', update);
 
-  q<HTMLFormElement>('form').addEventListener('submit', (e) => {
+  q<HTMLFormElement>('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (submit.disabled) return;
-    const ok = sendFeedback({
+    submit.disabled = true; // během odesílání nejde odeslat podruhé
+    note.hidden = true;
+    const ok = await sendFeedback({
       rating,
       text: text.value,
       missing: missing.value,
@@ -119,7 +121,13 @@ function build(): HTMLDivElement {
       mode: getAppMode(),
       view: getIs3dActive() ? '3d' : '2d',
     });
-    if (!ok) return;
+    if (!ok) {
+      // Odpověď zůstává ve formuláři — jde odeslat znovu.
+      note.textContent = 'Zpětnou vazbu se nepodařilo odeslat. Zkuste to prosím znovu — odesílání může blokovat rozšíření prohlížeče.';
+      note.hidden = false;
+      update();
+      return;
+    }
     q('form').hidden = true;
     q('thanks').hidden = false;
     q<HTMLButtonElement>('done').focus();
@@ -147,7 +155,11 @@ function build(): HTMLDivElement {
       setRating(null);
     }
     note.hidden = isMeasuring();
-    note.textContent = isMeasuring() ? '' : 'Zpětnou vazbu lze odeslat jen na superjvf.cz.';
+    note.textContent = isMeasuring()
+      ? ''
+      : isMeasuringBlocked()
+        ? 'Zpětnou vazbu teď nejde odeslat — odesílání nejspíš blokuje rozšíření prohlížeče (blokátor reklam).'
+        : 'Zpětnou vazbu lze odeslat jen na superjvf.cz.';
     update();
   });
   return el;

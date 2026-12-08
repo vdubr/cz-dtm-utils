@@ -15,6 +15,7 @@
  * Duplicity z překryvu oken se zahodí (stejný čas + stejný řádek).
  */
 import { hogql } from './posthog.js';
+import { FEEDBACK_Q, FEEDBACK_SURVEY_ID } from '../feedbackSurvey.js';
 
 /** Události jednoho přístupu: [český čas `YYYY-MM-DDTHH:MM:SS`, `kód argumenty`]. */
 export type StoredEvent = [string, string];
@@ -107,7 +108,7 @@ const LINE_SQL = `multiIf(
     if(toString(properties.visible) IN ('true', '1'), 'on', 'off'), ' ', ifNull(toString(properties.via), '?')),
   event = 'consent', concat('cs ', ifNull(toString(properties.choice), '?')),
   event = 'feedback_open', concat('fo ', ifNull(toString(properties.via), '?')),
-  event = 'survey sent', concat('fb ', ifNull(toString(properties['$survey_response_ea08e889-4dfa-4a4d-8c2f-1beef8c5b2a8']), '-')),
+  event = 'survey sent', concat('fb ', ifNull(toString(properties['$survey_response_${FEEDBACK_Q.rating}']), '-')),
   replaceAll(event, ' ', '_'))`;
 
 /** Klíč přístupu: `visit_id`, u starších dat `distinct_id`. */
@@ -135,15 +136,7 @@ function eventsSql(sinceU: number, cursorU: number, pageSize: number): string {
   LIMIT ${pageSize}`;
 }
 
-/** ID průzkumu „Zpětná vazba superjvf“ a jeho otázek (stejné jako ve vieweru, `analytics.ts`). */
-const FEEDBACK_SURVEY_ID = '01a24c40-598a-0000-ee4d-99b270140df3';
-const Q = {
-  rating: 'ea08e889-4dfa-4a4d-8c2f-1beef8c5b2a8',
-  text: 'b09f2a59-eac0-46ae-a88a-eb12c130610a',
-  missing: '35be56d2-6a58-484c-8820-d5c9a3f74f7c',
-  about: 'c85c3643-8429-44fa-90f9-956c0efb753c',
-  email: '106c6e3f-7b9e-46ca-be7f-6c645e94e893',
-};
+const Q = FEEDBACK_Q;
 
 /** Všechny odpovědi zpětné vazby (malý objem — stahují se celé). */
 function feedbackSql(): string {
