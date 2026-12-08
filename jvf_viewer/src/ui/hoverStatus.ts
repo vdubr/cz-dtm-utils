@@ -31,6 +31,8 @@ export function setupHoverStatus(typeName: (elementName: string) => string): voi
   el.id = 'hover-status';
   el.className = 'hover-status is-empty';
   el.setAttribute('aria-hidden', 'true'); // průběžný výpis pro myš, ne pro čtečku
+  // Kolečko nad řádkem nezoomuje mapu pod ním (klik a tažení zachytí CSS).
+  el.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
   textEl = document.createElement('span');
   textEl.className = 'hover-status-text';
   textEl.textContent = EMPTY_TEXT;
