@@ -11,7 +11,7 @@
  * - `COORD_PRECISION_EXCEEDED`
  */
 import { SJTSK_BOUNDS, Z_BOUNDS_DEFBOD, Z_BOUNDS_ZPS, Z_CHECKED_CASTS } from './constants.js';
-import { collectCoordSets, isDefBodElementName, mkError } from './geometry-math.js';
+import { collectCoordSets, isDefBodElementName, mkCtx, mkError } from './geometry-math.js';
 /**
  * Kontrola 1.5: Souřadnice XY musí ležet v rozsahu S-JTSK pro území ČR.
  * Pro objekty ZPS se kontroluje i rozsah Z — obsahové části {@link Z_CHECKED_CASTS}
@@ -33,11 +33,7 @@ export function checkCoordinateBounds(dtm) {
                 const geom = zaznam.geometrie[gi];
                 if (geom === undefined)
                     continue;
-                const ctx = {
-                    objektovyTyp: objTyp.elementName,
-                    ...(objectId !== undefined ? { objectId } : {}),
-                    geometryIndex: gi,
-                };
+                const ctx = mkCtx(objTyp.elementName, objectId, gi);
                 const coordSets = collectCoordSets(geom);
                 for (const { coords, dim } of coordSets) {
                     errors.push(...validateCoordsRange(coords, dim, isZps, zBounds, ctx));
@@ -85,11 +81,7 @@ export function checkCoordinatePrecision(dtm) {
                 const geom = zaznam.geometrie[gi];
                 if (geom === undefined)
                     continue;
-                const ctx = {
-                    objektovyTyp: objTyp.elementName,
-                    ...(objectId !== undefined ? { objectId } : {}),
-                    geometryIndex: gi,
-                };
+                const ctx = mkCtx(objTyp.elementName, objectId, gi);
                 const coordSets = collectCoordSets(geom);
                 for (const { coords } of coordSets) {
                     const bad = findPrecisionViolation(coords);

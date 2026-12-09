@@ -7,9 +7,14 @@
  * - Měření vzdálenosti (`dist3D`)
  * - Extrakce dat ze `JvfDtm` (`collectCoordSets`, `extractPolygons`, `buildIndex`)
  */
-import type { GmlLineString, GmlMultiCurve, GmlPoint, GmlPolygon, JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
+import type { Geometry, JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
 import type { CoordSet, ErrorCtx, ExtractedPolygon, Point2D, TopologyError, TopologyErrorSeverity } from './types.js';
 export declare function mkError(ctx: ErrorCtx, severity: TopologyErrorSeverity, code: string, message: string): TopologyError;
+/**
+ * Sestaví kontext chyby. `objectId` se do objektu přidá jen, je-li definované
+ * (žádný klíč `objectId: undefined`).
+ */
+export declare function mkCtx(objektovyTyp: string, objectId: string | undefined, geometryIndex: number): ErrorCtx;
 /**
  * Vrátí úroveň umístění objektu (LEVEL: −3 až +3) ze specifických atributů záznamu.
  *
@@ -55,10 +60,60 @@ export declare function dist3D(x1: number, y1: number, z1: number | undefined, x
  */
 export declare function segmentsIntersect(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean;
 /**
- * Self-intersection uzavřeného ringu (O(n²)).
+ * Rezerva obálky pro předfiltry. Musí být ≥ tolerancí, se kterými pracují
+ * predikáty (`pointOnSegment` připouští 1e-9 mimo obálku úsečky) plus rezerva
+ * na zaokrouhlení v plovoucí čárce (u S-JTSK souřadnic ~1e6 je ulp ≈ 1e-10).
+ * Větší rezerva jen méně vyřazuje — nikdy nezmění výsledek.
+ */
+export declare const BBOX_MARGIN = 0.000001;
+/** Obálky úseček polyčáry; `finite[k] = 0` → úsečka má NaN/Infinity, nefiltrovat. */
+export interface SegmentBoxes {
+    minX: Float64Array;
+    minY: Float64Array;
+    maxX: Float64Array;
+    maxY: Float64Array;
+    finite: Uint8Array;
+}
+/**
+ * Obálky úseček `pts[k] → pts[(k + 1) % n]` pro k = 0 … count − 1
+ * (ring: count = n, otevřená linie: count = n − 1).
+ */
+export declare function buildSegmentBoxes(pts: Point2D[], count: number): SegmentBoxes;
+/**
+ * True, pokud jsou obálky úseček i a j (konečné souřadnice) od sebe dál než
+ * {@link BBOX_MARGIN} — pak `segmentsIntersect` nutně vrací false (čistý kříž
+ * vyžaduje průnik, dotyk/překryv vyžaduje bod v obálce druhé úsečky ±1e-9).
+ */
+export declare function segmentBoxesDisjoint(b: SegmentBoxes, i: number, j: number): boolean;
+/**
+ * Self-intersection uzavřeného ringu (O(n²), s předfiltrem obálek úseček).
  * Vstupem je otevřená posloupnost vrcholů (bez uzavíracího bodu).
  */
 export declare function hasSelfIntersection(pts: Point2D[]): boolean;
+/**
+ * Ring předpřipravený pro opakované testy bodu: body + obálka. Obsahuje-li
+ * ring NaN/Infinity, je obálka nekonečná (předfiltr se nepoužije).
+ */
+export interface PreparedRing {
+    pts: Point2D[];
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+}
+/** Polygon předpřipravený pro {@link pointInPreparedPolygon}. */
+export interface PreparedPolygon {
+    exterior: PreparedRing;
+    interiors: PreparedRing[];
+}
+/** Předpřipraví polygon (body + obálky ringů) pro opakované testy bodu. */
+export declare function preparePolygon(exterior: number[], dim: number, interiors?: number[][]): PreparedPolygon;
+/**
+ * {@link pointInPolygon} nad předpřipraveným polygonem — stejná sémantika
+ * (hranice exterioru i díry = uvnitř, striktně v díře = mimo), navíc rychlé
+ * vyřazení bodu mimo obálku ringu.
+ */
+export declare function pointInPreparedPolygon(px: number, py: number, poly: PreparedPolygon): boolean;
 /**
  * Ray-casting algoritmus: vrátí true pokud bod (px, py) leží uvnitř polygonu.
  * `exterior` je plochý seznam [x0,y0, x1,y1, ...] (2D, uzavřený nebo ne).
@@ -67,6 +122,9 @@ export declare function hasSelfIntersection(pts: Point2D[]): boolean;
  * odečítají — bod striktně uvnitř díry se považuje za "mimo" polygon.
  * Bod na hranici (exterioru i libovolné díry) je považován za "uvnitř"
  * (vrací true) — hranice náleží polygonu.
+ *
+ * Pro opakované testy proti stejnému polygonu použij {@link preparePolygon}
+ * + {@link pointInPreparedPolygon}.
  */
 export declare function pointInPolygon(px: number, py: number, exterior: number[], dim: number, interiors?: number[][]): boolean;
 /**
@@ -78,10 +136,7 @@ export declare function pointOnSegment(px: number, py: number, ax: number, ay: n
  * Vrátí seznam dvojic (coords, dim) pro všechny souřadnicové pole dané geometrie.
  * U Polygonu vrací exterior + všechny interiors, u MultiCurve všechny segmenty.
  */
-export declare function collectCoordSets(geom: {
-    type: string;
-    data: GmlPoint | GmlLineString | GmlPolygon | GmlMultiCurve;
-}): CoordSet[];
+export declare function collectCoordSets(geom: Geometry): CoordSet[];
 /**
  * Extrahuje exterior + interiors (díry) všech polygonů daného objektového typu.
  * Používáno ve Vrstvě 3 (DefBod↔Plocha, Osa↔Obvod).

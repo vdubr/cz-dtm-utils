@@ -12,7 +12,7 @@
  *      oblasti kompletní ZPS"
  */
 import { DEFBOD_PLOCHA_PAIRS } from './constants.js';
-import { buildIndex, mkError, pointInPolygon } from './geometry-math.js';
+import { buildIndex, mkCtx, mkError, pointInPreparedPolygon, preparePolygon } from './geometry-math.js';
 /**
  * Vrací warning pro každý definiční bod, jehož souřadnice leží uvnitř
  * exterioru jakéhokoliv polygonu DEL oblasti v `DoprovodneInformace`.
@@ -27,6 +27,10 @@ export function checkDelAreaContainsDefBodPlocha(dtm) {
     const index = buildIndex(dtm);
     // Pro každý DefBod typ z páru najít def. body a otestovat proti DEL polygonům
     const defbodTypes = new Set(DEFBOD_PLOCHA_PAIRS.map((p) => p.defbod));
+    // DEL polygony předpřipravené jednou (body ringů + obálky) pro všechny def. body.
+    const delPolygons = delOblasti.flatMap(({ plocha }) => plocha === undefined
+        ? []
+        : [preparePolygon(plocha.exterior, plocha.srsDimension, plocha.interiors)]);
     for (const defbodElementName of defbodTypes) {
         const defbodTyp = index.get(defbodElementName);
         if (defbodTyp === undefined || defbodTyp.zaznamy.length === 0)
@@ -44,19 +48,11 @@ export function checkDelAreaContainsDefBodPlocha(dtm) {
             const py = coords[1];
             if (px === undefined || py === undefined)
                 continue;
-            const insideDelArea = delOblasti.some(({ plocha }) => {
-                if (plocha === undefined)
-                    return false;
-                return pointInPolygon(px, py, plocha.exterior, plocha.srsDimension, plocha.interiors);
-            });
+            const insideDelArea = delPolygons.some((poly) => pointInPreparedPolygon(px, py, poly));
             if (!insideDelArea)
                 continue;
             const objectId = zaznam.commonAttributes.id;
-            errors.push(mkError({
-                objektovyTyp: defbodElementName,
-                ...(objectId !== undefined ? { objectId } : {}),
-                geometryIndex: 0,
-            }, 'warning', 'DEL_AREA_CONTAINS_DEFBOD_PLOCHA', `Definiční bod leží uvnitř oblasti DEL — po přijetí dojde ke zmenšení oblasti kompletní ZPS.`));
+            errors.push(mkError(mkCtx(defbodElementName, objectId, 0), 'warning', 'DEL_AREA_CONTAINS_DEFBOD_PLOCHA', `Definiční bod leží uvnitř oblasti DEL — po přijetí dojde ke zmenšení oblasti kompletní ZPS.`));
         }
     }
     return errors;

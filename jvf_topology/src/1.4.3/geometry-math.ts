@@ -77,7 +77,7 @@ export function mkCtx(
  * v různých úrovních (např. povrch vs. podzemí) nejsou v kolizi.
  */
 export function getLevel(zaznam: ZaznamObjektu): number | null {
-  const a = zaznam.attributes;
+  const a = zaznam.attributes ?? {};
   const v =
     a['UrovenUmisteniObjektuZPS'] ??
     a['UrovenUmisteniObjektuTI'] ??

@@ -24,6 +24,17 @@ export function mkError(ctx, severity, code, message) {
     return err;
 }
 /**
+ * Sestaví kontext chyby. `objectId` se do objektu přidá jen, je-li definované
+ * (žádný klíč `objectId: undefined`).
+ */
+export function mkCtx(objektovyTyp, objectId, geometryIndex) {
+    return {
+        objektovyTyp,
+        ...(objectId !== undefined ? { objectId } : {}),
+        geometryIndex,
+    };
+}
+/**
  * Vrátí úroveň umístění objektu (LEVEL: −3 až +3) ze specifických atributů záznamu.
  *
  * DTM rozlišuje tři atributy podle obsahové části:
@@ -38,7 +49,7 @@ export function mkError(ctx, severity, code, message) {
  * v různých úrovních (např. povrch vs. podzemí) nejsou v kolizi.
  */
 export function getLevel(zaznam) {
-    const a = zaznam.attributes;
+    const a = zaznam.attributes ?? {};
     const v = a['UrovenUmisteniObjektuZPS'] ??
         a['UrovenUmisteniObjektuTI'] ??
         a['UrovenUmisteniObjektuDI'];
@@ -132,8 +143,59 @@ export function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
         return true;
     return false;
 }
+// ---------------------------------------------------------------------------
+// Předfiltr obálek (bbox) — čistě výkonnostní, výsledek predikátů nemění
+// ---------------------------------------------------------------------------
 /**
- * Self-intersection uzavřeného ringu (O(n²)).
+ * Rezerva obálky pro předfiltry. Musí být ≥ tolerancí, se kterými pracují
+ * predikáty (`pointOnSegment` připouští 1e-9 mimo obálku úsečky) plus rezerva
+ * na zaokrouhlení v plovoucí čárce (u S-JTSK souřadnic ~1e6 je ulp ≈ 1e-10).
+ * Větší rezerva jen méně vyřazuje — nikdy nezmění výsledek.
+ */
+export const BBOX_MARGIN = 1e-6;
+/**
+ * Obálky úseček `pts[k] → pts[(k + 1) % n]` pro k = 0 … count − 1
+ * (ring: count = n, otevřená linie: count = n − 1).
+ */
+export function buildSegmentBoxes(pts, count) {
+    const n = pts.length;
+    const boxes = {
+        minX: new Float64Array(count),
+        minY: new Float64Array(count),
+        maxX: new Float64Array(count),
+        maxY: new Float64Array(count),
+        finite: new Uint8Array(count),
+    };
+    for (let k = 0; k < count; k++) {
+        const a = pts[k];
+        const b = pts[(k + 1) % n];
+        if (a === undefined || b === undefined)
+            continue; // finite = 0 → nefiltrovat
+        boxes.minX[k] = Math.min(a.x, b.x);
+        boxes.maxX[k] = Math.max(a.x, b.x);
+        boxes.minY[k] = Math.min(a.y, b.y);
+        boxes.maxY[k] = Math.max(a.y, b.y);
+        boxes.finite[k] =
+            Number.isFinite(a.x) && Number.isFinite(a.y) &&
+                Number.isFinite(b.x) && Number.isFinite(b.y) ? 1 : 0;
+    }
+    return boxes;
+}
+/**
+ * True, pokud jsou obálky úseček i a j (konečné souřadnice) od sebe dál než
+ * {@link BBOX_MARGIN} — pak `segmentsIntersect` nutně vrací false (čistý kříž
+ * vyžaduje průnik, dotyk/překryv vyžaduje bod v obálce druhé úsečky ±1e-9).
+ */
+export function segmentBoxesDisjoint(b, i, j) {
+    if (b.finite[i] !== 1 || b.finite[j] !== 1)
+        return false;
+    return (b.maxX[i] + BBOX_MARGIN < b.minX[j] ||
+        b.maxX[j] + BBOX_MARGIN < b.minX[i] ||
+        b.maxY[i] + BBOX_MARGIN < b.minY[j] ||
+        b.maxY[j] + BBOX_MARGIN < b.minY[i]);
+}
+/**
+ * Self-intersection uzavřeného ringu (O(n²), s předfiltrem obálek úseček).
  * Vstupem je otevřená posloupnost vrcholů (bez uzavíracího bodu).
  */
 export function hasSelfIntersection(pts) {
@@ -142,11 +204,14 @@ export function hasSelfIntersection(pts) {
     const n = pts.length;
     if (n < 4)
         return false;
+    const boxes = buildSegmentBoxes(pts, n);
     for (let i = 0; i < n - 1; i++) {
         for (let j = i + 2; j < n; j++) {
             // Úsečky i a j jsou sousední, pokud sdílejí vrchol.
             // Přeskočit pár (0, n-1): úsečka 0→1 a (n-1)→0 sdílí vrchol 0.
             if (i === 0 && j === n - 1)
+                continue;
+            if (segmentBoxesDisjoint(boxes, i, j))
                 continue;
             const pi = pts[i];
             const pi1 = pts[(i + 1) % n];
@@ -198,6 +263,76 @@ function rayCastInRing(px, py, pts) {
     }
     return inside;
 }
+function prepareRing(coords, dim) {
+    const pts = toPoints(coords, dim);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let finite = true;
+    for (const p of pts) {
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+            finite = false;
+            break;
+        }
+        if (p.x < minX)
+            minX = p.x;
+        if (p.x > maxX)
+            maxX = p.x;
+        if (p.y < minY)
+            minY = p.y;
+        if (p.y > maxY)
+            maxY = p.y;
+    }
+    if (!finite) {
+        minX = -Infinity;
+        minY = -Infinity;
+        maxX = Infinity;
+        maxY = Infinity;
+    }
+    return { pts, minX, minY, maxX, maxY };
+}
+/**
+ * True, pokud bod leží mimo obálku ringu rozšířenou o {@link BBOX_MARGIN}.
+ * Takový bod nemůže ležet na hranici (`pointOnSegment` připouští jen 1e-9
+ * mimo obálku úsečky) a ray-casting pro něj dává sudý počet průsečíků
+ * (nebo žádný) → mimo. NaN souřadnice bodu nikdy nevyřadí.
+ */
+function outsideRingBox(px, py, r) {
+    return (px < r.minX - BBOX_MARGIN || px > r.maxX + BBOX_MARGIN ||
+        py < r.minY - BBOX_MARGIN || py > r.maxY + BBOX_MARGIN);
+}
+/** Předpřipraví polygon (body + obálky ringů) pro opakované testy bodu. */
+export function preparePolygon(exterior, dim, interiors) {
+    return {
+        exterior: prepareRing(exterior, dim),
+        interiors: (interiors ?? []).map(r => prepareRing(r, dim)),
+    };
+}
+/**
+ * {@link pointInPolygon} nad předpřipraveným polygonem — stejná sémantika
+ * (hranice exterioru i díry = uvnitř, striktně v díře = mimo), navíc rychlé
+ * vyřazení bodu mimo obálku ringu.
+ */
+export function pointInPreparedPolygon(px, py, poly) {
+    const ext = poly.exterior;
+    if (ext.pts.length < 3)
+        return false;
+    if (outsideRingBox(px, py, ext))
+        return false;
+    if (pointOnRing(px, py, ext.pts))
+        return true;
+    if (!rayCastInRing(px, py, ext.pts))
+        return false;
+    for (const hole of poly.interiors) {
+        if (hole.pts.length < 3)
+            continue;
+        if (outsideRingBox(px, py, hole))
+            continue;
+        if (pointOnRing(px, py, hole.pts))
+            return true;
+        if (rayCastInRing(px, py, hole.pts))
+            return false;
+    }
+    return true;
+}
 /**
  * Ray-casting algoritmus: vrátí true pokud bod (px, py) leží uvnitř polygonu.
  * `exterior` je plochý seznam [x0,y0, x1,y1, ...] (2D, uzavřený nebo ne).
@@ -206,27 +341,12 @@ function rayCastInRing(px, py, pts) {
  * odečítají — bod striktně uvnitř díry se považuje za "mimo" polygon.
  * Bod na hranici (exterioru i libovolné díry) je považován za "uvnitř"
  * (vrací true) — hranice náleží polygonu.
+ *
+ * Pro opakované testy proti stejnému polygonu použij {@link preparePolygon}
+ * + {@link pointInPreparedPolygon}.
  */
 export function pointInPolygon(px, py, exterior, dim, interiors) {
-    const pts = toPoints(exterior, dim);
-    if (pts.length < 3)
-        return false;
-    if (pointOnRing(px, py, pts))
-        return true;
-    if (!rayCastInRing(px, py, pts))
-        return false;
-    if (interiors !== undefined) {
-        for (const interior of interiors) {
-            const holePts = toPoints(interior, dim);
-            if (holePts.length < 3)
-                continue;
-            if (pointOnRing(px, py, holePts))
-                return true;
-            if (rayCastInRing(px, py, holePts))
-                return false;
-        }
-    }
-    return true;
+    return pointInPreparedPolygon(px, py, preparePolygon(exterior, dim, interiors));
 }
 /**
  * Vrátí true pokud bod (px, py) leží na úsečce (ax,ay)→(bx,by)
@@ -250,14 +370,9 @@ export function pointOnSegment(px, py, ax, ay, bx, by) {
  */
 export function collectCoordSets(geom) {
     switch (geom.type) {
-        case 'Point': {
-            const d = geom.data;
-            return [{ coords: d.coordinates, dim: d.srsDimension }];
-        }
-        case 'LineString': {
-            const d = geom.data;
-            return [{ coords: d.coordinates, dim: d.srsDimension }];
-        }
+        case 'Point':
+        case 'LineString':
+            return [{ coords: geom.data.coordinates, dim: geom.data.srsDimension }];
         case 'Polygon': {
             const d = geom.data;
             const sets = [{ coords: d.exterior, dim: d.srsDimension }];
@@ -266,10 +381,8 @@ export function collectCoordSets(geom) {
             }
             return sets;
         }
-        case 'MultiCurve': {
-            const d = geom.data;
-            return d.curves.map(c => ({ coords: c.coordinates, dim: c.srsDimension }));
-        }
+        case 'MultiCurve':
+            return geom.data.curves.map(c => ({ coords: c.coordinates, dim: c.srsDimension }));
         default:
             return [];
     }
