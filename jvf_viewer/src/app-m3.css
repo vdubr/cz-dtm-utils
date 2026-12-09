@@ -178,7 +178,7 @@ html, body {
 }
 .upload-menu-item:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
 
-/* Spouštěč nástrojů (JVF / UDM / JŽM) a odznak nástroje — ui/appModeSwitch.ts.
+/* Spouštěč nástrojů (JVF / UDM / ŽXML) a odznak nástroje — ui/appModeSwitch.ts.
    Barva odznaku = barva značky nástroje (stejná ve světlém i tmavém motivu),
    barvy rozhraní nástroje = app-themes.css. */
 .app-badge {
@@ -194,9 +194,9 @@ html, body {
   font: 700 12px/1 var(--md-sys-typescale-font);
   letter-spacing: 0.2px;
 }
-/* UDM zelená; JŽM oranžová Správy železnic (#ff5200 z loga SŽ). */
+/* UDM zelená; ŽXML oranžová Správy železnic (#ff5200 z loga SŽ). */
 .app-badge[data-app-id='udm'] { background: #2e7d32; }
-.app-badge[data-app-id='jzm'] { background: #ff5200; }
+.app-badge[data-app-id='zxml'] { background: #ff5200; }
 .app-title { display: flex; flex-direction: column; min-width: 0; }
 #app-header .app-title h1 { margin: 0; font: 500 18px/24px var(--md-sys-typescale-font); white-space: nowrap; }
 .app-family { font: 400 12px/16px var(--md-sys-typescale-font); color: var(--md-sys-color-on-surface-variant); white-space: nowrap; }
@@ -690,7 +690,8 @@ html, body {
 .features-level-filter { gap: 8px; flex-wrap: wrap; }
 .filter-btn,
 .features-filter-btn,
-.level-chip {
+.level-chip,
+.legend-part-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -705,7 +706,8 @@ html, body {
 }
 .filter-btn:hover,
 .features-filter-btn:hover,
-.level-chip:hover {
+.level-chip:hover,
+.legend-part-chip:hover {
   background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, transparent);
   border-color: var(--md-sys-color-outline-variant);
 }
@@ -725,6 +727,117 @@ html, body {
   font-size: 18px;
   line-height: 1;
 }
+
+/* Odznak aktivního filtru na tlačítku „Přehled prvků“ — ikona filtru
+   v kolečku vpravo dole (ui/featuresPanel.ts). */
+.btn-filter-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  box-shadow: 0 0 0 2px var(--md-sys-color-surface-container);
+  pointer-events: none;
+}
+.btn-filter-badge[hidden] { display: none; }
+/* Bez posunu ikon tlačítka (`.btn .material-symbols-outlined` má margin-left −8 px). */
+.btn .btn-filter-badge .material-symbols-outlined {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 14px;
+}
+
+/* Filtr podle hodnoty atributu (ui/attributeFilter.ts) — řádek „Atribut:“,
+   čip aktivního filtru a rozbalovací seznam hodnot. */
+.attr-filter-select {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  font: 400 14px/20px var(--md-sys-typescale-font);
+}
+.attr-filter-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+}
+.attr-filter-icon-btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, transparent); }
+.attr-filter-icon-btn .material-symbols-outlined { font-size: 20px; }
+/* Čip aktivního filtru: text se zkracuje, místo zaškrtnutí křížek vpravo. */
+.level-chip.attr-filter-chip { max-width: 100%; min-width: 0; padding: 0 8px 0 12px; }
+.level-chip.attr-filter-chip::before { content: none; }
+.attr-filter-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.attr-filter-chip .material-symbols-outlined { font-size: 18px; }
+.attr-filter-values {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-lowest);
+}
+.attr-filter-search { width: 100%; height: 36px; }
+.attr-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 12px/16px var(--md-sys-typescale-font);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.attr-filter-count { flex: 1; min-width: 0; }
+.attr-filter-link {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  color: var(--md-sys-color-primary);
+  font: 500 12px/16px var(--md-sys-typescale-font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.attr-filter-link:disabled { color: var(--md-sys-color-on-surface-variant); opacity: 0.5; cursor: default; }
+.attr-filter-list { max-height: 240px; overflow-y: auto; }
+.attr-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  border-radius: var(--md-sys-shape-corner-small);
+  font: 400 13px/18px var(--md-sys-typescale-font);
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+}
+.attr-filter-row:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
+.attr-filter-row input.m3-checkbox { margin: 0 4px 0 0; flex: none; }
+.attr-filter-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attr-filter-value-count { color: var(--md-sys-color-on-surface-variant); font-size: 12px; font-variant-numeric: tabular-nums; }
+.attr-filter-only { visibility: hidden; }
+.attr-filter-row:hover .attr-filter-only,
+.attr-filter-only:focus-visible { visibility: visible; }
+.attr-filter-more { padding: 6px 4px; font: italic 400 12px/16px var(--md-sys-typescale-font); color: var(--md-sys-color-on-surface-variant); }
 
 /* Vyhledávání. */
 .features-search,
@@ -838,23 +951,19 @@ html, body {
   letter-spacing: 0.25px;
 }
 .modal-dialog .modal-body h3 { font: 500 16px/24px var(--md-sys-typescale-font); letter-spacing: 0.15px; }
-/* Legendy: stálá výška (při hledání bez výsledků se modál nezmenší).
-   Legendy a O aplikaci: viditelný posuvník — tenký šedý se na pozadí
+/* Legenda: stálá výška (při hledání bez výsledků se modál nezmenší).
+   Legenda a O aplikaci: viditelný posuvník — tenký šedý se na pozadí
    modálu ztrácel (na macOS se schovával úplně). */
-#legend-modal .modal-dialog,
-#symbol-legend-modal .modal-dialog { height: min(85vh, 900px); }
+#legend-modal .modal-dialog { height: min(85vh, 900px); }
 /* Firefox (bez ::-webkit-scrollbar); v Chrome by standardní vlastnosti
    přebily vlastní posuvník a na macOS by se schovával. */
 @supports not selector(::-webkit-scrollbar) {
   #legend-modal .modal-body,
-  #symbol-legend-modal .modal-body,
   #info-modal .modal-body { scrollbar-color: var(--md-sys-color-outline) transparent; }
 }
 #legend-modal .modal-body::-webkit-scrollbar,
-#symbol-legend-modal .modal-body::-webkit-scrollbar,
 #info-modal .modal-body::-webkit-scrollbar { width: 12px; }
 #legend-modal .modal-body::-webkit-scrollbar-thumb,
-#symbol-legend-modal .modal-body::-webkit-scrollbar-thumb,
 #info-modal .modal-body::-webkit-scrollbar-thumb {
   background: var(--md-sys-color-outline);
   border: 3px solid transparent;
@@ -948,17 +1057,23 @@ html, body {
 .legend-tile .legend-variant { color: #3a3b42; font-weight: 500; white-space: normal; }
 .legend-tile .legend-name + .legend-meta { margin-top: 2px; }
 
-/* Nadpis obsahové části (ZPS, TI, …) v legendě DTM — jen typografie:
-   tečka barvy části, název a počet typů; přilepený nahoře s pozadím
-   dialogu, bez pruhu, rámečku a čipu. */
+/* Nadpis obsahové části (ZPS, TI, …) v legendě — jen typografie: název
+   podtržený barvou části, počet typů a výběr kategorie; přišpendlený nahoře
+   s pozadím dialogu v pevné výšce (pod ním se drží nadpis kategorie). Nadpis
+   části je nad nadpisy kategorií — odjíždějící nadpis kategorie zajede pod něj. */
+#legend-modal { --legend-cast-h: 56px; }
 #legend-modal .legend-cast-header {
+  top: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  height: var(--legend-cast-h);
   gap: 10px;
-  padding: 12px 0 8px;
+  padding: 0;
   margin-bottom: 4px;
   border: none;
   border-radius: 0;
   background: var(--md-sys-color-surface-container-high);
-  align-items: baseline;
+  align-items: center;
 }
 #legend-modal .legend-cast-name { font: 500 20px/28px var(--md-sys-typescale-font); letter-spacing: 0; }
 #legend-modal .legend-cast-count {
@@ -970,15 +1085,44 @@ html, body {
   font: 400 14px/20px var(--md-sys-typescale-font);
   color: var(--md-sys-color-on-surface-variant);
 }
-#legend-modal .legend-kat-header { padding: 12px 0 8px; }
-.symbol-legend-item {
-  border-radius: var(--app-radius);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  /* Znaky jsou kreslené pro světlý podklad mapy — karta zůstává světlá. */
-  background: #ffffff;
+#legend-modal .legend-kat-header {
+  position: sticky;
+  top: var(--legend-cast-h);
+  z-index: 1;
+  padding: 12px 0 8px;
+  background: var(--md-sys-color-surface-container-high);
 }
-.symbol-legend-item .legend-name { color: #1a1b20; font: 500 12px/16px var(--md-sys-typescale-font); }
-.symbol-legend-item .legend-meta { color: #44464f; }
+.legend-kat-jump {
+  margin-left: auto;
+  max-width: 45%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  font: 400 14px/20px var(--md-sys-typescale-font);
+}
+
+/* Rychlá navigace v legendě (ui/legendModal.ts) — lišta čipů obsahových
+   částí nad seznamem (skok na část, aktivní = část nahoře v seznamu).
+   `position: relative` = `offsetTop` sekcí vůči obsahu legendy; bez
+   horního odsazení, aby nad přišpendleným nadpisem nic neprosvítalo. */
+#legend-modal-body { position: relative; padding-top: 0; }
+.legend-parts {
+  display: flex;
+  gap: 8px;
+  padding: 0 24px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.legend-part-chip { flex: none; cursor: pointer; }
+.legend-part-chip.active {
+  border-color: transparent;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.legend-part-count { font: 400 12px/16px var(--md-sys-typescale-font); font-variant-numeric: tabular-nums; opacity: 0.8; }
 
 /* Vodotisk uprostřed prázdného panelu vrstev — ikona a „Přetáhněte data
    ve formátu …" (index.html, ui/layerPanel.ts). */

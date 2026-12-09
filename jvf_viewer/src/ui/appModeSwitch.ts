@@ -1,7 +1,7 @@
 /**
- * Spouštěč nástrojů (JVF / UDM / JŽM) v hlavičce a dialogy kolem přepnutí.
+ * Spouštěč nástrojů (JVF / UDM / ŽXML) v hlavičce a dialogy kolem přepnutí.
  *
- * - Každý nástroj má vlastní adresu (`/`, `/udm`, `/jzm`), název v hlavičce
+ * - Každý nástroj má vlastní adresu (`/`, `/udm`, `/zxml`), název v hlavičce
  *   a barevné schéma (`data-app` na <html> → app-themes.css).
  * - Dlaždice spouštěče jsou odkazy: prostřední klik / Ctrl+klik otevře
  *   nástroj v nové záložce; běžný klik přepne v místě — jsou-li načtené
@@ -26,6 +26,7 @@ import {
 } from '../state/appMode.js';
 import { getProjectCount } from '../state/projects.js';
 import { showConfirm } from './confirmModal.js';
+import { joinCs } from '../util/text.js';
 import { openInfoModal } from './infoModal.js';
 import { openFeedbackModal } from './feedbackModal.js';
 import { track } from '../analytics.js';
@@ -45,7 +46,7 @@ function closingNote(): string {
 /**
  * Promítne nástroj do UI: barevné schéma (`data-app`), název a odznak
  * v hlavičce, titulek stránky, aktivní dlaždici spouštěče a prvky patřící
- * jen některým nástrojům (`data-mode="udm jzm"` — ukázky, Legenda znaků, …).
+ * jen některým nástrojům (`data-mode="udm zxml"` — ukázky, …).
  */
 export function applyAppModeToUi(mode: AppMode = getAppMode()): void {
   const def = appModeDef(mode);
@@ -105,7 +106,7 @@ export async function ensureAppModeForFile(data: JvfDtm, fileName: string): Prom
   const target = appModeForDtm(data);
   const current = getAppMode();
   if (target === current) return true;
-  // Nástroj vypnutý v tomto buildu (produkce zatím jen JVF) → soubor odmítnout.
+  // Nástroj vypnutý v tomto buildu (produkce zatím bez UDM) → soubor odmítnout.
   if (!isAppModeEnabled(target)) {
     track('file_rejected', { mode: current, reason: 'tool', target });
     await showConfirm({
@@ -114,7 +115,7 @@ export async function ensureAppModeForFile(data: JvfDtm, fileName: string): Prom
         <p>Soubor <strong>${escapeHtml(fileName)}</strong> je ve formátu
           <strong>${escapeHtml(appModeDef(target).title)}</strong>, který tato
           verze aplikace zatím nepodporuje.</p>
-        <p>Aplikace načítá soubory JVF DTM.</p>`,
+        <p>Aplikace načítá soubory ${escapeHtml(joinCs(APP_MODES.map((m) => m.dataFormat)))}.</p>`,
       buttons: [{ label: 'Rozumím', variant: 'primary' }],
     });
     return false;
@@ -149,13 +150,21 @@ export function setupAppModeSwitch(): void {
     .map((id) => document.getElementById(id) as HTMLButtonElement | null)
     .filter((b): b is HTMLButtonElement => b !== null);
   const panel = document.getElementById('app-launcher');
-  // Jediný nástroj v buildu (produkce zatím jen JVF): spouštěč zůstává jako
+  // Jediný nástroj v buildu (např. VITE_APP_MODES=jvf): spouštěč zůstává jako
   // nabídka (popis aplikace, Legenda DTM, O aplikaci) — bez dlaždic nástrojů.
   const single = APP_MODES.length < 2;
   if (single) {
     for (const b of buttons) {
       b.title = 'Nabídka — Legenda DTM, O aplikaci a historie verzí';
       b.setAttribute('aria-label', 'Nabídka');
+    }
+  } else {
+    // Popisky podle nástrojů zapnutých v buildu (index.html má všechny).
+    const labels = APP_MODES.map((m) => m.label).join(', ');
+    for (const b of buttons) {
+      const drawer = b.id === 'btn-app-launcher-drawer';
+      b.title = drawer ? `Přepnout nástroj (${labels})` : `Nástroje DTM — ${labels}`;
+      if (!drawer) b.setAttribute('aria-label', `Nástroje DTM (${labels})`);
     }
   }
   if (buttons.length > 0 && panel) {

@@ -30,7 +30,10 @@ import {
   isDialectStyled,
   resolveDialectLook,
   resolveDialectRepresentativeLook,
+  resolveDialectVariantLooks,
+  OTHER_VALUES_LABEL,
   type DialectLook,
+  type DialectVariantLook,
 } from './dialectStyle.js';
 import {
   isShowZapis,
@@ -43,11 +46,13 @@ import { getLineSymbol, loadLineSymbol } from './lineSymbolShapes.js';
 import { drawLineSymbols } from './lineSymbolRenderer.js';
 import { drawRepeatSymbols, getRepeatImage, loadRepeatImage } from './repeatSymbol.js';
 import {
+  isAttributeVisible,
   isContentPartVisible,
   isLevelVisible,
   isProjectVisible,
   resolveLevelKey,
   type LevelKey,
+  type RecordAttributes,
 } from '../state/featureFilter.js';
 import { resolveProjectKey } from '../state/projects.js';
 
@@ -97,6 +102,13 @@ const MM_TO_MAP_METERS = MM_TO_METERS * REFERENCE_SCALE;
  * (nezávisle na velikosti konkrétního SVG).
  */
 const SVG_PX_TO_METERS = 0.005;
+
+/**
+ * Strop velikosti bodové značky na obrazovce (delší strana, px). Do něj se
+ * značka při přiblížení zvětšuje jako reálný objekt (1:500), nad ním už ne —
+ * při velkém přiblížení by se značky překrývaly (2D i 3D, `threeScene.ts`).
+ */
+export const MAX_SYMBOL_PX = 20;
 
 /**
  * Nad touto resolution mapy se SVG symboly nahrazují malou barevnou tečkou
@@ -403,13 +415,24 @@ export interface VariantStyle {
 }
 
 /**
- * Styly objektu podle hodnoty atributu (Katalog DTM ČR) — legenda ukáže
- * dlaždici pro každou, aby odpovídala mapě. Prázdné u objektů s jedním
- * vzhledem a u dialektů (UDM, ŽXML mají vlastní symbologii).
+ * Styly objektu podle hodnoty atributu — legenda ukáže dlaždici pro každou,
+ * aby odpovídala mapě: Katalog DTM ČR, u dialektů (UDM, ŽXML) pravidla
+ * stylů dialektu; u objektů JVF v souboru ŽXML navíc hodnoty z rozšíření
+ * číselníků SŽ. Prázdné u objektů s jedním vzhledem.
  */
 export function resolveVariantStyles(ot: ObjektovyTyp): VariantStyle[] {
-  if (isDialectStyled(ot)) return [];
-  // Katalog je statický — styly variant stačí spočítat jednou na kód.
+  const dialect = dialectVariantStyles(resolveDialectVariantLooks(ot));
+  if (isDialectStyled(ot)) return dialect;
+  const katalog = katalogVariantStyles(ot);
+  // Rozšíření číselníků SŽ (jen v souboru ŽXML) za variantami Katalogu;
+  // objekt s jediným vzhledem Katalogu ho má jako „ostatní hodnoty".
+  if (dialect.length === 0) return katalog;
+  const base = katalog.length > 0 ? katalog : [{ value: OTHER_VALUES_LABEL, style: resolveRepresentativeStyle(ot) }];
+  return [...base, ...dialect];
+}
+
+/** Varianty Katalogu DTM ČR — statické, jednou na kód. */
+function katalogVariantStyles(ot: ObjektovyTyp): VariantStyle[] {
   const key = `${ot.codeBase}-${ot.codeSuffix}-${ot.obsahovaCast}`;
   let styles = variantStyleCache.get(key);
   if (!styles) {
@@ -422,6 +445,17 @@ export function resolveVariantStyles(ot: ObjektovyTyp): VariantStyle[] {
   return styles;
 }
 const variantStyleCache = new Map<string, VariantStyle[]>();
+
+/** Styly variant dialektu — vzhledy jsou v mezipaměti (`dialectStyle.ts`), styly k nim taky. */
+function dialectVariantStyles(looks: DialectVariantLook[]): VariantStyle[] {
+  let styles = dialectVariantStyleCache.get(looks);
+  if (!styles) {
+    styles = looks.map((v) => ({ value: v.value, style: buildDialectResolvedStyle(v.look) }));
+    dialectVariantStyleCache.set(looks, styles);
+  }
+  return styles;
+}
+const dialectVariantStyleCache = new WeakMap<DialectVariantLook[], VariantStyle[]>();
 
 /** Styl podle načtených dat a počty hodnot atributu, podle kterých se vzhled liší. */
 export interface DataStyle {
@@ -449,8 +483,9 @@ export function resolveDataStyle(ot: ObjektovyTyp): DataStyle {
 const dataStyleCache = new WeakMap<ObjektovyTyp, DataStyle>();
 
 function computeDataStyle(ot: ObjektovyTyp): DataStyle {
-  // Jen objekty, které mají v Katalogu víc vzhledů (jako dlaždice legendy).
-  if (ot.zaznamy.length > 0 && resolveVariantStyles(ot).length > 0) {
+  // Jen objekty, které mají v Katalogu víc vzhledů (jako dlaždice legendy);
+  // hodnoty podle Katalogu — u dialektů reprezentativní styl.
+  if (ot.zaznamy.length > 0 && !isDialectStyled(ot) && katalogVariantStyles(ot).length > 0) {
     const counts = new Map<string, { count: number; first: ZaznamObjektu }>();
     for (const z of ot.zaznamy) {
       const value = resolveKatalogVariantValue(ot, z);
@@ -501,14 +536,19 @@ function createStyleForGeom(
       // jinak se symboly překrývají a mapa je nepřehledná.
       const iconScale = s.pointSvg ? adaptiveIconScale(resolution) : null;
       if (s.pointSvg && iconScale !== null) {
-        return new Style({
-          image: new IconStyle({
-            src: SVG_BASE + s.pointSvg,
-            scale: iconScale,
-            // OL otáčí po směru hodinových ručiček, natočení v DTM je proti.
-            ...(s.pointRotationDeg ? { rotation: (-s.pointRotationDeg * Math.PI) / 180 } : {}),
-          }),
+        const icon = new IconStyle({
+          src: SVG_BASE + s.pointSvg,
+          scale: iconScale,
+          // OL otáčí po směru hodinových ručiček, natočení v DTM je proti.
+          ...(s.pointRotationDeg ? { rotation: (-s.pointRotationDeg * Math.PI) / 180 } : {}),
         });
+        // Strop `MAX_SYMBOL_PX` — rozměr SVG je známý až po načtení obrázku
+        // (sdílená cache OL podle `src`); OL po načtení vrstvu překreslí.
+        const size = icon.getSize();
+        if (size && size[0] > 0 && size[1] > 0) {
+          icon.setScale(Math.min(iconScale, MAX_SYMBOL_PX / Math.max(size[0], size[1])));
+        }
+        return new Style({ image: icon });
       }
       // Tečka — buď fallback (žádné SVG), nebo příliš oddálené.
       const dotRadius = s.pointSvg ? 2 : 4;
@@ -598,6 +638,7 @@ export function isJvfFeatureDisplayed(feature: FeatureLike): boolean {
   if (!isLevelVisible(feature.get('jvfLevel') as LevelKey | undefined)) return false;
   if (!isProjectVisible(feature.get('jvfProjectId') as string | null | undefined)) return false;
   if (!isContentPartVisible(feature.get('jvfPart') as string | undefined)) return false;
+  if (!isAttributeVisible(feature.get('jvfAttrs') as RecordAttributes | undefined)) return false;
   const zo = feature.get('jvfZapisObjektu') as string | undefined;
   return !isChangesetZapis(zo) || isShowZapis(zo);
 }
@@ -673,6 +714,7 @@ export function buildJvfLayers(objekty: ObjektovyTyp[]): {
                 mcFeature.set('jvfLevel', levelKey);
                 mcFeature.set('jvfProjectId', projectId);
                 mcFeature.set('jvfPart', part);
+                mcFeature.set('jvfAttrs', zaznam.attributes);
                 features.push(mcFeature);
               }
             }
@@ -690,6 +732,8 @@ export function buildJvfLayers(objekty: ObjektovyTyp[]): {
           feature.set('jvfLevel', levelKey);
           feature.set('jvfProjectId', projectId);
           feature.set('jvfPart', part);
+          // Odkaz (ne kopie) na atributy záznamu — filtr podle hodnoty atributu.
+          feature.set('jvfAttrs', zaznam.attributes);
           features.push(feature);
         }
       }

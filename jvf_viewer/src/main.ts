@@ -57,7 +57,6 @@ import { setupParcelQuery, isParcelQueryActive } from './map/parcelQuery.js';
 import { getParcel3dRingCount } from './viewer3d/parcel3d.js';
 import { setupInfoModal } from './ui/infoModal.js';
 import { setupLegendModal } from './ui/legendModal.js';
-import { setupSymbolLegendModal } from './ui/symbolLegendModal.js';
 import { showErrorProtocol } from './ui/errorProtocolModal.js';
 import { setupM3Sliders } from './ui/m3Slider.js';
 import {
@@ -93,6 +92,7 @@ import {
   projectSceneToClient,
   getLineSymbol3dCount,
   getScene3dStats,
+  getVisibleRecords3d,
 } from './viewer3d/threeScene.js';
 import { isEmpty, extend } from 'ol/extent.js';
 import { createEmpty } from 'ol/extent.js';
@@ -144,6 +144,11 @@ if (import.meta.env.DEV) {
     parcel3dRings: () => getParcel3dRingCount(),
     lineSymbols3d: () => getLineSymbol3dCount(),
     scene3dStats: () => getScene3dStats(),
+    // Hodnoty atributu `attr` u záznamů viditelných ve 3D (kontrola filtrů).
+    visibleRecords3d: (attr: string) => {
+      const m = getVisibleRecords3d();
+      return m ? [...m.values()].map((a) => (a ? String(a[attr] ?? '') : '')) : null;
+    },
     project3d: (x: number, y: number, z: number) => {
       const v = sjtskToScene(x, y, z);
       return v ? projectSceneToClient(v) : null;
@@ -249,7 +254,6 @@ function addMeasurementActions(): void {
   body.prepend(box);
 }
 setupLegendModal();
-setupSymbolLegendModal();
 
 // Posuvníky M3: výplň aktivní části dráhy (Chrome / Safari).
 setupM3Sliders();
@@ -258,7 +262,7 @@ setupM3Sliders();
 // nebo nově vytvořený soubor).
 setupChangesetToggle(() => currentJvfLayers);
 
-// Režim aplikace (JVF / UDM / JŽM): verze pro legendu a číselníky podle
+// Režim aplikace (JVF / UDM / ŽXML): verze pro legendu a číselníky podle
 // režimu; přepnutí režimu zavře načtené projekty (potvrzení řeší appModeSwitch).
 setActiveVersion(appModeDef(getAppMode()).defaultVersion);
 setupAppModeSwitch();

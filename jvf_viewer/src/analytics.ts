@@ -67,7 +67,7 @@ export interface AnalyticsEvents {
   file_error: { mode: string; size: string; stage: 'read' | 'parse' };
   /**
    * Soubor odmítnutý aplikací: formát nevydaného nástroje (`reason: 'tool'`,
-   * `target` = jeho režim, např. `jzm`) nebo nepodporovaná verze datového
+   * `target` = jeho režim, např. `zxml`) nebo nepodporovaná verze datového
    * modelu (`reason: 'version'`, `target` = verze z hlavičky souboru).
    */
   file_rejected: { mode: string; reason: 'tool' | 'version'; target: string };

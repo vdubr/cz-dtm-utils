@@ -3,7 +3,7 @@ import { labelForAttribute } from 'jvf-parser';
 import { getActiveVersion } from '../state/activeVersion.js';
 import type OlMap from 'ol/Map.js';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
-import { findFeature, LAYER_COLORS } from '../map/jvfLayers.js';
+import { findFeature } from '../map/jvfLayers.js';
 import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
 import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature, applyFeatureFilter } from '../viewer3d/threeScene.js';
 import { getIs3dActive, notifyMapAreaResized } from './toggle3d.js';
@@ -16,7 +16,11 @@ import { buildLegendSwatchFor } from './symbolSwatch.js';
 import { track } from '../analytics.js';
 import {
   LEVEL_NONE,
+  clearAttributeFilter,
+  countFilteredRecords,
   getContentPartFilter,
+  isAttributeVisible,
+  isFeatureFilterActive,
   isContentPartVisible,
   setContentPartFilter,
   isLevelVisible,
@@ -36,6 +40,8 @@ import {
   resolveLayerKey,
   resolveProjectKey,
 } from '../state/projects.js';
+import { buildPartLabel } from './partLabel.js';
+import { initAttributeFilter, renderAttributeFilter, setAttributeFilterData } from './attributeFilter.js';
 
 /** Filtr obsahové části: `'all'` nebo kód části (ZPS, ZPSUDM, ZDT, …). */
 type ContentFilter = 'all' | string;
@@ -49,6 +55,7 @@ const searchInput  = document.getElementById('features-search')        as HTMLIn
 const levelFilterEl = document.getElementById('features-level-filter') as HTMLDivElement;
 const projectFilterEl = document.getElementById('features-project-filter') as HTMLDivElement;
 const filtersEl    = panel.querySelector('.features-filters')          as HTMLDivElement;
+const filterBadgeEl = document.getElementById('features-filter-badge') as HTMLElement | null;
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let currentObjekty: ObjektovyTyp[] = [];
@@ -208,14 +215,15 @@ function renderSummary(): void {
   const typy = (n: number): string => (n === 1 ? 'typ' : n > 1 && n < 5 ? 'typy' : 'typů');
   const zaznamu = (n: number): string => (n === 1 ? 'záznam' : n > 1 && n < 5 ? 'záznamy' : 'záznamů');
   const currentFilter = getContentPartFilter();
-  if (currentFilter.size === 0) {
+  if (!isFeatureFilterActive()) {
     summaryEl.textContent = `${totalTypes} ${typy(totalTypes)}, ${totalRecords} ${zaznamu(totalRecords)}`;
   } else {
-    // Aktivní filtr obsahové části → počty ve filtru „z celkem".
-    const shown = currentObjekty.filter(matchesFilter);
-    const shownRecords = shown.reduce((sum, ot) => sum + ot.zaznamy.length, 0);
+    // Aktivní filtr (část, úroveň, projekt, atribut) → počty ve filtru „z celkem".
+    const shownTypes = currentObjekty.filter((ot) => matchesFilter(ot) && ot.zaznamy.some(matchesFeatureFilter)).length;
+    const shownRecords = countFilteredRecords(currentObjekty);
+    const prefix = currentFilter.size > 0 ? `${[...currentFilter].sort(compareContentParts).join(' + ')}: ` : '';
     summaryEl.textContent =
-      `${[...currentFilter].sort(compareContentParts).join(' + ')}: ${shown.length} z ${totalTypes} ${typy(totalTypes)}, ` +
+      `${prefix}${shownTypes} z ${totalTypes} ${typy(totalTypes)}, ` +
       `${shownRecords} z ${totalRecords} ${zaznamu(totalRecords)}`;
   }
   summaryEl.className = 'features-summary summary-ok';
@@ -676,11 +684,7 @@ function renderContentFilterChips(): void {
       btn.textContent = label;
     } else {
       // Obsahová část = název tlustě podtržený barvou části (jako ve vrstvách a legendě).
-      const name = document.createElement('span');
-      name.className = 'part-underline';
-      name.style.setProperty('--part-color', LAYER_COLORS[filter] ?? '#90a4ae');
-      name.textContent = label;
-      btn.appendChild(name);
+      btn.appendChild(buildPartLabel(filter, label));
     }
     btn.title = title;
     btn.addEventListener('click', () => setFilter(filter, parts));
@@ -696,6 +700,7 @@ function renderContentFilterChips(): void {
 // ── Panel open/close ──────────────────────────────────────────────────────────
 export function showFeatures(objekty: ObjektovyTyp[]): void {
   currentObjekty = objekty;
+  setAttributeFilterData(objekty);
   if (!expandedGroups.size && objekty.length > 0 && objekty.length <= 8) {
     // Auto-expand u malých souborů
     for (const ot of objekty) expandedGroups.add(groupKey(ot));
@@ -704,6 +709,7 @@ export function showFeatures(objekty: ObjektovyTyp[]): void {
   renderSummary();
   renderLevelChips();
   renderProjectChips();
+  renderAttributeFilter();
   renderRows();
   panel.style.display = '';
   notifyMapAreaResized();
@@ -789,6 +795,7 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
       if (projectKey && !isProjectVisible(projectKey)) {
         setProjectVisible(projectKey, true);
       }
+      if (!isAttributeVisible(z.attributes)) clearAttributeFilter();
       needsRender = true;
     }
   }
@@ -838,6 +845,7 @@ export function initFeaturesPanel(
   olMap = map;
   getJvfLayers = getLayers;
   onHideCallback = opts.onHide ?? null;
+  initAttributeFilter(map, getLayers);
 
   // Escape — zavřít
   document.addEventListener('keydown', (e) => {
@@ -851,7 +859,7 @@ export function initFeaturesPanel(
     renderRows();
   });
 
-  // Filtr prvků (obsahová část, úroveň umístění, projekt) — při každé
+  // Filtr prvků (obsahová část, úroveň umístění, projekt, atribut) — při každé
   // změně promítnout do:
   //   1. chips UI (sync active tříd),
   //   2. tabulky Přehledu prvků,
@@ -864,10 +872,14 @@ export function initFeaturesPanel(
   });
 
   subscribeFeatureFilter(() => {
+    // Odznak na tlačítku „Přehled prvků“ — filtr je aktivní, i když je panel zavřený.
+    const active = isFeatureFilterActive();
+    if (filterBadgeEl) filterBadgeEl.hidden = !active;
     renderContentFilterChips();
     renderSummary();
     renderLevelChips();
     renderProjectChips();
+    renderAttributeFilter();
     renderRows();
     if (getJvfLayers) {
       for (const { olLayer } of getJvfLayers()) olLayer.changed();

@@ -64,8 +64,8 @@
   --md-sys-color-inverse-primary: #1b6d24;
 }
 
-/* JŽM — Jednotná železniční mapa (oranžová SŽ) — základ #ff5200 */
-:root[data-app='jzm'] {
+/* ŽXML — data DTMŽ Správy železnic (oranžová SŽ) — základ #ff5200 */
+:root[data-app='zxml'] {
   --md-sys-color-primary: #ac3500;
   --md-sys-color-on-primary: #ffffff;
   --md-sys-color-primary-container: #ffdbd0;
@@ -93,7 +93,7 @@
   --md-sys-color-inverse-on-surface: #fbeeea;
   --md-sys-color-inverse-primary: #ffb59d;
 }
-:root[data-app='jzm'][data-theme='dark'] {
+:root[data-app='zxml'][data-theme='dark'] {
   color-scheme: dark;
   --md-sys-color-primary: #ffb59d;
   --md-sys-color-on-primary: #5d1800;
