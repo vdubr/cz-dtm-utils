@@ -50,17 +50,4 @@ export declare function dialectVersionId(id: DialectId, raw: string): string;
 export declare function rawDialectVersion(version: string): string;
 /** Je id podporovaná verze některého dialektu? */
 export declare function isDialectVersion(v: string): v is DialectVersion;
-/** Je id verze UDM (`udm-…`)? */
-export declare function isUdmVersion(v: string): v is UdmVersion;
-/** Je id verze ŽXML (`zxml-…`)? */
-export declare function isZxmlVersion(v: string): v is ZxmlVersion;
-/** Nejnovější podporovaná verze UDM (fallback pro neznámou `VerzeJVFUDM`). */
-export declare const LATEST_UDM_VERSION: UdmVersion;
-/** Nejnovější podporovaná verze ŽXML. */
-export declare const LATEST_ZXML_VERSION: ZxmlVersion;
-/**
- * Id verze UDM z hodnoty `<VerzeJVFUDM>` (např. `2.1.1` → `udm-2.1.1`).
- * @deprecated použij `dialectVersionId('udm', raw)`.
- */
-export declare function udmVersionId(verzeJvfUdm: string): string;
 //# sourceMappingURL=dialects.d.ts.map

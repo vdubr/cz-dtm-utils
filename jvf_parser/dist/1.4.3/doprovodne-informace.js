@@ -7,7 +7,7 @@
  */
 import { parseAtributyObjektu } from './attributes.js';
 import { parseMultiCurve, parsePoint, parsePolygon, } from './geometry-primitives.js';
-import { pickChild } from './xml-helpers.js';
+import { asObjectArray, pickChild } from './xml-helpers.js';
 function parseGeometriePlocha(geomEl) {
     if (geomEl == null || typeof geomEl !== 'object')
         return {};
@@ -81,16 +81,8 @@ export function parseDoprovodneInformace(el) {
     const oblastiKompletniZPS = [];
     const oblastiEl = el['OblastiKompletniZPS'];
     if (oblastiEl != null && typeof oblastiEl === 'object') {
-        const zaznamList = oblastiEl['ZaznamZPS'];
-        const items = Array.isArray(zaznamList)
-            ? zaznamList
-            : zaznamList != null
-                ? [zaznamList]
-                : [];
-        for (const item of items) {
-            if (typeof item === 'object' && item !== null) {
-                oblastiKompletniZPS.push(parseZaznamZPS(item));
-            }
+        for (const item of asObjectArray(oblastiEl['ZaznamZPS'])) {
+            oblastiKompletniZPS.push(parseZaznamZPS(item));
         }
     }
     if (oblastiKompletniZPS.length === 0)

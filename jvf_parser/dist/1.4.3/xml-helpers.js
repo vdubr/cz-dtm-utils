@@ -1,3 +1,4 @@
+import { XMLParser } from 'fast-xml-parser';
 /**
  * Extract text content from a parsed element value.
  *
@@ -58,11 +59,41 @@ export function keepIdentifierText(tagName, value) {
     return IDENTIFIER_TAG.test(tagName) ? null : value;
 }
 /**
+ * `XMLParser` se společnými volbami všech parserů JVF / dialektů / protokolu
+ * chyb. Liší se jen tím, které elementy jsou vždy pole (`isArray`).
+ */
+export function createJvfXmlParser(isArray) {
+    return new XMLParser({
+        ignoreAttributes: false,
+        attributeNamePrefix: '@_',
+        removeNSPrefix: true,
+        isArray,
+        // Zachová textový obsah elementů, které mohou být čistá čísla.
+        parseTagValue: true,
+        // ID zůstávají doslova jako text (úvodní nuly, „1e5" apod.).
+        tagValueProcessor: keepIdentifierText,
+        parseAttributeValue: true,
+        trimValues: true,
+        processEntities: XML_ENTITY_OPTIONS,
+    });
+}
+/**
+ * Hodnota z `fast-xml-parser` jako pole: pole beze změny, jednotlivá hodnota
+ * → `[x]`, chybějící (`null`/`undefined`) → `[]`.
+ */
+export function asArray(v) {
+    return Array.isArray(v) ? v : v != null ? [v] : [];
+}
+/** Jako `asArray`, ale jen prvky, které jsou objekty (elementy s potomky). */
+export function asObjectArray(v) {
+    return asArray(v).filter((x) => typeof x === 'object' && x !== null);
+}
+/**
  * Pick the first present child among `keys` from a parsed element object.
  *
  * Historically GML elements were looked up under both the plain name
  * (`Polygon`) and the namespace-prefixed variant (`gml:Polygon`), because
- * `fast-xml-parser` can be configured either way. Since `createParser()` sets
+ * `fast-xml-parser` can be configured either way. Since `createJvfXmlParser()` sets
  * `removeNSPrefix: true`, the prefixed variant never actually occurs at
  * runtime — callers still pass both forms defensively, so this helper keeps
  * that behaviour in one place instead of duplicating the loop everywhere.

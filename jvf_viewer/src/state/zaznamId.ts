@@ -1,4 +1,4 @@
-import type { ZaznamObjektu } from 'jvf-parser';
+import type { ObjektovyTyp, ZaznamObjektu } from 'jvf-parser';
 import { getProjectPrefix } from './projects.js';
 
 /**
@@ -22,6 +22,35 @@ import { getProjectPrefix } from './projects.js';
  * prefixem `{projectId}:` (viz `state/projects.ts`) — stejné DTM ID ve dvou
  * projektech tak nekoliduje. Při jednom projektu je prefix prázdný.
  */
+
+/** Odkaz na prvek napříč viewerem: objektový typ (element) + klíč záznamu (`resolveZaznamId`). */
+export interface FeatureRef {
+  elementName: string;
+  objectId: string;
+}
+
+/** Klíč prvku pro deduplikaci (Set / Map) — element a klíč záznamu oddělené `\u0000`. */
+export function featureRefKey(elementName: string, objectId: string): string {
+  return `${elementName}\u0000${objectId}`;
+}
+
+/**
+ * Najde záznam podle odkazu na prvek. Při více projektech může existovat víc
+ * typů se stejným elementName — rozhoduje shoda `objectId` (ten je
+ * kvalifikovaný projektem). `null`, když žádný typ záznam nemá.
+ */
+export function findZaznamByRef(
+  objekty: readonly ObjektovyTyp[],
+  elementName: string,
+  objectId: string,
+): { ot: ObjektovyTyp; zaznam: ZaznamObjektu } | null {
+  for (const ot of objekty) {
+    if (ot.elementName !== elementName) continue;
+    const zaznam = ot.zaznamy.find((z) => resolveZaznamId(z, ot.zaznamy) === objectId);
+    if (zaznam) return { ot, zaznam };
+  }
+  return null;
+}
 
 /** DTM ID záznamu, nebo `null`, když chybí (i prázdné `<ID/>`). */
 export function dtmIdOf(zaznam: ZaznamObjektu): string | null {
@@ -83,9 +112,4 @@ export function resolveZaznamId(zaznam: ZaznamObjektu, zaznamy: readonly ZaznamO
   const id = dtmIdOf(zaznam);
   const base = id !== null && !duplicateIdsOf(zaznamy).has(id) ? id : internalIdOf(zaznam);
   return getProjectPrefix(zaznam) + base;
-}
-
-/** Je klíč interní (záznam bez jedinečného DTM ID)? */
-export function isInternalZaznamId(id: string): boolean {
-  return id.includes('uuid:');
 }

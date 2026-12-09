@@ -10,10 +10,7 @@ import {
   subscribeFeatureFilter,
 } from '../state/featureFilter.js';
 import { showConfirm } from './confirmModal.js';
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
+import { escapeHtml } from '../util/text.js';
 
 /**
  * Sekce „Projekty" v levém panelu — seznam načtených JVF souborů.

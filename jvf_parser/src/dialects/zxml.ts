@@ -21,15 +21,10 @@ import {
 import { parseJvfDtm as parseJvfDtm143 } from '../1.4.3/parser.js';
 import { parseJvfDtm1501 } from '../1.5.0.1/parser.js';
 import { parseGeometrieObjektu1501 } from '../1.5.0.1/geometry.js';
-import { extractText } from '../1.4.3/xml-helpers.js';
+import { asObjectArray, extractText } from '../1.4.3/xml-helpers.js';
 import { detectHeaderElement, type ParserDialect } from './types.js';
 
 const DEF = getDialect('zxml');
-
-function asArray(v: unknown): Record<string, unknown>[] {
-  const list = Array.isArray(v) ? v : v != null ? [v] : [];
-  return list.filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null);
-}
 
 /** Objekt jen s vyplněnými textovými poli (`exactOptionalPropertyTypes`). */
 function texts<K extends string>(el: Record<string, unknown>, map: Record<K, string>): Partial<Record<K, string>> {
@@ -46,8 +41,8 @@ export function parseStaniceniData(dataJvfDtm: Record<string, unknown>): Stanice
   const data = dataJvfDtm['StaniceniData'];
   if (data == null || typeof data !== 'object') return undefined;
   const result: StaniceniInfo[] = [];
-  for (const info of asArray((data as Record<string, unknown>)['StaniceniInfo'])) {
-    const staniceni = asArray(info['Staniceni']).map((s) => {
+  for (const info of asObjectArray((data as Record<string, unknown>)['StaniceniInfo'])) {
+    const staniceni = asObjectArray(info['Staniceni']).map((s) => {
       const geom = parseGeometrieObjektu1501(s['GeometrieObjektu'] as Record<string, unknown> | undefined);
       const point = geom.find((g) => g.type === 'Point');
       const hodnota = Number(extractText(s['Staniceni']));

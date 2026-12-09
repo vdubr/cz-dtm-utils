@@ -14,7 +14,7 @@
 import type { JvfDtm } from 'jvf-dtm-types';
 import type { ErrorCtx, TopologyError } from './types.js';
 import { SJTSK_BOUNDS, Z_BOUNDS_DEFBOD, Z_BOUNDS_ZPS, Z_CHECKED_CASTS } from './constants.js';
-import { collectCoordSets, isDefBodElementName, mkError } from './geometry-math.js';
+import { collectCoordSets, isDefBodElementName, mkCtx, mkError } from './geometry-math.js';
 
 /**
  * Kontrola 1.5: Souřadnice XY musí ležet v rozsahu S-JTSK pro území ČR.
@@ -39,11 +39,7 @@ export function checkCoordinateBounds(dtm: JvfDtm): TopologyError[] {
       for (let gi = 0; gi < zaznam.geometrie.length; gi++) {
         const geom = zaznam.geometrie[gi];
         if (geom === undefined) continue;
-        const ctx: ErrorCtx = {
-          objektovyTyp: objTyp.elementName,
-          ...(objectId !== undefined ? { objectId } : {}),
-          geometryIndex: gi,
-        };
+        const ctx = mkCtx(objTyp.elementName, objectId, gi);
 
         const coordSets = collectCoordSets(geom);
         for (const { coords, dim } of coordSets) {
@@ -117,11 +113,7 @@ export function checkCoordinatePrecision(dtm: JvfDtm): TopologyError[] {
       for (let gi = 0; gi < zaznam.geometrie.length; gi++) {
         const geom = zaznam.geometrie[gi];
         if (geom === undefined) continue;
-        const ctx: ErrorCtx = {
-          objektovyTyp: objTyp.elementName,
-          ...(objectId !== undefined ? { objectId } : {}),
-          geometryIndex: gi,
-        };
+        const ctx = mkCtx(objTyp.elementName, objectId, gi);
 
         const coordSets = collectCoordSets(geom);
         for (const { coords } of coordSets) {

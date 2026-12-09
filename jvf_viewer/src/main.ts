@@ -22,7 +22,7 @@ import {
   addJvfLayersToMap,
   isJvfHaloLayer,
   removeJvfLayersFromMap,
-  isJvfFeatureDisplayed,
+  displayedJvfFeatures,
   findFeature,
   type JvfVectorLayer,
 } from './map/jvfLayers.js';
@@ -43,7 +43,7 @@ import {
 } from './ui/featuresPanel.js';
 import { setupHoverStatus, setHoverStatusEnabled, showHoverFeatures } from './ui/hoverStatus.js';
 import { openPickCard, closePickCard, type PickCardItem } from './ui/pickCard.js';
-import { dtmIdOf, resolveZaznamId } from './state/zaznamId.js';
+import { dtmIdOf, featureRefKey, findZaznamByRef, type FeatureRef } from './state/zaznamId.js';
 import { initHighlightLayer, highlightFeature, clearHighlight } from './map/highlight.js';
 import {
   setupMeasure,
@@ -179,11 +179,9 @@ subscribeLayerVisibility(() => {
 // Měření vzdálenosti a plochy (tlačítko s pravítkem v mapě). Body se
 // přichytávají k právě kresleným prvkům JVF (viditelná vrstva + filtr prvků
 // + changeset přepínače) — po každé změně těchto stavů se obnoví.
-setupMeasure(olMap, () =>
-  currentJvfLayers
-    .filter((l) => l.olLayer.getVisible())
-    .flatMap((l) => l.olLayer.getSource()?.getFeatures() ?? [])
-    .filter(isJvfFeatureDisplayed),
+setupMeasure(
+  olMap,
+  () => displayedJvfFeatures(currentJvfLayers),
   (elementName) => currentObjekty.find((ot) => ot.elementName === elementName)?.nazev || undefined,
 );
 // Dotaz na vlastníka parcely (tlačítko jen se zapnutým katastrem).
@@ -519,7 +517,7 @@ function ensureFeaturesPanelOpen(): void {
 // ── Prvky pod kurzorem: hover (kurzor + stavový řádek) a klik (výběr / karta) ──
 // Hit-test je společný pro kurzor, stavový řádek i klik — co se vypíše a na
 // co kurzor ukazuje ruku, to jde kliknutím vybrat.
-type PickedRef = { elementName: string; objectId: string };
+type PickedRef = FeatureRef;
 const PICK_LIMIT = 50;
 
 /** Český název typu objektu (z načtených dat), jinak elementName. */
@@ -538,7 +536,7 @@ function findFeaturesAt(pixel: Pixel): PickedRef[] {
       const elementName = feat.get('jvfElementName');
       const objectId = feat.get('jvfObjectId');
       if (typeof elementName === 'string' && typeof objectId === 'string' && objectId) {
-        const key = `${elementName}\u0000${objectId}`;
+        const key = featureRefKey(elementName, objectId);
         if (!seen.has(key)) {
           seen.add(key);
           out.push({ elementName, objectId });
@@ -556,18 +554,10 @@ function findFeaturesAt(pixel: Pixel): PickedRef[] {
 /** Položky výběrové karty: název typu, DTM ID a popis záznamu. */
 function toPickItems(refs: readonly PickedRef[]): PickCardItem[] {
   return refs.map(({ elementName, objectId }) => {
-    let ot: ObjektovyTyp | undefined;
-    let zaznam: ObjektovyTyp['zaznamy'][number] | undefined;
-    for (const o of currentObjekty) {
-      if (o.elementName !== elementName) continue;
-      ot ??= o;
-      const z = o.zaznamy.find((zz) => resolveZaznamId(zz, o.zaznamy) === objectId);
-      if (z) {
-        ot = o;
-        zaznam = z;
-        break;
-      }
-    }
+    const found = findZaznamByRef(currentObjekty, elementName, objectId);
+    // Bez nalezeného záznamu aspoň typ (první se shodným elementName) pro název.
+    const ot = found?.ot ?? currentObjekty.find((o) => o.elementName === elementName);
+    const zaznam = found?.zaznam;
     return {
       elementName,
       objectId,

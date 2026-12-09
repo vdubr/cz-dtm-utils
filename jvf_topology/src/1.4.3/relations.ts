@@ -7,7 +7,7 @@
  */
 
 import type { JvfDtm, ZaznamObjektu } from 'jvf-dtm-types';
-import type { ErrorCtx, ExtractedPolygon, Point2D, TopologyError } from './types.js';
+import type { Point2D, TopologyError } from './types.js';
 import {
   DEFBOD_PLOCHA_PAIRS,
   OSA_OBVOD_PAIRS,
@@ -15,13 +15,24 @@ import {
 } from './constants.js';
 import {
   buildIndex,
+  collectCoordSets,
   dist3D,
   extractPolygons,
   getLevel,
+  mkCtx,
   mkError,
-  pointInPolygon,
+  pointInPreparedPolygon,
+  preparePolygon,
   toPoints,
+  type PreparedPolygon,
 } from './geometry-math.js';
+
+/** Polygony objektového typu předpřipravené pro opakované testy bodu. */
+function preparedPolygonsOf(objTyp: Parameters<typeof extractPolygons>[0]): PreparedPolygon[] {
+  return extractPolygons(objTyp).map(({ exterior, dim, interiors }) =>
+    preparePolygon(exterior, dim, interiors)
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Vrstva 3A — DefBod leží v odpovídající Ploše
@@ -52,7 +63,7 @@ export function checkDefBodInPlocha(
       for (const zaznam of defbodTyp.zaznamy) {
         const objectId = zaznam.commonAttributes.id;
         errors.push(mkError(
-          { objektovyTyp: pair.defbod, ...(objectId !== undefined ? { objectId } : {}), geometryIndex: 0 },
+          mkCtx(pair.defbod, objectId, 0),
           'warning',
           'DEFBOD_NO_PLOCHA',
           `Pro definiční bod ${pair.defbod} není v JVF souboru žádná plocha ${pair.plocha}.`
@@ -62,7 +73,7 @@ export function checkDefBodInPlocha(
     }
 
     // Předpřipravit polygony plochy
-    const polygons = extractPolygons(plochaTyp);
+    const polygons = preparedPolygonsOf(plochaTyp);
 
     for (const zaznam of defbodTyp.zaznamy) {
       const objectId = zaznam.commonAttributes.id;
@@ -73,13 +84,11 @@ export function checkDefBodInPlocha(
       const px = coords[0], py = coords[1];
       if (px === undefined || py === undefined) continue;
 
-      const inside = polygons.some(({ exterior, dim, interiors }) =>
-        pointInPolygon(px, py, exterior, dim, interiors)
-      );
+      const inside = polygons.some(poly => pointInPreparedPolygon(px, py, poly));
 
       if (!inside) {
         errors.push(mkError(
-          { objektovyTyp: pair.defbod, ...(objectId !== undefined ? { objectId } : {}), geometryIndex: 0 },
+          mkCtx(pair.defbod, objectId, 0),
           'error',
           'DEFBOD_OUTSIDE_PLOCHA',
           `Definiční bod (${px}, ${py}) neleží uvnitř žádné plochy ${pair.plocha} v JVF souboru.`
@@ -120,7 +129,7 @@ export function checkOsaInObvod(
       for (const zaznam of osaTyp.zaznamy) {
         const objectId = zaznam.commonAttributes.id;
         errors.push(mkError(
-          { objektovyTyp: pair.osa, ...(objectId !== undefined ? { objectId } : {}), geometryIndex: 0 },
+          mkCtx(pair.osa, objectId, 0),
           'warning',
           'OSA_NO_OBVOD',
           `Pro osu ${pair.osa} není v JVF souboru žádný obvod ${pair.obvod}.`
@@ -129,7 +138,7 @@ export function checkOsaInObvod(
       continue;
     }
 
-    const polygons = extractPolygons(obvodTyp);
+    const polygons = preparedPolygonsOf(obvodTyp);
 
     for (const zaznam of osaTyp.zaznamy) {
       const objectId = zaznam.commonAttributes.id;
@@ -139,18 +148,9 @@ export function checkOsaInObvod(
         if (geom === undefined) continue;
         if (geom.type !== 'LineString' && geom.type !== 'MultiCurve') continue;
 
-        const ctx: ErrorCtx = {
-          objektovyTyp: pair.osa,
-          ...(objectId !== undefined ? { objectId } : {}),
-          geometryIndex: gi,
-        };
+        const ctx = mkCtx(pair.osa, objectId, gi);
 
-        const coordSets: { coords: number[]; dim: number }[] =
-          geom.type === 'LineString'
-            ? [{ coords: geom.data.coordinates, dim: geom.data.srsDimension }]
-            : geom.data.curves.map(c => ({ coords: c.coordinates, dim: c.srsDimension }));
-
-        for (const { coords, dim } of coordSets) {
+        for (const { coords, dim } of collectCoordSets(geom)) {
           const outsidePt = findPointOutsidePolygons(coords, dim, polygons);
           if (outsidePt !== undefined) {
             errors.push(mkError(
@@ -172,14 +172,12 @@ export function checkOsaInObvod(
 function findPointOutsidePolygons(
   coords: number[],
   dim: number,
-  polygons: ExtractedPolygon[]
+  polygons: PreparedPolygon[]
 ): Point2D | undefined {
   for (let i = 0; i + 1 < coords.length; i += dim) {
     const x = coords[i], y = coords[i + 1];
     if (x === undefined || y === undefined) continue;
-    const inside = polygons.some(({ exterior, dim: pd, interiors }) =>
-      pointInPolygon(x, y, exterior, pd, interiors)
-    );
+    const inside = polygons.some(poly => pointInPreparedPolygon(x, y, poly));
     if (!inside) return { x, y };
   }
   return undefined;
@@ -225,6 +223,47 @@ export function checkDanglingEnds(dtm: JvfDtm): TopologyError[] {
 
     if (endpoints.length < 2) continue;
 
+    // Mřížka koncových bodů (start i end, s indexem linie) podle LEVEL a XY
+    // buňky. Spojení vyžaduje 2D vzdálenost ≤ SNAP_TOLERANCE, tedy |Δx|, |Δy|
+    // ≤ T — při buňce 2T leží partner v sousedních buňkách (3×3) i s rezervou
+    // na zaokrouhlení. Mřížka jen vybírá kandidáty, rozhoduje původní podmínka;
+    // vnější smyčka zůstává → stejné pořadí chyb.
+    const grid = new Map<string, number[]>();
+    const addEndpoint = (p: Point2D, level: number | null, idx: number): void => {
+      const key = endpointCellKey(level, Math.floor(p.x / DANGLING_CELL), Math.floor(p.y / DANGLING_CELL));
+      const bucket = grid.get(key);
+      if (bucket === undefined) grid.set(key, [idx]);
+      else bucket.push(idx);
+    };
+    endpoints.forEach((e, idx) => {
+      addEndpoint(e.start, e.level, idx);
+      addEndpoint(e.end, e.level, idx);
+    });
+
+    /** Existuje jiná linie (j ≠ i, stejný LEVEL), jejíž start/end je ≤ T od `p`? */
+    const isConnected = (p: Point2D, i: number, level: number | null): boolean => {
+      const cx = Math.floor(p.x / DANGLING_CELL);
+      const cy = Math.floor(p.y / DANGLING_CELL);
+      // NaN/Infinity: vzdálenost je NaN/Infinity → nikdy ≤ T (stejně jako dřív).
+      if (!Number.isFinite(cx) || !Number.isFinite(cy)) return false;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const bucket = grid.get(endpointCellKey(level, cx + dx, cy + dy));
+          if (bucket === undefined) continue;
+          for (const j of bucket) {
+            const other = endpoints[j];
+            if (j === i || other === undefined) continue;
+            if (other.level !== level) continue;
+            if (
+              dist3D(p.x, p.y, undefined, other.start.x, other.start.y, undefined) <= SNAP_TOLERANCE ||
+              dist3D(p.x, p.y, undefined, other.end.x, other.end.y, undefined) <= SNAP_TOLERANCE
+            ) return true;
+          }
+        }
+      }
+      return false;
+    };
+
     for (let i = 0; i < endpoints.length; i++) {
       const curr = endpoints[i];
       if (curr === undefined) continue;
@@ -235,32 +274,11 @@ export function checkDanglingEnds(dtm: JvfDtm): TopologyError[] {
         continue;
       }
 
-      // Zkontrolovat start tohoto prvku — jen sousedé na stejné úrovni umístění
-      const startConnected = endpoints.some((other, j) => {
-        if (j === i || other === undefined) return false;
-        if (other.level !== curr.level) return false;
-        return (
-          dist3D(curr.start.x, curr.start.y, undefined, other.start.x, other.start.y, undefined) <= SNAP_TOLERANCE ||
-          dist3D(curr.start.x, curr.start.y, undefined, other.end.x, other.end.y, undefined) <= SNAP_TOLERANCE
-        );
-      });
+      // Start / end tohoto prvku — jen sousedé na stejné úrovni umístění
+      const startConnected = isConnected(curr.start, i, curr.level);
+      const endConnected = isConnected(curr.end, i, curr.level);
 
-      // Zkontrolovat end tohoto prvku — jen sousedé na stejné úrovni umístění
-      const endConnected = endpoints.some((other, j) => {
-        if (j === i || other === undefined) return false;
-        if (other.level !== curr.level) return false;
-        return (
-          dist3D(curr.end.x, curr.end.y, undefined, other.start.x, other.start.y, undefined) <= SNAP_TOLERANCE ||
-          dist3D(curr.end.x, curr.end.y, undefined, other.end.x, other.end.y, undefined) <= SNAP_TOLERANCE
-        );
-      });
-
-      const objectId = curr.zaznam.commonAttributes.id;
-      const ctx: ErrorCtx = {
-        objektovyTyp: objTyp.elementName,
-        ...(objectId !== undefined ? { objectId } : {}),
-        geometryIndex: 0,
-      };
+      const ctx = mkCtx(objTyp.elementName, curr.zaznam.commonAttributes.id, 0);
 
       if (!startConnected) {
         errors.push(mkError(
@@ -284,36 +302,33 @@ export function checkDanglingEnds(dtm: JvfDtm): TopologyError[] {
   return errors;
 }
 
-function extractLineStart(zaznam: ZaznamObjektu): Point2D | undefined {
+/** První sada souřadnic první liniové geometrie záznamu (s ≥ 1 sadou). */
+function firstLineGeometrySets(zaznam: ZaznamObjektu): { coords: number[]; dim: number }[] | undefined {
   for (const geom of zaznam.geometrie) {
-    if (geom.type === 'LineString') {
-      const pts = toPoints(geom.data.coordinates, geom.data.srsDimension);
-      return pts[0];
-    }
-    if (geom.type === 'MultiCurve' && geom.data.curves.length > 0) {
-      const first = geom.data.curves[0];
-      if (first !== undefined) {
-        const pts = toPoints(first.coordinates, first.srsDimension);
-        return pts[0];
-      }
-    }
+    if (geom.type !== 'LineString' && geom.type !== 'MultiCurve') continue;
+    const sets = collectCoordSets(geom);
+    if (sets.length > 0) return sets;
   }
   return undefined;
 }
 
+function extractLineStart(zaznam: ZaznamObjektu): Point2D | undefined {
+  const first = firstLineGeometrySets(zaznam)?.[0];
+  if (first === undefined) return undefined;
+  return toPoints(first.coords, first.dim)[0];
+}
+
 function extractLineEnd(zaznam: ZaznamObjektu): Point2D | undefined {
-  for (const geom of zaznam.geometrie) {
-    if (geom.type === 'LineString') {
-      const pts = toPoints(geom.data.coordinates, geom.data.srsDimension);
-      return pts[pts.length - 1];
-    }
-    if (geom.type === 'MultiCurve' && geom.data.curves.length > 0) {
-      const last = geom.data.curves[geom.data.curves.length - 1];
-      if (last !== undefined) {
-        const pts = toPoints(last.coordinates, last.srsDimension);
-        return pts[pts.length - 1];
-      }
-    }
-  }
-  return undefined;
+  const sets = firstLineGeometrySets(zaznam);
+  const last = sets?.[sets.length - 1];
+  if (last === undefined) return undefined;
+  const pts = toPoints(last.coords, last.dim);
+  return pts[pts.length - 1];
+}
+
+/** Velikost buňky mřížky koncových bodů: 2× SNAP_TOLERANCE. */
+const DANGLING_CELL = 2 * SNAP_TOLERANCE;
+
+function endpointCellKey(level: number | null, cx: number, cy: number): string {
+  return `${level === null ? 'null' : level}|${cx}|${cy}`;
 }

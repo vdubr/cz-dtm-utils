@@ -79,6 +79,9 @@ export {
 } from './relations.js';
 export { checkDelAreaContainsDefBodPlocha } from './del-areas.js';
 
+/** Úroveň umístění objektu (LEVEL −3 … +3) ze záznamu; viz `geometry-math.ts`. */
+export { getLevel } from './geometry-math.js';
+
 // ---------------------------------------------------------------------------
 // Hlavní vstupní body
 // ---------------------------------------------------------------------------

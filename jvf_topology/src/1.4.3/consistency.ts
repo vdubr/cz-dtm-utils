@@ -12,7 +12,7 @@
 
 import type { GmlMultiCurve, GmlPolygon, JvfDtm } from 'jvf-dtm-types';
 import type { ErrorCtx, Point2D, TopologyError } from './types.js';
-import { mkError, toPoints } from './geometry-math.js';
+import { mkCtx, mkError, toPoints } from './geometry-math.js';
 
 /**
  * Vrstva 2: Konzistence Polygon ↔ MultiCurve uvnitř záznamu.
@@ -47,11 +47,7 @@ export function checkPolygonMultiCurveConsistency(dtm: JvfDtm): TopologyError[] 
       const mcEntry = multiCurveEntries[0];
       if (polyEntry === undefined || mcEntry === undefined) continue;
 
-      const ctx: ErrorCtx = {
-        objektovyTyp: objTyp.elementName,
-        ...(objectId !== undefined ? { objectId } : {}),
-        geometryIndex: polyEntry.i,
-      };
+      const ctx = mkCtx(objTyp.elementName, objectId, polyEntry.i);
 
       const polyDim = polyEntry.g.data.srsDimension;
       const mcDim = mcEntry.g.data.srsDimension;

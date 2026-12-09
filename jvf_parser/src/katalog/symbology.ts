@@ -4639,12 +4639,3 @@ export const FALLBACK_COLORS: Record<string, string> = {
 };
 
 export const DEFAULT_COLOR = '#90a4ae';
-
-/**
- * Look up symbology for a given codeBase.
- * Returns undefined if not in katalog. (Objekty souborů UDM se kreslí
- * vlastní symbologií UDM — viz `udmStyle.ts`.)
- */
-export function getSymbology(codeBase: string): ObjectSymbology | undefined {
-  return SYMBOLOGY[codeBase];
-}

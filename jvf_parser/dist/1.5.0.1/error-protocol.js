@@ -8,22 +8,8 @@
  *
  * XSD: `docs/1.5.0.1/xsd/common/servis.xsd`.
  */
-import { XMLParser, XMLValidator } from 'fast-xml-parser';
-import { extractText, extractAttributeValue, keepIdentifierText, XML_ENTITY_OPTIONS } from '../1.4.3/xml-helpers.js';
-function createParser() {
-    return new XMLParser({
-        ignoreAttributes: false,
-        attributeNamePrefix: '@_',
-        removeNSPrefix: true,
-        isArray: (name) => ['Kontrola', 'Chyba'].includes(name),
-        parseTagValue: true,
-        // ID zůstávají doslova jako text (úvodní nuly, „1e5" apod.).
-        tagValueProcessor: keepIdentifierText,
-        parseAttributeValue: true,
-        trimValues: true,
-        processEntities: XML_ENTITY_OPTIONS,
-    });
-}
+import { XMLValidator } from 'fast-xml-parser';
+import { asObjectArray, createJvfXmlParser, extractAttributeValue, extractText, } from '../1.4.3/xml-helpers.js';
 /** Posbírá skalární potomky do attributes, s výjimkou `skip` klíčů. */
 function collectScalarAttrs(el, skip) {
     const out = {};
@@ -54,12 +40,8 @@ function parseKontrola(el) {
     const chyby = [];
     const seznam = el['SeznamChyb'];
     if (seznam != null && typeof seznam === 'object') {
-        const raw = seznam['Chyba'];
-        const items = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
-        for (const item of items) {
-            if (typeof item === 'object' && item !== null) {
-                chyby.push(parseChyba(item));
-            }
+        for (const item of asObjectArray(seznam['Chyba'])) {
+            chyby.push(parseChyba(item));
         }
     }
     const kontrola = {
@@ -77,15 +59,7 @@ function parseKontroly(sekce) {
     const kontrolyEl = sekce['Kontroly'];
     if (kontrolyEl == null || typeof kontrolyEl !== 'object')
         return [];
-    const raw = kontrolyEl['Kontrola'];
-    const items = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
-    const out = [];
-    for (const item of items) {
-        if (typeof item === 'object' && item !== null) {
-            out.push(parseKontrola(item));
-        }
-    }
-    return out;
+    return asObjectArray(kontrolyEl['Kontrola']).map(parseKontrola);
 }
 /**
  * Naparsuje protokol chyb (`ServisJVFDTM/ProtokolChyb`) na model
@@ -97,7 +71,7 @@ export function parseErrorProtocol(xml) {
         const { msg, line, col } = validation.err;
         throw new Error(`Neplatný XML soubor: ${msg} (řádek ${line}, sloupec ${col})`);
     }
-    const parsed = createParser().parse(xml);
+    const parsed = createJvfXmlParser((name) => ['Kontrola', 'Chyba'].includes(name)).parse(xml);
     // Kořen může být přímo ServisJVFDTM, nebo obalený v JVFDTM.
     let servis = parsed['ServisJVFDTM'];
     if (servis == null) {

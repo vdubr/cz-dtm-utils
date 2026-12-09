@@ -49,10 +49,4 @@ export declare const SYMBOLOGY: Record<string, ObjectSymbology>;
  */
 export declare const FALLBACK_COLORS: Record<string, string>;
 export declare const DEFAULT_COLOR = "#90a4ae";
-/**
- * Look up symbology for a given codeBase.
- * Returns undefined if not in katalog. (Objekty souborů UDM se kreslí
- * vlastní symbologií UDM — viz `udmStyle.ts`.)
- */
-export declare function getSymbology(codeBase: string): ObjectSymbology | undefined;
 //# sourceMappingURL=symbology.d.ts.map

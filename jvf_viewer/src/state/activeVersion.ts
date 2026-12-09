@@ -18,10 +18,8 @@
 
 import { LATEST_JVF_VERSION, type JvfVersion } from 'jvf-parser';
 
-/** Nejnovější podporovaná verze JVF DTM (režim JVF; dialekty nastavuje main.ts). */
-const NEWEST_VERSION: JvfVersion = LATEST_JVF_VERSION;
-
-let activeVersion: JvfVersion = NEWEST_VERSION;
+/** Výchozí = nejnovější podporovaná verze JVF DTM (režim JVF; dialekty nastavuje main.ts). */
+let activeVersion: JvfVersion = LATEST_JVF_VERSION;
 
 type Listener = (v: JvfVersion) => void;
 const listeners: Set<Listener> = new Set();

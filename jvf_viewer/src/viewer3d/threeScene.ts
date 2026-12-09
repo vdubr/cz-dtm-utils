@@ -3,7 +3,13 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { endConnectors, offsetPolyline, type ObjektovyTyp, type Geometry } from 'jvf-parser';
-import { MAX_SYMBOL_PX, resolveStyleForZaznam, type ResolvedLineStroke, type ResolvedStyle } from '../map/jvfLayers.js';
+import {
+  MAX_SYMBOL_PX,
+  ZAPIS_HIGHLIGHT_COLORS,
+  resolveStyleForZaznam,
+  type ResolvedLineStroke,
+  type ResolvedStyle,
+} from '../map/jvfLayers.js';
 import { addLineSymbols3d, addRepeatSymbols3d, countLineSymbols3d, lineSymbolDash3d } from './lineSymbols3d.js';
 import {
   isShowZapis,
@@ -11,7 +17,7 @@ import {
   isChangesetZapis,
   type ChangesetZapisType,
 } from '../state/changesetToggle.js';
-import { dtmIdOf, resolveZaznamId } from '../state/zaznamId.js';
+import { dtmIdOf, featureRefKey, resolveZaznamId, type FeatureRef } from '../state/zaznamId.js';
 import {
   isAttributeVisible,
   isContentPartVisible,
@@ -45,6 +51,7 @@ import {
 import { themedLayerNames } from '../map/overlayCatalog.js';
 import { getOverlayStates } from '../state/overlays.js';
 import { trackMapMove } from '../analytics.js';
+import { SVG_BASE } from '../util/symbols.js';
 
 // Tag for scene objects that can be rebuilt/toggled (excludes lights, grid, etc.)
 const DATA_TAG = 'jvfData';
@@ -61,14 +68,12 @@ const HIGHLIGHT_COLOR = 0x39ff14;
 /**
  * Barvy pro vizualizaci changeset záznamů (`ZapisObjektu` ∈ {i, u, d})
  * ve 3D scéně: 'i' — nové zeleně, 'u' — editované oranžově, 'd' — mazané
- * sytě červeně. Záměrně shodné s 2D variantou v `map/jvfLayers.ts`, aby
- * uživatel poznal stejné objekty napříč režimy.
+ * sytě červeně. Odvozené z 2D barev (`ZAPIS_HIGHLIGHT_COLORS` v
+ * `map/jvfLayers.ts`), aby uživatel poznal stejné objekty napříč režimy.
  */
-const ZAPIS_HIGHLIGHT_HEX: Record<ChangesetZapisType, number> = {
-  i: 0x2da44e,
-  u: 0xbf8700,
-  d: 0xe02020,
-};
+const ZAPIS_HIGHLIGHT_HEX = Object.fromEntries(
+  Object.entries(ZAPIS_HIGHLIGHT_COLORS).map(([z, c]) => [z, parseInt(c.stroke.slice(1), 16)]),
+) as Record<ChangesetZapisType, number>;
 
 /**
  * Lem changeset záznamu ve 3D (obdoba 2D): prvek si ponechá styl Katalogu
@@ -294,9 +299,6 @@ let basemapRequestId = 0;
 
 /** Cache SVG textur: klíč = název SVG souboru. Sdíleno napříč scénami. */
 const svgTextureCache = new Map<string, THREE.Texture>();
-
-/** Base path pro SVG symboly (stejný jako v 2D). */
-const SVG_BASE = `${import.meta.env.BASE_URL}symboly/`;
 
 /**
  * Konverze nativní pixelové velikosti SVG na metry v terénu.
@@ -1344,10 +1346,6 @@ export function getBasemap(): BasemapKind | 'none' {
   return currentBasemap;
 }
 
-export function getBasemapOpacity(): number {
-  return basemapOpacity;
-}
-
 /**
  * Zvolí podkladovou mapu texturovanou na terén DMR. `'none'` vrátí
  * hypsometrické obarvení. Volba persistuje přes re-init scény; texturu
@@ -1600,21 +1598,38 @@ function raycastDataObjectsFromClient(
   clientY: number
 ): THREE.Intersection[] | null {
   if (!state) return null;
-  const { scene, camera, renderer, orbit } = state;
-  const rect = renderer.domElement.getBoundingClientRect();
-  const ndc = new THREE.Vector2(
-    ((clientX - rect.left) / rect.width) * 2 - 1,
-    -(((clientY - rect.top) / rect.height) * 2 - 1)
-  );
-  const raycaster = new THREE.Raycaster();
-  // Tolerance pro Line/Points, jinak se skoro nikdy netrefíme
-  raycaster.params.Line = { threshold: orbit.spherical.radius * 0.01 };
-  raycaster.params.Points = { threshold: orbit.spherical.radius * 0.01 };
-  raycaster.setFromCamera(ndc, camera);
+  const raycaster = raycasterFromClient(state, clientX, clientY, true);
+  const { scene } = state;
   // Filtruj jen data objekty (ne grid/lights)
   const targets: THREE.Object3D[] = [];
   scene.traverse((o) => { if (o.userData[DATA_TAG] !== undefined) targets.push(o); });
   return raycaster.intersectObjects(targets, false);
+}
+
+/**
+ * Raycaster z klientských (obrazovkových) souřadnic myši přes kameru scény.
+ * `withThresholds` nastaví toleranci pro Line/Points úměrnou vzdálenosti
+ * kamery — jinak se do linií a bodů skoro nikdy netrefíme.
+ */
+function raycasterFromClient(
+  s: SceneState,
+  clientX: number,
+  clientY: number,
+  withThresholds: boolean,
+): THREE.Raycaster {
+  const rect = s.renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -(((clientY - rect.top) / rect.height) * 2 - 1),
+  );
+  const raycaster = new THREE.Raycaster();
+  if (withThresholds) {
+    const threshold = s.orbit.spherical.radius * 0.01;
+    raycaster.params.Line = { threshold };
+    raycaster.params.Points = { threshold };
+  }
+  raycaster.setFromCamera(ndc, s.camera);
+  return raycaster;
 }
 
 // Raycast z klienta obrazovky do scény, vrátí první zásah nebo null.
@@ -1631,12 +1646,12 @@ export function pickPointFromClient(clientX: number, clientY: number): THREE.Vec
 export function pickFeatureFromClient(
   clientX: number,
   clientY: number,
-): { elementName: string; objectId: string } | null {
+): FeatureRef | null {
   return pickFeaturesFromClient(clientX, clientY, 1)[0] ?? null;
 }
 
 /** Je objekt i všichni jeho předci viditelní? (Raycaster skryté objekty nevynechá.) */
-function isShownInScene(obj: THREE.Object3D): boolean {
+function isShown(obj: THREE.Object3D): boolean {
   for (let cur: THREE.Object3D | null = obj; cur; cur = cur.parent) {
     if (!cur.visible) return false;
   }
@@ -1652,20 +1667,20 @@ export function pickFeaturesFromClient(
   clientX: number,
   clientY: number,
   limit = 50,
-): { elementName: string; objectId: string }[] {
+): FeatureRef[] {
   const hits = raycastDataObjectsFromClient(clientX, clientY);
   if (!hits) return [];
-  const out: { elementName: string; objectId: string }[] = [];
+  const out: FeatureRef[] = [];
   const seen = new Set<string>();
   for (const hit of hits) {
-    if (!isShownInScene(hit.object)) continue;
+    if (!isShown(hit.object)) continue;
     // Prošplhej po předcích, dokud nenajdeš jvfObjectId (sprity/podelementy ho nemusí mít)
     let cur: THREE.Object3D | null = hit.object;
     while (cur) {
       const objectId = cur.userData['jvfObjectId'];
       const elementName = cur.userData[DATA_TAG];
       if (typeof objectId === 'string' && objectId && typeof elementName === 'string') {
-        const key = `${elementName}\u0000${objectId}`;
+        const key = featureRefKey(elementName, objectId);
         if (!seen.has(key)) {
           seen.add(key);
           out.push({ elementName, objectId });
@@ -2034,12 +2049,6 @@ export function projectSceneToClient(v: THREE.Vector3): { x: number; y: number }
   return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
 }
 
-/** Je objekt i všichni jeho předci viditelný? */
-function isShown(obj: THREE.Object3D): boolean {
-  for (let o: THREE.Object3D | null = obj; o; o = o.parent) if (!o.visible) return false;
-  return true;
-}
-
 export interface MeasureHit {
   point: THREE.Vector3;
   object: THREE.Object3D;
@@ -2055,16 +2064,8 @@ export interface MeasureHit {
  */
 export function raycastForMeasure(clientX: number, clientY: number): MeasureHit[] {
   if (!state) return [];
-  const { scene, camera, renderer, orbit } = state;
-  const rect = renderer.domElement.getBoundingClientRect();
-  const ndc = new THREE.Vector2(
-    ((clientX - rect.left) / rect.width) * 2 - 1,
-    -(((clientY - rect.top) / rect.height) * 2 - 1),
-  );
-  const raycaster = new THREE.Raycaster();
-  raycaster.params.Line = { threshold: orbit.spherical.radius * 0.01 };
-  raycaster.params.Points = { threshold: orbit.spherical.radius * 0.01 };
-  raycaster.setFromCamera(ndc, camera);
+  const raycaster = raycasterFromClient(state, clientX, clientY, true);
+  const { scene } = state;
   const targets: THREE.Object3D[] = [];
   scene.traverse((o) => {
     if (o.userData[DATA_TAG] !== undefined && o.userData[HIGHLIGHT_TAG] !== true) targets.push(o);
@@ -2090,13 +2091,7 @@ export function raycastForMeasure(clientX: number, clientY: number): MeasureHit[
 /** Bod na vodorovné rovině (výška scény `sceneY`) pod kurzorem. */
 export function rayPlaneFromClient(clientX: number, clientY: number, sceneY: number): THREE.Vector3 | null {
   if (!state) return null;
-  const { camera, renderer } = state;
-  const rect = renderer.domElement.getBoundingClientRect();
-  const raycaster = new THREE.Raycaster();
-  raycaster.setFromCamera(new THREE.Vector2(
-    ((clientX - rect.left) / rect.width) * 2 - 1,
-    -(((clientY - rect.top) / rect.height) * 2 - 1),
-  ), camera);
+  const raycaster = raycasterFromClient(state, clientX, clientY, false);
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -sceneY);
   return raycaster.ray.intersectPlane(plane, new THREE.Vector3());
 }

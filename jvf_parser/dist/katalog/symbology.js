@@ -4593,12 +4593,4 @@ export const FALLBACK_COLORS = {
     OST: '#78909c',
 };
 export const DEFAULT_COLOR = '#90a4ae';
-/**
- * Look up symbology for a given codeBase.
- * Returns undefined if not in katalog. (Objekty souborů UDM se kreslí
- * vlastní symbologií UDM — viz `udmStyle.ts`.)
- */
-export function getSymbology(codeBase) {
-    return SYMBOLOGY[codeBase];
-}
 //# sourceMappingURL=symbology.js.map

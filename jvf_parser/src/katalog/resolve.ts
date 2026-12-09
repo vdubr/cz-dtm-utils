@@ -72,11 +72,6 @@ export function katalogGeomOf(codeSuffix: string): KatalogGeom {
   }
 }
 
-/** Symbologie objektu z Katalogu, nebo `undefined`. */
-export function getKatalogSymbology(codeBase: string): ObjectSymbology | undefined {
-  return SYMBOLOGY[codeBase];
-}
-
 /**
  * Čárkování z popisu typu čáry Katalogu (mm papíru).
  *

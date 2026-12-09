@@ -8,6 +8,7 @@
 // verzí (default 3) se vykreslí rozbalených, zbytek pod expand toggle.
 
 import changelogRaw from '../../../CHANGELOG.md?raw';
+import { escapeHtml } from '../util/text.js';
 
 const VERSIONS_VISIBLE_BY_DEFAULT = 3;
 
@@ -19,15 +20,6 @@ interface ParsedVersion {
 }
 
 /** Escapuj HTML speciální znaky — vstup z markdownu nesmí prosakovat jako HTML. */
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 /** Inline markdown formátování — bold, code, links. Aplikováno na escapovaný text. */
 function formatInline(s: string): string {
   // [text](url) — link (escapuj url i text předem)

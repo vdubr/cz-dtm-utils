@@ -22,7 +22,7 @@ import type {
   TypDatoveSady,
 } from './types.js';
 import { parseMultiCurve, parsePoint, parsePolygon } from '../1.4.3/geometry-primitives.js';
-import { pickChild, extractText, extractAttributeValue } from '../1.4.3/xml-helpers.js';
+import { asObjectArray, pickChild, extractText, extractAttributeValue } from '../1.4.3/xml-helpers.js';
 
 export interface DoprovodneResult {
   doprovodneInformace?: DoprovodneInformace;
@@ -109,12 +109,8 @@ function collectOblasti(
 ): void {
   const oblastiEl = dopEl['OblastiKompletniZPS'];
   if (oblastiEl == null || typeof oblastiEl !== 'object') return;
-  const raw = (oblastiEl as Record<string, unknown>)['ZaznamOKZPS'];
-  const items = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
-  for (const item of items) {
-    if (typeof item === 'object' && item !== null) {
-      out.push(parseZaznamOKZPS(item as Record<string, unknown>));
-    }
+  for (const item of asObjectArray((oblastiEl as Record<string, unknown>)['ZaznamOKZPS'])) {
+    out.push(parseZaznamOKZPS(item));
   }
 }
 

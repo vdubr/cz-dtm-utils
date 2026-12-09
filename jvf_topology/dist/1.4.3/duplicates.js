@@ -7,7 +7,7 @@
  * - 3.9 Blízkost bodů stejného typu (vzdálenost < MIN_DISTANCE_TOLERANCE, 3D)
  */
 import { DUPLICATE_Z_TOLERANCE, MIN_DISTANCE_TOLERANCE } from './constants.js';
-import { dist3D, getLevel, isDefBodElementName, mkError, toPoints } from './geometry-math.js';
+import { collectCoordSets, dist3D, getLevel, isDefBodElementName, mkCtx, mkError, toPoints, } from './geometry-math.js';
 /**
  * Dvojice záznamů s `ZapisObjektu = 'd'` + `'i'`/`'u'` nepředstavuje duplicitu —
  * jde o vzor změnového souboru, kde se starý záznam maže a vzápětí vkládá nový
@@ -43,24 +43,21 @@ export function checkDuplicateLines(dtm) {
         // úrovních — podzemí vs. povrch — nejsou duplicitní).
         const seen = new Map();
         for (const zaznam of lineZaznamy) {
-            const xyKey = extractLineXYKey(zaznam);
+            const sets = lineCoordSets(zaznam);
+            const xyKey = extractLineXYKey(sets);
             if (xyKey === '')
                 continue;
             const level = getLevel(zaznam);
             const key = `${level === null ? 'null' : level}|${xyKey}`;
             const objectId = zaznam.commonAttributes.id;
-            const zCoords = extractLineZCoords(zaznam);
+            const zCoords = extractLineZCoords(sets);
             const prev = seen.get(key);
             if (prev !== undefined) {
                 if (isChangesetDeleteInsertPair(prev.zaznam, zaznam))
                     continue;
                 // Kontext reportuje první nalezený záznam skupiny (konzistentní
                 // s dřívějším pairwise chováním, kde `a` bylo první v pořadí).
-                const ctx = {
-                    objektovyTyp: objTyp.elementName,
-                    ...(prev.id !== undefined ? { objectId: prev.id } : {}),
-                    geometryIndex: 0,
-                };
+                const ctx = mkCtx(objTyp.elementName, prev.id, 0);
                 const maxZDiff = maxZDifference(prev.zCoords, zCoords);
                 if (maxZDiff === 0) {
                     errors.push(mkError(ctx, 'error', 'DUPLICATE_LINE_ERROR', `Duplicitní linie (identické XYZ) s objektem ${objectId ?? '(bez id)'}.`));
@@ -76,22 +73,22 @@ export function checkDuplicateLines(dtm) {
     }
     return errors;
 }
-/** Vrátí kanonický string z XY souřadnic linie (normalizováno: nejmenší směr). */
-function extractLineXYKey(zaznam) {
-    const allXY = [];
+/** Sady souřadnic liniových geometrií záznamu (LineString, segmenty MultiCurve). */
+function lineCoordSets(zaznam) {
+    const sets = [];
     for (const geom of zaznam.geometrie) {
-        if (geom.type === 'LineString') {
-            const pts = toPoints(geom.data.coordinates, geom.data.srsDimension);
-            for (const p of pts)
-                allXY.push(`${p.x},${p.y}`);
+        if (geom.type === 'LineString' || geom.type === 'MultiCurve') {
+            sets.push(...collectCoordSets(geom));
         }
-        else if (geom.type === 'MultiCurve') {
-            for (const curve of geom.data.curves) {
-                const pts = toPoints(curve.coordinates, curve.srsDimension);
-                for (const p of pts)
-                    allXY.push(`${p.x},${p.y}`);
-            }
-        }
+    }
+    return sets;
+}
+/** Vrátí kanonický string z XY souřadnic linie (normalizováno: nejmenší směr). */
+function extractLineXYKey(sets) {
+    const allXY = [];
+    for (const { coords, dim } of sets) {
+        for (const p of toPoints(coords, dim))
+            allXY.push(`${p.x},${p.y}`);
     }
     if (allXY.length === 0)
         return '';
@@ -106,31 +103,19 @@ function extractLineXYKey(zaznam) {
     const rev = [...dedup].reverse().join('|');
     return fwd < rev ? fwd : rev;
 }
-/** Vrátí Z souřadnice linie jako pole čísel (bez sousedních duplikátů). */
-function extractLineZCoords(zaznam) {
+/**
+ * Vrátí Z souřadnice linie jako pole čísel (bez sousedních duplikátů).
+ * Má-li kterákoli sada dimenzi < 3, vrací prázdné pole.
+ */
+function extractLineZCoords(sets) {
     const zs = [];
-    for (const geom of zaznam.geometrie) {
-        if (geom.type === 'LineString') {
-            const dim = geom.data.srsDimension;
-            if (dim < 3)
-                return [];
-            for (let i = 2; i < geom.data.coordinates.length; i += dim) {
-                const z = geom.data.coordinates[i];
-                if (z !== undefined)
-                    zs.push(z);
-            }
-        }
-        else if (geom.type === 'MultiCurve') {
-            for (const curve of geom.data.curves) {
-                const dim = curve.srsDimension;
-                if (dim < 3)
-                    return [];
-                for (let i = 2; i < curve.coordinates.length; i += dim) {
-                    const z = curve.coordinates[i];
-                    if (z !== undefined)
-                        zs.push(z);
-                }
-            }
+    for (const { coords, dim } of sets) {
+        if (dim < 3)
+            return [];
+        for (let i = 2; i < coords.length; i += dim) {
+            const z = coords[i];
+            if (z !== undefined)
+                zs.push(z);
         }
     }
     // Deduplikace sousedů
@@ -189,11 +174,7 @@ export function checkDuplicatePoints(dtm) {
                 if (prev !== undefined) {
                     if (isChangesetDeleteInsertPair(prev.zaznam, zaznam))
                         continue;
-                    const ctx = {
-                        objektovyTyp: objTyp.elementName,
-                        ...(objectId !== undefined ? { objectId } : {}),
-                        geometryIndex: gi,
-                    };
+                    const ctx = mkCtx(objTyp.elementName, objectId, gi);
                     errors.push(mkError(ctx, 'error', 'DUPLICATE_POINT', `Duplicitní bod ${isDefBod ? 'XY' : 'XYZ'} (${isDefBod ? `${x}, ${y}` : `${x}, ${y}, ${z ?? '?'}`}) ` +
                         `nalezen také v záznamu ${prev.id ?? '(bez id)'}.`));
                 }
@@ -232,10 +213,19 @@ export function checkPointProximity(dtm) {
                 z: c[2],
             };
         }).filter((p) => p !== undefined);
+        // Mřížka podle LEVEL a XY buňky: pár s 3D vzdáleností < T má |Δx|, |Δy| < T,
+        // tedy při buňce 2T leží v sousedních buňkách (3×3) i se značnou rezervou
+        // na zaokrouhlení. Mřížka jen vybírá kandidáty — o chybě dál rozhoduje
+        // původní podmínka, kandidáti j > i se prochází vzestupně → stejné pořadí
+        // chyb jako u dvojité smyčky přes všechny páry.
+        const grid = buildPointGrid(pts, PROXIMITY_CELL);
         for (let i = 0; i < pts.length; i++) {
-            for (let j = i + 1; j < pts.length; j++) {
-                const a = pts[i], b = pts[j];
-                if (a === undefined || b === undefined)
+            const a = pts[i];
+            if (a === undefined)
+                continue;
+            for (const j of gridCandidatesAfter(grid, a, i, PROXIMITY_CELL)) {
+                const b = pts[j];
+                if (b === undefined)
                     continue;
                 if (a.level !== b.level)
                     continue;
@@ -243,16 +233,59 @@ export function checkPointProximity(dtm) {
                 if (d > 0 && d < MIN_DISTANCE_TOLERANCE) {
                     if (isChangesetDeleteInsertPair(a.zaznam, b.zaznam))
                         continue;
-                    const ctx = {
-                        objektovyTyp: objTyp.elementName,
-                        ...(a.id !== undefined ? { objectId: a.id } : {}),
-                        geometryIndex: 0,
-                    };
+                    const ctx = mkCtx(objTyp.elementName, a.id, 0);
                     errors.push(mkError(ctx, 'warning', 'POINTS_TOO_CLOSE', `Bod je ve vzdálenosti ${d.toFixed(4)} m od bodu ${b.id ?? '(bez id)'} — méně než tolerance ${MIN_DISTANCE_TOLERANCE} m (3D).`));
                 }
             }
         }
     }
     return errors;
+}
+// ---------------------------------------------------------------------------
+// Mřížka pro checkPointProximity
+// ---------------------------------------------------------------------------
+/** Velikost buňky mřížky: 2× tolerance (viz komentář v `checkPointProximity`). */
+const PROXIMITY_CELL = 2 * MIN_DISTANCE_TOLERANCE;
+function cellKey(level, cx, cy) {
+    return `${level === null ? 'null' : level}|${cx}|${cy}`;
+}
+/** Indexy bodů podle buňky (v rámci buňky vzestupně). */
+function buildPointGrid(pts, cell) {
+    const grid = new Map();
+    for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p === undefined)
+            continue;
+        const key = cellKey(p.level, Math.floor(p.x / cell), Math.floor(p.y / cell));
+        const bucket = grid.get(key);
+        if (bucket === undefined)
+            grid.set(key, [i]);
+        else
+            bucket.push(i);
+    }
+    return grid;
+}
+/**
+ * Indexy j > i bodů ve 3×3 okolních buňkách bodu `p` (stejný LEVEL),
+ * seřazené vzestupně. Body s nekonečnou/NaN souřadnicí nemají sousedy
+ * (vzdálenost k nim je NaN/Infinity, podmínka `d < T` nikdy neplatí).
+ */
+function gridCandidatesAfter(grid, p, i, cell) {
+    const cx = Math.floor(p.x / cell);
+    const cy = Math.floor(p.y / cell);
+    if (!Number.isFinite(cx) || !Number.isFinite(cy))
+        return [];
+    const out = [];
+    for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+            const bucket = grid.get(cellKey(p.level, cx + dx, cy + dy));
+            if (bucket === undefined)
+                continue;
+            for (const j of bucket)
+                if (j > i)
+                    out.push(j);
+        }
+    }
+    return out.sort((m, n) => m - n);
 }
 //# sourceMappingURL=duplicates.js.map

@@ -5,7 +5,7 @@ import {
   parseJvfDtm,
   parseUdm,
   resolveDtmVersion,
-  resolveUdmVersion,
+  resolveDialectVersion,
   detectUdmVersionString,
   getEntityCatalog,
   labelForAttribute,
@@ -25,12 +25,12 @@ const findTyp = (dtm: ReturnType<typeof parseJvfDtm>, name: string) => {
 describe('UDM — detekce verze (router)', () => {
   it('VerzeJVFUDM → udm-2.1.1 (bez ohledu na VerzeJVFDTM 1.5.0.2)', () => {
     expect(detectUdmVersionString(MINIMAL)).toBe('2.1.1');
-    expect(resolveUdmVersion(MINIMAL)).toBe('udm-2.1.1');
+    expect(resolveDialectVersion(MINIMAL)).toBe('udm-2.1.1');
     expect(resolveDtmVersion(MINIMAL)).toBe('udm-2.1.1');
   });
 
   it('čisté JVF soubory nejsou UDM', () => {
-    expect(resolveUdmVersion(S('1.5.0.1', 'ukazkaZPS.jvf.xml'))).toBeNull();
+    expect(resolveDialectVersion(S('1.5.0.1', 'ukazkaZPS.jvf.xml'))).toBeNull();
     expect(resolveDtmVersion(S('1.5.0.1', 'ukazkaZPS.jvf.xml'))).toBe('1.5.0.1');
     expect(resolveDtmVersion(S('1.4.3', 'ukazka_ZPS.xml'))).toBe('1.4.3');
   });
@@ -38,10 +38,12 @@ describe('UDM — detekce verze (router)', () => {
   it('neznámá verze UDM se strukturou 1.5.0.x → nejnovější UDM + warn', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const xml = MINIMAL.replace('<cmn:VerzeJVFUDM>2.1.1<', '<cmn:VerzeJVFUDM>2.1<');
-    expect(resolveUdmVersion(xml)).toBe('udm-2.1.1');
+    expect(resolveDialectVersion(xml)).toBe('udm-2.1.1');
     const dtm = parseJvfDtm(xml);
     expect(dtm.verze).toBe('udm-2.1.1');
-    expect(dtm.verzeUdm).toBe('2.1');
+    // dialect.version je vyřešená verze; surová hodnota hlavičky zůstává v XML
+    expect(dtm.dialect?.version).toBe('2.1.1');
+    expect(detectUdmVersionString(xml)).toBe('2.1');
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
@@ -50,7 +52,7 @@ describe('UDM — detekce verze (router)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const xml =
       '<JVFDTM><DataJVFDTM><VerzeJVFDTM>1.4.3</VerzeJVFDTM><VerzeJVFUDM>1.1</VerzeJVFUDM><ZaznamObjektu>x</ZaznamObjektu></DataJVFDTM></JVFDTM>';
-    expect(resolveUdmVersion(xml)).toBeNull();
+    expect(resolveDialectVersion(xml)).toBeNull();
     expect(resolveDtmVersion(xml)).toBe('1.4.3');
     warn.mockRestore();
   });
@@ -61,10 +63,10 @@ describe('UDM — parsování (udm_minimal.xml)', () => {
   const dtm = parseJvfDtm(MINIMAL);
   warn.mockRestore();
 
-  it('hlavička: verze, verzeJvfDtm, verzeUdm, typ zápisu; bez varování', () => {
+  it('hlavička: verze, verzeJvfDtm, dialect, typ zápisu; bez varování', () => {
     expect(dtm.verze).toBe('udm-2.1.1');
     expect(dtm.verzeJvfDtm).toBe('1.5.0.2');
-    expect(dtm.verzeUdm).toBe('2.1.1');
+    expect(dtm.dialect?.version).toBe('2.1.1');
     expect(dtm.typZapisu).toBe('změnové věty');
     expect(warn).not.toHaveBeenCalled();
   });

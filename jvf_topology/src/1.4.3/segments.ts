@@ -6,10 +6,53 @@
  * - 3.10 Minimální délka segmentu (> 0, < MIN_DISTANCE_TOLERANCE)
  */
 
-import type { GmlLineString, JvfDtm } from 'jvf-dtm-types';
-import type { ErrorCtx, TopologyError } from './types.js';
+import type { JvfDtm } from 'jvf-dtm-types';
+import type { CoordSet, ErrorCtx, TopologyError } from './types.js';
 import { MIN_DISTANCE_TOLERANCE } from './constants.js';
-import { dist3D, mkError, segmentsIntersect, toPoints } from './geometry-math.js';
+import {
+  buildSegmentBoxes,
+  collectCoordSets,
+  dist3D,
+  mkCtx,
+  mkError,
+  segmentBoxesDisjoint,
+  segmentsIntersect,
+  toPoints,
+} from './geometry-math.js';
+
+/**
+ * Projde liniové geometrie (LineString, MultiCurve — ne Polygon/Point) všech
+ * záznamů a pro každou zavolá `findError` postupně nad jejími sadami
+ * souřadnic (LineString = 1 sada, MultiCurve = segmenty). Hlásí se jen
+ * **první chyba na geometrii** (další segmenty MultiCurve se už nekontrolují).
+ */
+function checkLineGeometries(
+  dtm: JvfDtm,
+  findError: (set: CoordSet, ctx: ErrorCtx, isMultiCurve: boolean) => TopologyError | undefined
+): TopologyError[] {
+  const errors: TopologyError[] = [];
+
+  for (const objTyp of dtm.objekty) {
+    for (const zaznam of objTyp.zaznamy) {
+      const objectId = zaznam.commonAttributes.id;
+
+      for (let gi = 0; gi < zaznam.geometrie.length; gi++) {
+        const geom = zaznam.geometrie[gi];
+        if (geom === undefined) continue;
+        if (geom.type !== 'LineString' && geom.type !== 'MultiCurve') continue;
+        const ctx = mkCtx(objTyp.elementName, objectId, gi);
+        const isMultiCurve = geom.type === 'MultiCurve';
+
+        for (const set of collectCoordSets(geom)) {
+          const err = findError(set, ctx, isMultiCurve);
+          if (err !== undefined) { errors.push(err); break; }
+        }
+      }
+    }
+  }
+
+  return errors;
+}
 
 /**
  * Kontrola 3.4: Liniové objekty (LineString, segmenty MultiCurve) se nesmí samy
@@ -20,48 +63,17 @@ import { dist3D, mkError, segmentsIntersect, toPoints } from './geometry-math.js
  * Pozn.: Uzavření (start == end) je povoleno — to není křížení.
  */
 export function checkLineSelfIntersection(dtm: JvfDtm): TopologyError[] {
-  const errors: TopologyError[] = [];
-
-  for (const objTyp of dtm.objekty) {
-    for (const zaznam of objTyp.zaznamy) {
-      const objectId = zaznam.commonAttributes.id;
-
-      for (let gi = 0; gi < zaznam.geometrie.length; gi++) {
-        const geom = zaznam.geometrie[gi];
-        if (geom === undefined) continue;
-        const ctx: ErrorCtx = {
-          objektovyTyp: objTyp.elementName,
-          ...(objectId !== undefined ? { objectId } : {}),
-          geometryIndex: gi,
-        };
-
-        if (geom.type === 'LineString') {
-          if (lineStringHasSelfIntersection(geom.data)) {
-            errors.push(
-              mkError(ctx, 'error', 'LINE_SELF_INTERSECTION',
-                'LineString se kříží nebo překrývá sám se sebou (2D).')
-            );
-          }
-        } else if (geom.type === 'MultiCurve') {
-          for (const curve of geom.data.curves) {
-            if (lineStringHasSelfIntersection(curve)) {
-              errors.push(
-                mkError(ctx, 'error', 'LINE_SELF_INTERSECTION',
-                  'Segment MultiCurve se kříží nebo překrývá sám se sebou (2D).')
-              );
-              break;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return errors;
+  return checkLineGeometries(dtm, ({ coords, dim }, ctx, isMultiCurve) => {
+    if (!lineHasSelfIntersection(coords, dim)) return undefined;
+    return mkError(ctx, 'error', 'LINE_SELF_INTERSECTION',
+      isMultiCurve
+        ? 'Segment MultiCurve se kříží nebo překrývá sám se sebou (2D).'
+        : 'LineString se kříží nebo překrývá sám se sebou (2D).');
+  });
 }
 
-function lineStringHasSelfIntersection(geom: GmlLineString): boolean {
-  const pts = toPoints(geom.coordinates, geom.srsDimension);
+function lineHasSelfIntersection(coords: number[], dim: number): boolean {
+  const pts = toPoints(coords, dim);
   if (pts.length < 4) return false;
   // LineString: otevřená polyčára — úsečky i→i+1, žádná "uzavírací" hrana
   const n = pts.length;
@@ -71,9 +83,12 @@ function lineStringHasSelfIntersection(geom: GmlLineString): boolean {
   // dotýkají v uzavíracím vrcholu — tento pár se nekontroluje.
   const closed =
     first !== undefined && last !== undefined && first.x === last.x && first.y === last.y;
+  // Předfiltr obálek úseček — pár s disjunktními obálkami se nemůže protínat.
+  const boxes = buildSegmentBoxes(pts, n - 1);
   for (let i = 0; i < n - 1; i++) {
     for (let j = i + 2; j < n - 1; j++) {
       if (closed && i === 0 && j === n - 2) continue;
+      if (segmentBoxesDisjoint(boxes, i, j)) continue;
       const pi = pts[i];
       const pi1 = pts[i + 1];
       const pj = pts[j];
@@ -90,56 +105,44 @@ function lineStringHasSelfIntersection(geom: GmlLineString): boolean {
   return false;
 }
 
+/** První segment linie, jehož 3D délka splňuje `predicate`. */
+interface FoundSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  length: number;
+}
+
+function findSegment(
+  coords: number[],
+  dim: number,
+  predicate: (length: number) => boolean
+): FoundSegment | undefined {
+  for (let i = 0; i + dim < coords.length; i += dim) {
+    const x1 = coords[i], y1 = coords[i + 1], z1 = dim >= 3 ? coords[i + 2] : undefined;
+    const x2 = coords[i + dim], y2 = coords[i + dim + 1], z2 = dim >= 3 ? coords[i + dim + 2] : undefined;
+    if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) continue;
+    const length = dist3D(x1, y1, z1, x2, y2, z2);
+    if (predicate(length)) return { x1, y1, x2, y2, length };
+  }
+  return undefined;
+}
+
 /**
  * Kontrola 3.5: Délka každého segmentu linie ve 3D nesmí být 0.
  *
  * Kód chyby: `SEGMENT_ZERO_LENGTH`
  */
 export function checkZeroLengthSegments(dtm: JvfDtm): TopologyError[] {
-  const errors: TopologyError[] = [];
-
-  for (const objTyp of dtm.objekty) {
-    for (const zaznam of objTyp.zaznamy) {
-      const objectId = zaznam.commonAttributes.id;
-
-      for (let gi = 0; gi < zaznam.geometrie.length; gi++) {
-        const geom = zaznam.geometrie[gi];
-        if (geom === undefined) continue;
-        const ctx: ErrorCtx = {
-          objektovyTyp: objTyp.elementName,
-          ...(objectId !== undefined ? { objectId } : {}),
-          geometryIndex: gi,
-        };
-
-        if (geom.type === 'LineString') {
-          const err = findZeroSegment(geom.data.coordinates, geom.data.srsDimension, ctx);
-          if (err !== undefined) errors.push(err);
-        } else if (geom.type === 'MultiCurve') {
-          for (const curve of geom.data.curves) {
-            const err = findZeroSegment(curve.coordinates, curve.srsDimension, ctx);
-            if (err !== undefined) { errors.push(err); break; }
-          }
-        }
-      }
-    }
-  }
-
-  return errors;
-}
-
-function findZeroSegment(coords: number[], dim: number, ctx: ErrorCtx): TopologyError | undefined {
-  for (let i = 0; i + dim < coords.length; i += dim) {
-    const x1 = coords[i], y1 = coords[i + 1], z1 = dim >= 3 ? coords[i + 2] : undefined;
-    const x2 = coords[i + dim], y2 = coords[i + dim + 1], z2 = dim >= 3 ? coords[i + dim + 2] : undefined;
-    if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) continue;
-    if (dist3D(x1, y1, z1, x2, y2, z2) === 0) {
-      return mkError(
-        ctx, 'error', 'SEGMENT_ZERO_LENGTH',
-        `Segment linie mezi body (${x1}, ${y1}) a (${x2}, ${y2}) má nulovou délku.`
-      );
-    }
-  }
-  return undefined;
+  return checkLineGeometries(dtm, ({ coords, dim }, ctx) => {
+    const seg = findSegment(coords, dim, d => d === 0);
+    if (seg === undefined) return undefined;
+    return mkError(
+      ctx, 'error', 'SEGMENT_ZERO_LENGTH',
+      `Segment linie mezi body (${seg.x1}, ${seg.y1}) a (${seg.x2}, ${seg.y2}) má nulovou délku.`
+    );
+  });
 }
 
 /**
@@ -149,49 +152,12 @@ function findZeroSegment(coords: number[], dim: number, ctx: ErrorCtx): Topology
  * Kód: `SEGMENT_TOO_SHORT`
  */
 export function checkMinSegmentLength(dtm: JvfDtm): TopologyError[] {
-  const errors: TopologyError[] = [];
-
-  for (const objTyp of dtm.objekty) {
-    for (const zaznam of objTyp.zaznamy) {
-      const objectId = zaznam.commonAttributes.id;
-
-      for (let gi = 0; gi < zaznam.geometrie.length; gi++) {
-        const geom = zaznam.geometrie[gi];
-        if (geom === undefined) continue;
-        const ctx: ErrorCtx = {
-          objektovyTyp: objTyp.elementName,
-          ...(objectId !== undefined ? { objectId } : {}),
-          geometryIndex: gi,
-        };
-
-        if (geom.type === 'LineString') {
-          const err = findShortSegment(geom.data.coordinates, geom.data.srsDimension, ctx);
-          if (err !== undefined) errors.push(err);
-        } else if (geom.type === 'MultiCurve') {
-          for (const curve of geom.data.curves) {
-            const err = findShortSegment(curve.coordinates, curve.srsDimension, ctx);
-            if (err !== undefined) { errors.push(err); break; }
-          }
-        }
-      }
-    }
-  }
-
-  return errors;
-}
-
-function findShortSegment(coords: number[], dim: number, ctx: ErrorCtx): TopologyError | undefined {
-  for (let i = 0; i + dim < coords.length; i += dim) {
-    const x1 = coords[i], y1 = coords[i + 1], z1 = dim >= 3 ? coords[i + 2] : undefined;
-    const x2 = coords[i + dim], y2 = coords[i + dim + 1], z2 = dim >= 3 ? coords[i + dim + 2] : undefined;
-    if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) continue;
-    const d = dist3D(x1, y1, z1, x2, y2, z2);
-    if (d > 0 && d < MIN_DISTANCE_TOLERANCE) {
-      return mkError(
-        ctx, 'warning', 'SEGMENT_TOO_SHORT',
-        `Segment linie délky ${d.toFixed(4)} m je kratší než tolerance ${MIN_DISTANCE_TOLERANCE} m (3D).`
-      );
-    }
-  }
-  return undefined;
+  return checkLineGeometries(dtm, ({ coords, dim }, ctx) => {
+    const seg = findSegment(coords, dim, d => d > 0 && d < MIN_DISTANCE_TOLERANCE);
+    if (seg === undefined) return undefined;
+    return mkError(
+      ctx, 'warning', 'SEGMENT_TOO_SHORT',
+      `Segment linie délky ${seg.length.toFixed(4)} m je kratší než tolerance ${MIN_DISTANCE_TOLERANCE} m (3D).`
+    );
+  });
 }

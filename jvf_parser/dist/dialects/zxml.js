@@ -15,13 +15,9 @@ import { baseJvfVersionOf, getDialect, rawDialectVersion, } from 'jvf-dtm-types'
 import { parseJvfDtm as parseJvfDtm143 } from '../1.4.3/parser.js';
 import { parseJvfDtm1501 } from '../1.5.0.1/parser.js';
 import { parseGeometrieObjektu1501 } from '../1.5.0.1/geometry.js';
-import { extractText } from '../1.4.3/xml-helpers.js';
+import { asObjectArray, extractText } from '../1.4.3/xml-helpers.js';
 import { detectHeaderElement } from './types.js';
 const DEF = getDialect('zxml');
-function asArray(v) {
-    const list = Array.isArray(v) ? v : v != null ? [v] : [];
-    return list.filter((x) => typeof x === 'object' && x !== null);
-}
 /** Objekt jen s vyplněnými textovými poli (`exactOptionalPropertyTypes`). */
 function texts(el, map) {
     const out = {};
@@ -38,8 +34,8 @@ export function parseStaniceniData(dataJvfDtm) {
     if (data == null || typeof data !== 'object')
         return undefined;
     const result = [];
-    for (const info of asArray(data['StaniceniInfo'])) {
-        const staniceni = asArray(info['Staniceni']).map((s) => {
+    for (const info of asObjectArray(data['StaniceniInfo'])) {
+        const staniceni = asObjectArray(info['Staniceni']).map((s) => {
             const geom = parseGeometrieObjektu1501(s['GeometrieObjektu']);
             const point = geom.find((g) => g.type === 'Point');
             const hodnota = Number(extractText(s['Staniceni']));

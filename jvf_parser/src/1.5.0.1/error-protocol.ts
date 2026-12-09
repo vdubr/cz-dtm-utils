@@ -8,24 +8,14 @@
  *
  * XSD: `docs/1.5.0.1/xsd/common/servis.xsd`.
  */
-import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { XMLValidator } from 'fast-xml-parser';
 import type { ErrorProtocol, ProtokolChyba, ProtokolKontrola } from './types.js';
-import { extractText, extractAttributeValue, keepIdentifierText, XML_ENTITY_OPTIONS } from '../1.4.3/xml-helpers.js';
-
-function createParser(): XMLParser {
-  return new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    removeNSPrefix: true,
-    isArray: (name) => ['Kontrola', 'Chyba'].includes(name),
-    parseTagValue: true,
-    // ID zůstávají doslova jako text (úvodní nuly, „1e5" apod.).
-    tagValueProcessor: keepIdentifierText,
-    parseAttributeValue: true,
-    trimValues: true,
-    processEntities: XML_ENTITY_OPTIONS,
-  });
-}
+import {
+  asObjectArray,
+  createJvfXmlParser,
+  extractAttributeValue,
+  extractText,
+} from '../1.4.3/xml-helpers.js';
 
 /** Posbírá skalární potomky do attributes, s výjimkou `skip` klíčů. */
 function collectScalarAttrs(
@@ -59,12 +49,8 @@ function parseKontrola(el: Record<string, unknown>): ProtokolKontrola {
   const chyby: ProtokolChyba[] = [];
   const seznam = el['SeznamChyb'];
   if (seznam != null && typeof seznam === 'object') {
-    const raw = (seznam as Record<string, unknown>)['Chyba'];
-    const items = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
-    for (const item of items) {
-      if (typeof item === 'object' && item !== null) {
-        chyby.push(parseChyba(item as Record<string, unknown>));
-      }
+    for (const item of asObjectArray((seznam as Record<string, unknown>)['Chyba'])) {
+      chyby.push(parseChyba(item));
     }
   }
 
@@ -81,15 +67,7 @@ function parseKontroly(sekce: Record<string, unknown> | undefined): ProtokolKont
   if (sekce == null || typeof sekce !== 'object') return [];
   const kontrolyEl = sekce['Kontroly'];
   if (kontrolyEl == null || typeof kontrolyEl !== 'object') return [];
-  const raw = (kontrolyEl as Record<string, unknown>)['Kontrola'];
-  const items = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
-  const out: ProtokolKontrola[] = [];
-  for (const item of items) {
-    if (typeof item === 'object' && item !== null) {
-      out.push(parseKontrola(item as Record<string, unknown>));
-    }
-  }
-  return out;
+  return asObjectArray((kontrolyEl as Record<string, unknown>)['Kontrola']).map(parseKontrola);
 }
 
 /**
@@ -103,7 +81,7 @@ export function parseErrorProtocol(xml: string): ErrorProtocol {
     throw new Error(`Neplatný XML soubor: ${msg} (řádek ${line}, sloupec ${col})`);
   }
 
-  const parsed = createParser().parse(xml) as Record<string, unknown>;
+  const parsed = createJvfXmlParser((name) => ['Kontrola', 'Chyba'].includes(name)).parse(xml) as Record<string, unknown>;
 
   // Kořen může být přímo ServisJVFDTM, nebo obalený v JVFDTM.
   let servis = parsed['ServisJVFDTM'] as Record<string, unknown> | undefined;

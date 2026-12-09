@@ -21,6 +21,8 @@ export { checkLineSelfIntersection, checkMinSegmentLength, checkZeroLengthSegmen
 export { checkDuplicateLines, checkDuplicatePoints, checkPointProximity, } from './duplicates.js';
 export { checkDanglingEnds, checkDefBodInPlocha, checkOsaInObvod, } from './relations.js';
 export { checkDelAreaContainsDefBodPlocha } from './del-areas.js';
+/** Úroveň umístění objektu (LEVEL −3 … +3) ze záznamu; viz `geometry-math.ts`. */
+export { getLevel } from './geometry-math.js';
 /**
  * Režim validace — určuje, které kontroly jsou smysluplné.
  *

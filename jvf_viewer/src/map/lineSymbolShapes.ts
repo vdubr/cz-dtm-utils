@@ -7,6 +7,7 @@
  * SVG se načte jednou (fetch), rozebere na cesty a sdílí se.
  */
 import { LINE_SYMBOLS, type LineSymbolMetrics } from './lineSymbols.generated.js';
+import { fetchSymbolSvg } from '../util/symbols.js';
 
 /** Jedna cesta značky (barvy a tloušťka v jednotkách viewBoxu). */
 export interface LineSymbolPart {
@@ -30,7 +31,6 @@ export interface LineSymbolShape {
   metrics: LineSymbolMetrics;
 }
 
-const SVG_BASE = `${import.meta.env.BASE_URL}symboly/`;
 const loading = new Map<string, Promise<LineSymbolShape | null>>();
 const loaded = new Map<string, LineSymbolShape | null>();
 
@@ -81,8 +81,7 @@ function parse(file: string, text: string): LineSymbolShape | null {
 export function loadLineSymbol(file: string): Promise<LineSymbolShape | null> {
   let p = loading.get(file);
   if (!p) {
-    p = fetch(SVG_BASE + file)
-      .then((r) => (r.ok ? r.text() : ''))
+    p = fetchSymbolSvg(file)
       .then((text) => (text ? parse(file, text) : null))
       .catch(() => null)
       .then((shape) => {

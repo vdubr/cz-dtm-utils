@@ -129,13 +129,13 @@ async function fetchRaster(bbox: BBox, resolution: number): Promise<CachedRaster
   const sizeStr = `${resolution},${resolution}`;
   const url = `/api/dmr5g?bbox=${encodeURIComponent(bboxStr)}&size=${encodeURIComponent(sizeStr)}`;
 
-  const resp = await fetch(url);
+  // Knihovna GeoTIFF se načítá souběžně se stahováním rastru.
+  const [resp, { fromArrayBuffer }] = await Promise.all([fetch(url), loadGeotiff()]);
   if (!resp.ok) {
     throw new Error(`HTTP ${resp.status} při stahování DMR5G`);
   }
   const buf = await resp.arrayBuffer();
 
-  const { fromArrayBuffer } = await loadGeotiff();
   const tiff = await fromArrayBuffer(buf);
   const image = await tiff.getImage();
   const width = image.getWidth();
@@ -191,8 +191,6 @@ async function fetchRaster(bbox: BBox, resolution: number): Promise<CachedRaster
  *   1. Hypsometrický mesh (solid, opacity 0.5)
  *   2. Minor vrstevnice po 1 m (tenké, poloprůhledné)
  *   3. Major vrstevnice po 10 m (silnější, tmavší)
- *
- * Každou vrstvu lze vypnout individuálně přes `setTerrainLayerVisible`.
  */
 export async function loadTerrainMesh(
   jvfBbox: BBox,
@@ -207,9 +205,6 @@ export async function loadTerrainMesh(
   const raster = await fetchRaster(bufBbox, opts.resolution);
   return buildTerrainGroup(raster, opts);
 }
-
-/** Typy sub-vrstev v terénní skupině (pro toggle viditelnosti). */
-export type TerrainLayerKind = 'surface' | 'contours-minor' | 'contours-major';
 
 function buildTerrainGroup(raster: CachedRaster, opts: TerrainOptions): THREE.Group {
   const [cx, cy, cz] = opts.centroid;
@@ -790,19 +785,6 @@ export function setTerrainDetail(
   detail.quaternion.copy(surface.quaternion);
   detail.scale.copy(surface.scale);
   surface.parent?.add(detail);
-}
-
-/** Zapne/vypne konkrétní vrstvu terénu (surface / minor / major vrstevnice). */
-export function setTerrainLayerVisible(
-  group: THREE.Group,
-  kind: TerrainLayerKind,
-  visible: boolean
-): void {
-  group.traverse((obj) => {
-    if (obj.userData['terrainLayer'] === kind) {
-      obj.visible = visible;
-    }
-  });
 }
 
 /** Vymaže cache rasterů (volat při nahrání nového JVF souboru). */

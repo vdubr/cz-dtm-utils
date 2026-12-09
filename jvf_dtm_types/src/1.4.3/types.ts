@@ -292,11 +292,6 @@ export interface JvfDtm {
   verzeJvfDtm?: string;
   /** Dialekt souboru (UDM, ŽXML); u čistého JVF DTM `undefined`. */
   dialect?: DtmDialectInfo;
-  /**
-   * Surová hodnota `<VerzeJVFUDM>` (jen UDM soubory, např. `2.1.1`).
-   * @deprecated použij `dialect.version`.
-   */
-  verzeUdm?: string;
   /** Data dokumentu nad rámec JVF DTM (např. staničení v ŽXML). */
   ext?: JvfDtmExt;
   datumZapisu: string;

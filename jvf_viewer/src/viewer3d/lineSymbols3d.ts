@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import type { ResolvedStyle } from '../map/jvfLayers.js';
 import { LINE_SYMBOLS, type LineSymbolMetrics } from '../map/lineSymbols.generated.js';
+import { fetchSymbolSvg } from '../util/symbols.js';
 
 /** Metry terénu na 1 mm papíru (1 : 500). */
 const MM_TO_M = 0.5;
@@ -30,7 +31,6 @@ const MAX_GAP_FILL = 0.9;
 const LIFT_M = 0.03;
 
 const SYMBOL_TAG = 'jvfLineSymbol';
-const SVG_BASE = `${import.meta.env.BASE_URL}symboly/`;
 
 /** Počet značek v liniích ve scéně (ladění, e2e). */
 export function countLineSymbols3d(root: THREE.Object3D): number {
@@ -51,8 +51,7 @@ const templates = new Map<string, Promise<THREE.Group | null>>();
 function loadTemplate(file: string, m: LineSymbolMetrics): Promise<THREE.Group | null> {
   let t = templates.get(file);
   if (!t) {
-    t = fetch(SVG_BASE + file)
-      .then((r) => (r.ok ? r.text() : ''))
+    t = fetchSymbolSvg(file)
       .then((text) => (text ? buildTemplate(text, m) : null))
       .catch(() => null);
     templates.set(file, t);
@@ -102,14 +101,42 @@ function cumulativeLengths(pts: number[]): number[] {
   return out;
 }
 
+/**
+ * Bod linie ve vzdálenosti `d` od začátku (podle `cumulative`) a směr jeho
+ * úseku ve vodorovné rovině (`dx`, `dz`). Vzdálenosti se volají vzestupně —
+ * `cursor.seg` (index konce úseku) se posouvá jen dopředu. `null` pro úsek
+ * nulové délky.
+ */
+function pointAtDistance(
+  pts: number[],
+  cumulative: number[],
+  cursor: { seg: number },
+  d: number,
+): { x: number; y: number; z: number; dx: number; dz: number } | null {
+  const n = cumulative.length;
+  while (cursor.seg < n - 1 && cumulative[cursor.seg]! < d) cursor.seg++;
+  const seg = cursor.seg;
+  const a = (seg - 1) * 3;
+  const b = seg * 3;
+  const segLen = cumulative[seg]! - cumulative[seg - 1]!;
+  if (segLen <= 0) return null;
+  const t = (d - cumulative[seg - 1]!) / segLen;
+  return {
+    x: pts[a]! + (pts[b]! - pts[a]!) * t,
+    y: pts[a + 1]! + (pts[b + 1]! - pts[a + 1]!) * t,
+    z: pts[a + 2]! + (pts[b + 2]! - pts[a + 2]!) * t,
+    dx: pts[b]! - pts[a]!,
+    dz: pts[b + 2]! - pts[a + 2]!,
+  };
+}
+
 const repeatTemplates = new Map<string, Promise<{ group: THREE.Group; scale: number } | null>>();
 
 /** Vzor značky ŽXML (vkládací bod = střed viewBoxu) a měřítko SVG jednotka → metry. */
 function loadRepeatTemplate(svg: string): Promise<{ group: THREE.Group; scale: number } | null> {
   let t = repeatTemplates.get(svg);
   if (!t) {
-    t = fetch(SVG_BASE + svg)
-      .then((r) => (r.ok ? r.text() : ''))
+    t = fetchSymbolSvg(svg)
       .then((text) => {
         if (!text) return null;
         const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
@@ -138,21 +165,13 @@ export function addRepeatSymbols3d(line: THREE.Object3D, s: ResolvedStyle, pts: 
   const cumulative = cumulativeLengths(pts);
   const total = cumulative[n - 1]!;
   const groups: THREE.Group[] = [];
-  let seg = 1;
+  const cursor = { seg: 1 };
   for (let d = r.startMm * MM_TO_M; d <= total; d += r.intervalMm * MM_TO_M) {
-    while (seg < n - 1 && cumulative[seg]! < d) seg++;
-    const a = (seg - 1) * 3;
-    const b = seg * 3;
-    const segLen = cumulative[seg]! - cumulative[seg - 1]!;
-    if (segLen <= 0) continue;
-    const t = (d - cumulative[seg - 1]!) / segLen;
+    const p = pointAtDistance(pts, cumulative, cursor, d);
+    if (!p) continue;
     const group = new THREE.Group();
-    group.position.set(
-      pts[a]! + (pts[b]! - pts[a]!) * t,
-      pts[a + 1]! + (pts[b + 1]! - pts[a + 1]!) * t + LIFT_M,
-      pts[a + 2]! + (pts[b + 2]! - pts[a + 2]!) * t,
-    );
-    group.rotation.y = -Math.atan2(pts[b + 2]! - pts[a + 2]!, pts[b]! - pts[a]!);
+    group.position.set(p.x, p.y + LIFT_M, p.z);
+    group.rotation.y = -Math.atan2(p.dz, p.dx);
     group.userData[SYMBOL_TAG] = true;
     line.add(group);
     groups.push(group);
@@ -189,13 +208,7 @@ export function addLineSymbols3d(line: THREE.Object3D, s: ResolvedStyle, pts: nu
   if (!file || !m) return;
   const n = pts.length / 3;
   if (n < 2) return;
-  const cumulative = [0];
-  for (let i = 1; i < n; i++) {
-    const dx = pts[i * 3]! - pts[(i - 1) * 3]!;
-    const dy = pts[i * 3 + 1]! - pts[(i - 1) * 3 + 1]!;
-    const dz = pts[i * 3 + 2]! - pts[(i - 1) * 3 + 2]!;
-    cumulative.push(cumulative[i - 1]! + Math.hypot(dx, dy, dz));
-  }
+  const cumulative = cumulativeLengths(pts);
   const total = cumulative[n - 1]!;
 
   let width = m.width * SVG_UNIT_TO_M;
@@ -215,23 +228,15 @@ export function addLineSymbols3d(line: THREE.Object3D, s: ResolvedStyle, pts: nu
   const upright = m.stroke === 0;
 
   const groups: THREE.Group[] = [];
-  let seg = 1;
+  const cursor = { seg: 1 };
   for (let d = offset; d < total; d += period) {
-    while (seg < n - 1 && cumulative[seg]! < d) seg++;
-    const a = (seg - 1) * 3;
-    const b = seg * 3;
-    const segLen = cumulative[seg]! - cumulative[seg - 1]!;
-    if (segLen <= 0) continue;
-    const t = (d - cumulative[seg - 1]!) / segLen;
+    const p = pointAtDistance(pts, cumulative, cursor, d);
+    if (!p) continue;
     // Směr ve vodorovné rovině (X východ, Z jih — jako osy obrazovky 2D mapy).
-    let angle = Math.atan2(pts[b + 2]! - pts[a + 2]!, pts[b]! - pts[a]!);
+    let angle = Math.atan2(p.dz, p.dx);
     if (upright && Math.abs(angle) > Math.PI / 2) angle += Math.PI;
     const group = new THREE.Group();
-    group.position.set(
-      pts[a]! + (pts[b]! - pts[a]!) * t,
-      pts[a + 1]! + (pts[b + 1]! - pts[a + 1]!) * t + LIFT_M,
-      pts[a + 2]! + (pts[b + 2]! - pts[a + 2]!) * t,
-    );
+    group.position.set(p.x, p.y + LIFT_M, p.z);
     group.rotation.y = -angle;
     group.scale.setScalar(scale);
     group.userData[SYMBOL_TAG] = true;

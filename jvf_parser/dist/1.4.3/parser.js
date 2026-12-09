@@ -1,26 +1,11 @@
-import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { XMLValidator } from 'fast-xml-parser';
 import { isSupportedVersion } from 'jvf-dtm-types';
 import { parseGeometrieObjektu, parseOblastObjektuKI } from './geometry.js';
 import { parseAtributyObjektu } from './attributes.js';
 import { parseDoprovodneInformace } from './doprovodne-informace.js';
-import { extractText, keepIdentifierText, XML_ENTITY_OPTIONS } from './xml-helpers.js';
+import { createJvfXmlParser, extractText } from './xml-helpers.js';
 /** Platné hodnoty `TypZapisu` (viz `jvf-dtm-types`), pro runtime validaci. */
 const VALID_TYP_ZAPISU = ['kompletní zápis', 'změnové věty'];
-function createParser() {
-    return new XMLParser({
-        ignoreAttributes: false,
-        attributeNamePrefix: '@_',
-        removeNSPrefix: true,
-        isArray: (name) => ['ZaznamObjektu', 'ZaznamZPS', 'curveMember'].includes(name),
-        // Preserve text content of elements that may be pure numbers
-        parseTagValue: true,
-        // ID zůstávají doslova jako text (úvodní nuly, „1e5" apod.).
-        tagValueProcessor: keepIdentifierText,
-        parseAttributeValue: true,
-        trimValues: true,
-        processEntities: XML_ENTITY_OPTIONS,
-    });
-}
 function parseZaznamObjektu(zaznamEl) {
     const zapisRaw = zaznamEl['ZapisObjektu'];
     const zapisObjektu = (extractText(zapisRaw) ?? 'r');
@@ -96,7 +81,7 @@ export function parseJvfDtm(xml, options = {}) {
         const { msg, line, col } = validation.err;
         throw new Error(`Neplatný XML soubor: ${msg} (řádek ${line}, sloupec ${col})`);
     }
-    const parser = createParser();
+    const parser = createJvfXmlParser((name) => ['ZaznamObjektu', 'ZaznamZPS', 'curveMember'].includes(name));
     const parsed = parser.parse(xml);
     const jvfDtm = parsed['JVFDTM'];
     if (jvfDtm == null) {

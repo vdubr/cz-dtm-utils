@@ -20,7 +20,7 @@ import {
   parsePoint,
   parsePolygon,
 } from './geometry-primitives.js';
-import { pickChild } from './xml-helpers.js';
+import { asObjectArray, pickChild } from './xml-helpers.js';
 
 function parseGeometriePlocha(
   geomEl: Record<string, unknown> | undefined
@@ -103,16 +103,8 @@ export function parseDoprovodneInformace(
 
   const oblastiEl = el['OblastiKompletniZPS'];
   if (oblastiEl != null && typeof oblastiEl === 'object') {
-    const zaznamList = (oblastiEl as Record<string, unknown>)['ZaznamZPS'];
-    const items = Array.isArray(zaznamList)
-      ? zaznamList
-      : zaznamList != null
-        ? [zaznamList]
-        : [];
-    for (const item of items) {
-      if (typeof item === 'object' && item !== null) {
-        oblastiKompletniZPS.push(parseZaznamZPS(item as Record<string, unknown>));
-      }
+    for (const item of asObjectArray((oblastiEl as Record<string, unknown>)['ZaznamZPS'])) {
+      oblastiKompletniZPS.push(parseZaznamZPS(item));
     }
   }
 

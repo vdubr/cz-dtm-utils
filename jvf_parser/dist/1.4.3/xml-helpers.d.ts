@@ -1,3 +1,4 @@
+import { XMLParser, type X2jOptions } from 'fast-xml-parser';
 /**
  * Extract text content from a parsed element value.
  *
@@ -30,11 +31,23 @@ export declare const XML_ENTITY_OPTIONS: {
  */
 export declare function keepIdentifierText(tagName: string, value: string): string | null;
 /**
+ * `XMLParser` se společnými volbami všech parserů JVF / dialektů / protokolu
+ * chyb. Liší se jen tím, které elementy jsou vždy pole (`isArray`).
+ */
+export declare function createJvfXmlParser(isArray: NonNullable<X2jOptions['isArray']>): XMLParser;
+/**
+ * Hodnota z `fast-xml-parser` jako pole: pole beze změny, jednotlivá hodnota
+ * → `[x]`, chybějící (`null`/`undefined`) → `[]`.
+ */
+export declare function asArray(v: unknown): unknown[];
+/** Jako `asArray`, ale jen prvky, které jsou objekty (elementy s potomky). */
+export declare function asObjectArray(v: unknown): Record<string, unknown>[];
+/**
  * Pick the first present child among `keys` from a parsed element object.
  *
  * Historically GML elements were looked up under both the plain name
  * (`Polygon`) and the namespace-prefixed variant (`gml:Polygon`), because
- * `fast-xml-parser` can be configured either way. Since `createParser()` sets
+ * `fast-xml-parser` can be configured either way. Since `createJvfXmlParser()` sets
  * `removeNSPrefix: true`, the prefixed variant never actually occurs at
  * runtime — callers still pass both forms defensively, so this helper keeps
  * that behaviour in one place instead of duplicating the loop everywhere.

@@ -12,12 +12,6 @@
 import { DIALECTS, dialectOf, isDialectVersion, rawDialectVersion, } from './dialects.js';
 export const JVF_VERSIONS = ['1.4.3', '1.5.0.1', '1.5.0.2'];
 /**
- * Verze JVF DTM (bez dialektů). Viewer bere poslední prvek jako výchozí
- * verzi režimu JVF.
- * @deprecated použij `JVF_VERSIONS`.
- */
-export const SUPPORTED_VERSIONS = JVF_VERSIONS;
-/**
  * Výchozí verze — fallback pro nedetekovatelnou strukturu (router) a výchozí
  * argument `labelForAttribute`.
  */

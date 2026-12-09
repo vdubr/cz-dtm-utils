@@ -9,7 +9,7 @@
  * - `RING_NOT_CLOSED` — první ≠ poslední bod (XY)
  * - `RING_SELF_INTERSECTION` — self-intersection exterioru
  */
-import { hasSelfIntersection, mkError, toPoints } from './geometry-math.js';
+import { hasSelfIntersection, mkCtx, mkError, toPoints } from './geometry-math.js';
 function checkNaNInfinity(coords, ctx) {
     for (let i = 0; i < coords.length; i++) {
         const v = coords[i];
@@ -117,16 +117,11 @@ export function checkGeometricValidity(dtm) {
     for (const objTyp of dtm.objekty) {
         for (const zaznam of objTyp.zaznamy) {
             const objectId = zaznam.commonAttributes.id;
-            const ctxBase = {
-                objektovyTyp: objTyp.elementName,
-                ...(objectId !== undefined ? { objectId } : {}),
-                geometryIndex: 0,
-            };
             for (let gi = 0; gi < zaznam.geometrie.length; gi++) {
                 const geom = zaznam.geometrie[gi];
                 if (geom === undefined)
                     continue;
-                const ctx = { ...ctxBase, geometryIndex: gi };
+                const ctx = mkCtx(objTyp.elementName, objectId, gi);
                 switch (geom.type) {
                     case 'Point':
                         errors.push(...checkPoint(geom.data, ctx));
@@ -144,7 +139,7 @@ export function checkGeometricValidity(dtm) {
             }
             // oblastObjektuKI (pokud existuje)
             if (zaznam.oblastObjektuKI !== undefined) {
-                const ctx = { ...ctxBase, geometryIndex: -1 };
+                const ctx = mkCtx(objTyp.elementName, objectId, -1);
                 errors.push(...checkPolygon(zaznam.oblastObjektuKI, ctx));
             }
         }

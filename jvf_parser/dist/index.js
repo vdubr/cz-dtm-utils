@@ -4,7 +4,7 @@ export * from './1.4.3/index.js';
 // …a poté verzní router, jehož `parseJvfDtm` (dispatch dle verze, R3/R4)
 // přebíjí stejnojmenný export z 1.4.3 (explicitní re-export uvedený jako
 // poslední má v použitém bundleru přednost před `export *`).
-export { parseJvfDtm, getEntityCatalog, getEnumLabels, getBooleanAttrs, labelForAttribute, resolveDtmVersion, resolveDialectVersion, resolveUdmVersion, detectVersionString, sniffVersionByStructure, isErrorProtocolXml, } from './router.js';
+export { parseJvfDtm, getEntityCatalog, getEnumLabels, getBooleanAttrs, labelForAttribute, resolveDtmVersion, resolveDialectVersion, detectVersionString, sniffVersionByStructure, isErrorProtocolXml, } from './router.js';
 // Registr dialektů (UDM, ŽXML) — detekce a parsování.
 export { PARSER_DIALECTS, getParserDialect } from './dialects/registry.js';
 export { parseStaniceniData } from './dialects/zxml.js';
@@ -18,10 +18,12 @@ export { endConnectors, offsetPolyline, pointsAlongLine } from './styles/lineGeo
 // podle typu geometrie a hodnot atributů (viewer i export do CAD).
 export { SYMBOLOGY as KATALOG_SYMBOLOGY, FALLBACK_COLORS as KATALOG_FALLBACK_COLORS, DEFAULT_COLOR as KATALOG_DEFAULT_COLOR, } from './katalog/symbology.js';
 export { VARIANT_ATTR as KATALOG_VARIANT_ATTR } from './katalog/variantAttrMap.js';
-export { getKatalogSymbology, katalogGeomOf, parseKatalogLineStyle, resolveKatalogLook, resolveKatalogRepresentativeLook, resolveKatalogVariantLooks, resolveKatalogVariantValue, } from './katalog/resolve.js';
+export { katalogGeomOf, parseKatalogLineStyle, resolveKatalogLook, resolveKatalogRepresentativeLook, resolveKatalogVariantLooks, resolveKatalogVariantValue, } from './katalog/resolve.js';
 export { katalogSymbolId, resolveKatalogAppearance, resolveKatalogRepresentativeAppearance, } from './katalog/appearance.js';
 export { ZXML_STYLES } from './zxml-1.5.1.6/generated/styles.js';
-export { UDM_STYLES, getUdmStyle, resolveUdmAppearance, resolveUdmRepresentativeAppearance, } from './udm-2.1.1/styles.js';
+// Tabulka vzhledu UDM 2.1.1 (generuje scripts/udm/build-udm-styles.py);
+// vzhled záznamu řeší obecné getObjectStyle / resolveAppearance výše.
+export { UDM_STYLES } from './udm-2.1.1/generated/styles.js';
 // Protokol chyb (ServisJVFDTM/ProtokolChyb) — samostatný artefakt (R5).
 export { parseErrorProtocol } from './1.5.0.1/error-protocol.js';
 //# sourceMappingURL=index.js.map

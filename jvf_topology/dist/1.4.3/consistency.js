@@ -9,7 +9,7 @@
  * - `POLYGON_MULTICURVE_POINT_COUNT_MISMATCH`
  * - `POLYGON_MULTICURVE_COORDS_MISMATCH`
  */
-import { mkError, toPoints } from './geometry-math.js';
+import { mkCtx, mkError, toPoints } from './geometry-math.js';
 /**
  * Vrstva 2: Konzistence Polygon ↔ MultiCurve uvnitř záznamu.
  *
@@ -35,11 +35,7 @@ export function checkPolygonMultiCurveConsistency(dtm) {
             const mcEntry = multiCurveEntries[0];
             if (polyEntry === undefined || mcEntry === undefined)
                 continue;
-            const ctx = {
-                objektovyTyp: objTyp.elementName,
-                ...(objectId !== undefined ? { objectId } : {}),
-                geometryIndex: polyEntry.i,
-            };
+            const ctx = mkCtx(objTyp.elementName, objectId, polyEntry.i);
             const polyDim = polyEntry.g.data.srsDimension;
             const mcDim = mcEntry.g.data.srsDimension;
             // XY body exterioru polygonu (jako Point2D[])

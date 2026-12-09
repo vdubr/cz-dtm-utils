@@ -26,20 +26,16 @@ import {
 } from '../state/appMode.js';
 import { getProjectCount } from '../state/projects.js';
 import { showConfirm } from './confirmModal.js';
-import { joinCs } from '../util/text.js';
+import { escapeHtml, joinCs, plural } from '../util/text.js';
 import { openInfoModal } from './infoModal.js';
 import { openFeedbackModal } from './feedbackModal.js';
 import { track } from '../analytics.js';
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
 
 /** Text o zavření načtených souborů (prázdný, když nic načteno není). */
 function closingNote(): string {
   const n = getProjectCount();
   if (n === 0) return '';
-  const files = n === 1 ? 'načtený soubor' : n < 5 ? `${n} načtené soubory` : `${n} načtených souborů`;
+  const files = plural(n, 'načtený soubor', `${n} načtené soubory`, `${n} načtených souborů`);
   return `<p>Přepnutím se zavře ${files}.</p>`;
 }
 

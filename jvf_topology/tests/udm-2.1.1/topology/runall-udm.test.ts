@@ -37,7 +37,7 @@ const square = (): ZaznamObjektu =>
   });
 
 function udmDtm(objekty: ObjektovyTyp[]): JvfDtm {
-  return { verze: 'udm-2.1.1', verzeUdm: '2.1.1', datumZapisu: '', typZapisu: 'kompletní zápis', objekty };
+  return { verze: 'udm-2.1.1', dialect: { id: 'udm', version: '2.1.1' }, datumZapisu: '', typZapisu: 'kompletní zápis', objekty };
 }
 
 describe('runAllChecks — UDM (udm-2.1.1)', () => {

@@ -9,10 +9,7 @@
  * hoveru je skrytý (CSS).
  */
 
-export interface HoverFeatureRef {
-  elementName: string;
-  objectId: string;
-}
+import { featureRefKey, type FeatureRef } from '../state/zaznamId.js';
 
 const EMPTY_TEXT = 'Najeďte na prvek — zde se vypíšou všechny prvky pod kurzorem';
 
@@ -48,7 +45,7 @@ export function setHoverStatusEnabled(on: boolean): void {
 
 /** Text výpisu: typy v pořadí od nejvrchnějšího, stejné typy sloučené (×N). */
 export function formatHoverFeatures(
-  list: readonly HoverFeatureRef[],
+  list: readonly FeatureRef[],
   typeName: (elementName: string) => string = resolveTypeName,
 ): string {
   if (list.length === 0) return '';
@@ -59,9 +56,9 @@ export function formatHoverFeatures(
 }
 
 /** Aktualizuje výpis (bez práce s DOM, když se seznam nezměnil). */
-export function showHoverFeatures(list: readonly HoverFeatureRef[]): void {
+export function showHoverFeatures(list: readonly FeatureRef[]): void {
   if (!el || !textEl) return;
-  const key = list.map((f) => `${f.elementName}\u0000${f.objectId}`).join('\u0001');
+  const key = list.map((f) => featureRefKey(f.elementName, f.objectId)).join('\u0001');
   if (key === lastKey) return;
   lastKey = key;
   const text = formatHoverFeatures(list);

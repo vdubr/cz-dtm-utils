@@ -33,10 +33,6 @@ export function katalogGeomOf(codeSuffix) {
             return 'plocha';
     }
 }
-/** Symbologie objektu z Katalogu, nebo `undefined`. */
-export function getKatalogSymbology(codeBase) {
-    return SYMBOLOGY[codeBase];
-}
 /**
  * Čárkování z popisu typu čáry Katalogu (mm papíru).
  *

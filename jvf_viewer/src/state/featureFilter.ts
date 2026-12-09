@@ -1,5 +1,6 @@
 import type { ObjektovyTyp, ZaznamObjektu } from 'jvf-parser';
 import { resolveProjectKey } from './projects.js';
+import { getLevel } from 'jvf-topology';
 
 /**
  * Globální filtr prvků — jednotný stav filtrovacích dimenzí, které se
@@ -80,29 +81,9 @@ function notify(): void {
   for (const listener of listeners) listener();
 }
 
-/**
- * Vrátí úroveň umístění záznamu (LEVEL: −3 až +3) ze specifických atributů
- * `UrovenUmisteniObjektuZPS/TI/DI`, nebo `null` pokud atribut chybí či není
- * číslem. Obdoba `getLevel` z `jvf-topology` (ta není ve veřejném API
- * knihovny — viewer si ji drží lokálně).
- */
-export function getZaznamLevel(zaznam: ZaznamObjektu): number | null {
-  const a = zaznam.attributes ?? {};
-  const v =
-    a['UrovenUmisteniObjektuZPS'] ??
-    a['UrovenUmisteniObjektuTI'] ??
-    a['UrovenUmisteniObjektuDI'];
-  if (typeof v === 'number' && Number.isFinite(v)) return v;
-  if (typeof v === 'string' && v !== '') {
-    const n = Number(v);
-    if (Number.isFinite(n)) return n;
-  }
-  return null;
-}
-
-/** Převede úroveň záznamu na klíč dimenze filtru. */
+/** Převede úroveň záznamu na klíč dimenze filtru (úroveň = `getLevel` z jvf-topology). */
 export function resolveLevelKey(zaznam: ZaznamObjektu): LevelKey {
-  const level = getZaznamLevel(zaznam);
+  const level = getLevel(zaznam);
   return level === null ? LEVEL_NONE : String(level);
 }
 

@@ -34,11 +34,6 @@ export declare function sniffVersionByStructure(xml: string): JvfVersion;
  * strukturou XSD (+ warn); jiná struktura → `null` (čte se jako JVF DTM).
  */
 export declare function resolveDialectVersion(xml: string): DialectVersion | null;
-/**
- * Vyřeší verzi UDM souboru z `<VerzeJVFUDM>`, nebo `null`.
- * @deprecated použij `resolveDialectVersion` (pokrývá všechny dialekty).
- */
-export declare function resolveUdmVersion(xml: string): JvfVersion | null;
 /** Vyřeší verzi souboru dle R4 (bez ohledu na ServisJVFDTM). */
 export declare function resolveDtmVersion(xml: string): JvfVersion;
 /**
