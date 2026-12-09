@@ -49,7 +49,7 @@ import type {
 
 ```typescript
 import {
-  SUPPORTED_VERSIONS,    // readonly tuple of all implemented versions
+  JVF_VERSIONS,          // readonly tuple of all implemented JVF DTM versions
   DEFAULT_VERSION,       // the latest / default one
   isSupportedVersion,    // type guard for runtime checks
   type JvfVersion,

@@ -31,6 +31,7 @@ import { isQuickClick } from '../viewer3d/quickClick.js';
 import { raycastForMeasure, rayPlaneFromClient, sceneToSjtsk } from '../viewer3d/threeScene.js';
 import { clearParcel3d, showParcel3d } from '../viewer3d/parcel3d.js';
 import { track } from '../analytics.js';
+import { escapeHtml } from '../util/text.js';
 
 export interface ParcelInfo {
   ku: string;
@@ -180,10 +181,6 @@ let lastClickZ = 0;
 
 export function isParcelQueryActive(): boolean {
   return active;
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
 function renderHint(): void {

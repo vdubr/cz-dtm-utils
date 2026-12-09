@@ -13,7 +13,6 @@ export {
   labelForAttribute,
   resolveDtmVersion,
   resolveDialectVersion,
-  resolveUdmVersion,
   detectVersionString,
   sniffVersionByStructure,
   isErrorProtocolXml,
@@ -53,7 +52,6 @@ export {
 export type { ObjectSymbology, SymbolVariant } from './katalog/symbology.js';
 export { VARIANT_ATTR as KATALOG_VARIANT_ATTR } from './katalog/variantAttrMap.js';
 export {
-  getKatalogSymbology,
   katalogGeomOf,
   parseKatalogLineStyle,
   resolveKatalogLook,
@@ -68,13 +66,10 @@ export {
   resolveKatalogRepresentativeAppearance,
 } from './katalog/appearance.js';
 export { ZXML_STYLES } from './zxml-1.5.1.6/generated/styles.js';
-export {
-  UDM_STYLES,
-  getUdmStyle,
-  resolveUdmAppearance,
-  resolveUdmRepresentativeAppearance,
-} from './udm-2.1.1/styles.js';
-export type { UdmAppearance, UdmAttrRule, UdmObjectStyle } from './udm-2.1.1/styles.js';
+// Tabulka vzhledu UDM 2.1.1 (generuje scripts/udm/build-udm-styles.py);
+// vzhled záznamu řeší obecné getObjectStyle / resolveAppearance výše.
+export { UDM_STYLES } from './udm-2.1.1/generated/styles.js';
+export type { UdmAppearance, UdmAttrRule, UdmObjectStyle } from './udm-2.1.1/generated/styles.js';
 
 // Protokol chyb (ServisJVFDTM/ProtokolChyb) — samostatný artefakt (R5).
 export { parseErrorProtocol } from './1.5.0.1/error-protocol.js';

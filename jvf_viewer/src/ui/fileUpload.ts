@@ -15,6 +15,7 @@ import { clearProjects, getProjects } from '../state/projects.js';
 import { extentProps, sizeBucket, track } from '../analytics.js';
 import { readConsent } from '../state/measureConsent.js';
 import { projectExtents } from '../state/projectExtents.js';
+import { escapeHtml } from '../util/text.js';
 
 /**
  * Validace verze souboru (1.5.0.1+ chování):
@@ -66,14 +67,6 @@ async function validateFileVersion(data: JvfDtm, sourceLabel: string): Promise<b
   });
 
   return false;
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 /**

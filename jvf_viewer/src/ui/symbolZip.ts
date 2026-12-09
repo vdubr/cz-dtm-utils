@@ -7,8 +7,7 @@ import { dialectOf, getEntityCatalog, getExtensionTable, getStyleTable, type App
 import { listStyleVariants } from '../map/dialectStyle.js';
 import { downloadBlob } from '../util/download.js';
 import { createZip, type ZipEntry } from '../util/zip.js';
-
-const SVG_BASE = `${import.meta.env.BASE_URL}symboly/`;
+import { SVG_BASE } from '../util/symbols.js';
 
 interface SymbolEntry {
   symbol: string;
@@ -93,15 +92,19 @@ function csvCell(s: string | undefined): string {
 async function buildSymbolZip(entries: readonly SymbolEntry[]): Promise<Uint8Array<ArrayBuffer>> {
   const files: ZipEntry[] = [];
   const csv = ['soubor;symbol;objekt;element;kod;atribut;hodnota;popisek;barva'];
-  const cache = new Map<string, string>();
+  // SVG stahujeme souběžně, každý soubor jednou; neúspěšné (ne-OK) se vynechají.
+  const paths = [...new Set(entries.map((e) => e.path))];
+  const svgs = new Map(
+    await Promise.all(
+      paths.map(async (path) => {
+        const res = await fetch(SVG_BASE + path);
+        return [path, res.ok ? await res.text() : null] as const;
+      })
+    )
+  );
   for (const e of entries) {
-    let svg = cache.get(e.path);
-    if (svg === undefined) {
-      const res = await fetch(SVG_BASE + e.path);
-      if (!res.ok) continue;
-      svg = await res.text();
-      cache.set(e.path, svg);
-    }
+    const svg = svgs.get(e.path);
+    if (svg == null) continue;
     const label = e.valueLabel ?? e.value ?? 'základní';
     const name = `${safe(e.objectName)}/${safe(label)}__${e.symbol}.svg`;
     files.push({ name, data: svg });

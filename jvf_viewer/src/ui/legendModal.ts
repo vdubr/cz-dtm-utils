@@ -21,6 +21,7 @@ import { attachSearchClear, matchesSearch, normalizeSearch } from './searchField
 import { buildGeometryIcon, type SwatchKind } from './symbolSwatch.js';
 import { downloadSymbolZip } from './symbolZip.js';
 import { buildPartLabel } from './partLabel.js';
+import { plural } from '../util/text.js';
 
 /**
  * Metadata entity z katalogu aktivní verze (širší varianta — 1.5.0.1 zahrnuje
@@ -100,12 +101,6 @@ function geomLabel(meta: EntityMeta): string {
   }
 }
 
-/** „typ / typy / typů" podle počtu. */
-function pluralTypes(n: number): string {
-  if (n === 1) return 'typ';
-  return n >= 2 && n <= 4 ? 'typy' : 'typů';
-}
-
 /** Obsahová část v legendě — sekce a počet typů (lišta čipů nad legendou). */
 interface LegendPart {
   cast: string;
@@ -137,7 +132,7 @@ function renderPartChips(nav: HTMLElement, container: HTMLElement, parts: readon
     chip.type = 'button';
     chip.className = 'legend-part-chip';
     chip.dataset['part'] = cast;
-    chip.title = `${contentPartTitle(cast)} — ${count} ${pluralTypes(count)}`;
+    chip.title = `${contentPartTitle(cast)} — ${count} ${plural(count, 'typ', 'typy', 'typů')}`;
     const n = document.createElement('span');
     n.className = 'legend-part-count';
     n.textContent = String(count);
@@ -234,7 +229,7 @@ function renderLegendContent(container: HTMLElement, filter: string = ''): Legen
     const color = LAYER_COLORS[cast] ?? '#90a4ae';
     groupHeader.innerHTML = `
       <span class="legend-cast-name part-underline" style="--part-color:${color}">${cast}<span class="part-title">${contentPartTitle(cast)}</span></span>
-      <span class="legend-cast-count">${total} ${pluralTypes(total)}</span>
+      <span class="legend-cast-count">${total} ${plural(total, 'typ', 'typy', 'typů')}</span>
     `;
     groupEl.appendChild(groupHeader);
 

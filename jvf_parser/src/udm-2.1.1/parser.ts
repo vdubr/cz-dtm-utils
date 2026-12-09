@@ -8,7 +8,7 @@
  * proto reusuje z 1.5.0.1, liší se jen parser atributů (`attributes.ts`).
  *
  * Výsledné `verze` = id `udm-<VerzeJVFUDM>`; surové hodnoty hlavičky jsou
- * v `verzeJvfDtm` a `verzeUdm`.
+ * v `verzeJvfDtm` a `dialect.version`.
  */
 import { dialectVersionId } from 'jvf-dtm-types';
 import { parseJvfDtm1501 } from '../1.5.0.1/parser.js';
@@ -38,6 +38,5 @@ export function parseUdm(xml: string, verzeUdm?: string): JvfDtm {
     verze: dialectVersionId('udm', udm),
     verzeJvfDtm: dtm.verze,
     dialect: { id: 'udm', version: udm },
-    verzeUdm: udm,
   };
 }

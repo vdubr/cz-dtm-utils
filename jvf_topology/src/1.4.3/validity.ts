@@ -18,7 +18,7 @@ import type {
   JvfDtm,
 } from 'jvf-dtm-types';
 import type { ErrorCtx, Point2D, TopologyError } from './types.js';
-import { hasSelfIntersection, mkError, toPoints } from './geometry-math.js';
+import { hasSelfIntersection, mkCtx, mkError, toPoints } from './geometry-math.js';
 
 function checkNaNInfinity(coords: number[], ctx: ErrorCtx): TopologyError[] {
   for (let i = 0; i < coords.length; i++) {
@@ -191,17 +191,12 @@ export function checkGeometricValidity(dtm: JvfDtm): TopologyError[] {
   for (const objTyp of dtm.objekty) {
     for (const zaznam of objTyp.zaznamy) {
       const objectId = zaznam.commonAttributes.id;
-      const ctxBase: ErrorCtx = {
-        objektovyTyp: objTyp.elementName,
-        ...(objectId !== undefined ? { objectId } : {}),
-        geometryIndex: 0,
-      };
 
       for (let gi = 0; gi < zaznam.geometrie.length; gi++) {
         const geom = zaznam.geometrie[gi];
         if (geom === undefined) continue;
 
-        const ctx: ErrorCtx = { ...ctxBase, geometryIndex: gi };
+        const ctx = mkCtx(objTyp.elementName, objectId, gi);
 
         switch (geom.type) {
           case 'Point':
@@ -221,7 +216,7 @@ export function checkGeometricValidity(dtm: JvfDtm): TopologyError[] {
 
       // oblastObjektuKI (pokud existuje)
       if (zaznam.oblastObjektuKI !== undefined) {
-        const ctx: ErrorCtx = { ...ctxBase, geometryIndex: -1 };
+        const ctx = mkCtx(objTyp.elementName, objectId, -1);
         errors.push(...checkPolygon(zaznam.oblastObjektuKI, ctx));
       }
     }

@@ -120,10 +120,5 @@ export const DTM_SERVICES: readonly DtmService[] = [
   },
 ];
 
-/** Klíč podvrstvy v rámci celé DTM (`svc:name`). */
-export function dtmKey(serviceId: string, name: string): string {
-  return `${serviceId}:${name}`;
-}
-
 /** Velikost pixelu OGC (0,28 mm) — převod měřítka na rozlišení mapy. */
 export const OGC_PIXEL_M = 0.00028;

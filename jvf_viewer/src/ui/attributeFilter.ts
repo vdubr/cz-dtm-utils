@@ -1,7 +1,7 @@
 import type OlMap from 'ol/Map.js';
 import { createEmpty, extend, isEmpty } from 'ol/extent.js';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
-import { isJvfFeatureDisplayed } from '../map/jvfLayers.js';
+import { displayedJvfFeatures } from '../map/jvfLayers.js';
 import { zoomToThreeExtent } from '../viewer3d/threeScene.js';
 import { getIs3dActive } from './toggle3d.js';
 import {
@@ -184,13 +184,9 @@ function buildZoomButton(): HTMLElement {
 function zoomToFiltered(): void {
   if (!olMap || !getJvfLayers) return;
   const extent = createEmpty();
-  for (const { olLayer } of getJvfLayers()) {
-    if (!olLayer.getVisible()) continue;
-    for (const f of olLayer.getSource()?.getFeatures() ?? []) {
-      if (!isJvfFeatureDisplayed(f)) continue;
-      const g = f.getGeometry();
-      if (g) extend(extent, g.getExtent());
-    }
+  for (const f of displayedJvfFeatures(getJvfLayers())) {
+    const g = f.getGeometry();
+    if (g) extend(extent, g.getExtent());
   }
   if (isEmpty(extent)) return;
   if (getIs3dActive()) zoomToThreeExtent(extent[0]!, extent[1]!, extent[2]!, extent[3]!);

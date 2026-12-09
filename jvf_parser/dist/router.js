@@ -113,14 +113,6 @@ export function resolveDialectVersion(xml) {
     }
     return null;
 }
-/**
- * Vyřeší verzi UDM souboru z `<VerzeJVFUDM>`, nebo `null`.
- * @deprecated použij `resolveDialectVersion` (pokrývá všechny dialekty).
- */
-export function resolveUdmVersion(xml) {
-    const v = resolveDialectVersion(xml);
-    return v && dialectOf(v)?.id === 'udm' ? v : null;
-}
 /** Vyřeší verzi souboru dle R4 (bez ohledu na ServisJVFDTM). */
 export function resolveDtmVersion(xml) {
     const dialect = resolveDialectVersion(xml);

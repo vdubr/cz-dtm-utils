@@ -50,23 +50,4 @@ export function rawDialectVersion(version) {
 export function isDialectVersion(v) {
     return DIALECTS.some((d) => d.versions.includes(v));
 }
-/** Je id verze UDM (`udm-…`)? */
-export function isUdmVersion(v) {
-    return UDM_VERSIONS.includes(v);
-}
-/** Je id verze ŽXML (`zxml-…`)? */
-export function isZxmlVersion(v) {
-    return ZXML_VERSIONS.includes(v);
-}
-/** Nejnovější podporovaná verze UDM (fallback pro neznámou `VerzeJVFUDM`). */
-export const LATEST_UDM_VERSION = 'udm-2.1.1';
-/** Nejnovější podporovaná verze ŽXML. */
-export const LATEST_ZXML_VERSION = 'zxml-1.5.1.6';
-/**
- * Id verze UDM z hodnoty `<VerzeJVFUDM>` (např. `2.1.1` → `udm-2.1.1`).
- * @deprecated použij `dialectVersionId('udm', raw)`.
- */
-export function udmVersionId(verzeJvfUdm) {
-    return dialectVersionId('udm', verzeJvfUdm);
-}
 //# sourceMappingURL=dialects.js.map

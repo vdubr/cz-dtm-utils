@@ -20,6 +20,7 @@ import { PRODUCTION_HOSTS } from './posthog.js';
 import type { StoredData, StoredFeedback } from './sync.js';
 import { regionLabel, regionPrefix } from './regions.js';
 import { normalizeAppModeId } from '../state/appModeIds.js';
+import { escapeHtml, plural } from '../util/text.js';
 
 type Extent = [number, number, number, number];
 
@@ -133,8 +134,7 @@ const TOOLS: Tool[] = ['jvf', 'zxml'];
 const TOOL_LABEL: Record<Tool, string> = { jvf: 'JVF', zxml: 'ŽXML' };
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
-const esc = (s: unknown): string =>
-  String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: unknown): string => escapeHtml(String(s));
 const mmss = (s: number): string => {
   s = Math.round(s);
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
@@ -147,7 +147,6 @@ const extSize = (e: Extent): string => {
   const w = e[2] - e[0], h = e[3] - e[1];
   return Math.max(w, h) < 1000 ? `${Math.round(w)} × ${Math.round(h)} m` : `${km(w)} × ${km(h)} km`;
 };
-const plural = (n: number, one: string, few: string, many: string): string => (n === 1 ? one : n > 1 && n < 5 ? few : many);
 
 /* ── Převod uložených dat ───────────────────────────────────── */
 const parseIso = (s: string): number => new Date(s + 'T00:00:00Z').getTime();

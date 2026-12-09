@@ -1,24 +1,3 @@
-/**
- * Vzhled objektů čistého JVF DTM podle Katalogu kartografických symbolů
- * DTM ČR (ČÚZK) — sdílí ho viewer (2D/3D/legenda) i export do CAD.
- *
- * Katalog je klíčovaný jen kódem objektu (`codeBase`), ale objekt může mít
- * bod, linii, plochu i definiční bod. Vzhled se proto skládá podle typu
- * geometrie (přípona kódu `-01` bod, `-02` linie, `-03` plocha, `-04`
- * definiční bod):
- *
- * 1. základ objektu,
- * 2. varianta podle geometrie (`attrKey` null / „geometrie", hodnota
- *    „bod" / „linie" / „plocha"),
- * 3. varianta podle hodnoty atributu (`VARIANT_ATTR`). Katalog má u jedné
- *    hodnoty často dvě varianty — plošnou (obrys + výplň) a bodovou (značka);
- *    vybere se ta, která odpovídá geometrii.
- *
- * Konvence Katalogu: barva linie a bodu bývá ve `fillColor`; u ploch bez
- * `strokeColor`, ale s tloušťkou a sytou barvou (ochranná pásma, záměry) je
- * `fillColor` barva obrysu — taková plocha se nevyplňuje.
- */
-import { type ObjectSymbology } from './symbology.js';
 export type KatalogGeom = 'bod' | 'linie' | 'plocha' | 'defbod';
 /** Vzhled záznamu podle Katalogu. */
 export interface KatalogLook {
@@ -54,8 +33,6 @@ interface AttrSource {
 }
 /** Typ geometrie z přípony kódu objektu (`-01` … `-04`). */
 export declare function katalogGeomOf(codeSuffix: string): KatalogGeom;
-/** Symbologie objektu z Katalogu, nebo `undefined`. */
-export declare function getKatalogSymbology(codeBase: string): ObjectSymbology | undefined;
 /**
  * Čárkování z popisu typu čáry Katalogu (mm papíru).
  *

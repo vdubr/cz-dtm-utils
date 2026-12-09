@@ -19,7 +19,6 @@ import { endConnectors, offsetPolyline } from 'jvf-parser';
 import {
   KATALOG_DEFAULT_COLOR as DEFAULT_COLOR,
   KATALOG_FALLBACK_COLORS as FALLBACK_COLORS,
-  parseKatalogLineStyle,
   resolveKatalogLook,
   resolveKatalogRepresentativeLook,
   resolveKatalogVariantLooks,
@@ -55,6 +54,7 @@ import {
   type RecordAttributes,
 } from '../state/featureFilter.js';
 import { resolveProjectKey } from '../state/projects.js';
+import { SVG_BASE } from '../util/symbols.js';
 
 // Barvy obsahových částí (náhradní barva objektů mimo Katalog)
 export { KATALOG_FALLBACK_COLORS as LAYER_COLORS } from 'jvf-parser';
@@ -74,9 +74,6 @@ export const ZAPIS_HIGHLIGHT_COLORS: Record<
   u: { stroke: '#bf8700', fill: '#bf870033' },
   d: { stroke: '#e02020', fill: '#e0202033' },
 };
-
-/** Base path for SVG symbols served from public/symboly/ */
-const SVG_BASE = `${import.meta.env.BASE_URL}symboly/`;
 
 /**
  * Referenční měřítko pro převod mm (papírová velikost v katalogu) na metry
@@ -154,9 +151,6 @@ function buildPolygonRings(poly: GmlPolygon): number[][][] {
 function mmToPx(mm: number): number {
   return Math.max(1, mm * 3.78);
 }
-
-/** Čárkování z popisu typu čáry Katalogu (mm papíru) — viz `parseKatalogLineStyle`. */
-export const parseLineStyle = parseKatalogLineStyle;
 
 /**
  * Convert dash pattern from mm (on paper at REFERENCE_SCALE) to px on screen
@@ -641,6 +635,14 @@ export function isJvfFeatureDisplayed(feature: FeatureLike): boolean {
   if (!isAttributeVisible(feature.get('jvfAttrs') as RecordAttributes | undefined)) return false;
   const zo = feature.get('jvfZapisObjektu') as string | undefined;
   return !isChangesetZapis(zo) || isShowZapis(zo);
+}
+
+/** Právě kreslené prvky JVF: viditelné vrstvy, jen prvky prošlé `isJvfFeatureDisplayed`. */
+export function displayedJvfFeatures(layers: readonly JvfVectorLayer[]): Feature[] {
+  return layers
+    .filter((l) => l.olLayer.getVisible())
+    .flatMap((l) => l.olLayer.getSource()?.getFeatures() ?? [])
+    .filter(isJvfFeatureDisplayed);
 }
 
 export function buildJvfLayers(objekty: ObjektovyTyp[]): {

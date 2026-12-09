@@ -20,13 +20,6 @@ import {
 export const JVF_VERSIONS = ['1.4.3', '1.5.0.1', '1.5.0.2'] as const;
 export type JvfBaseVersion = (typeof JVF_VERSIONS)[number];
 
-/**
- * Verze JVF DTM (bez dialektů). Viewer bere poslední prvek jako výchozí
- * verzi režimu JVF.
- * @deprecated použij `JVF_VERSIONS`.
- */
-export const SUPPORTED_VERSIONS = JVF_VERSIONS;
-
 /** Id datového modelu, se kterým umí monorepo pracovat (JVF DTM nebo dialekt). */
 export type JvfVersion = JvfBaseVersion | DialectVersion;
 

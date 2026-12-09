@@ -54,7 +54,6 @@ export { ENUM_LABELS } from './generated/enum-labels.js';
 
 export {
   JVF_VERSIONS,
-  SUPPORTED_VERSIONS,
   DEFAULT_VERSION,
   LATEST_JVF_VERSION,
   isSupportedVersion,
@@ -69,12 +68,7 @@ export {
   rawDialectVersion,
   isDialectVersion,
   UDM_VERSIONS,
-  LATEST_UDM_VERSION,
-  isUdmVersion,
-  udmVersionId,
   ZXML_VERSIONS,
-  LATEST_ZXML_VERSION,
-  isZxmlVersion,
 } from 'jvf-dtm-types';
 export type {
   JvfVersion,

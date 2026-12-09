@@ -278,11 +278,15 @@ export async function loadTerrainTexture(bbox: BBox, req: TerrainTextureRequest)
     if (req.basemap === 'none') throw new Error('Není co nanést na terén');
     return loadBasemapTexture(bbox, req.basemap, maxPx);
   }
-  const base = req.basemap !== 'none' ? await loadBasemapTexture(bbox, req.basemap, maxPx) : null;
-  const baseImage = base?.image as HTMLCanvasElement | undefined;
   // Rozměr podle bboxu (ne podle podkladu) — překryvy jsou ostré, i když
   // jemnější dlaždice podkladu neexistují (podklad se jen roztáhne).
   const { width, height } = sizeForBbox(bbox, maxPx);
+  // Podklad i překryvy se stahují souběžně; kreslí se pak v pevném pořadí.
+  const [base, images] = await Promise.all([
+    req.basemap !== 'none' ? loadBasemapTexture(bbox, req.basemap, maxPx) : null,
+    Promise.all(req.overlays.map((l) => loadOverlayImage(bbox, width, height, l))),
+  ]);
+  const baseImage = base?.image as HTMLCanvasElement | undefined;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -295,7 +299,6 @@ export async function loadTerrainTexture(bbox: BBox, req: TerrainTextureRequest)
     ctx.fillStyle = req.background;
     ctx.fillRect(0, 0, width, height);
   }
-  const images = await Promise.all(req.overlays.map((l) => loadOverlayImage(bbox, width, height, l)));
   images.forEach((img, i) => {
     if (!img) return;
     ctx.globalAlpha = req.overlays[i]!.opacity;

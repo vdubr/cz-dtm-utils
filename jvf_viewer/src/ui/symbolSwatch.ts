@@ -8,8 +8,7 @@ import { endConnectors, offsetPolyline, pointsAlongLine, type ObjektovyTyp } fro
 import { resolveDataStyle, tickWidthPx, type ResolvedStyle } from '../map/jvfLayers.js';
 import { LINE_SYMBOLS } from '../map/lineSymbols.generated.js';
 import { loadLineSymbol, partStrokePx } from '../map/lineSymbolShapes.js';
-
-const SVG_BASE = `${import.meta.env.BASE_URL}symboly/`;
+import { SVG_BASE } from '../util/symbols.js';
 
 /**
  * URL značky pro náhled (legenda, panely): značky SŽ (`zxml/`) mají náhled

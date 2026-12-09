@@ -11,6 +11,7 @@ import { renderApp } from './app.js';
 import { POSTHOG_APP, PROJECT_ID, PostHogAuthError, hogql } from './posthog.js';
 import { clearAll, loadData, loadKey, saveData, saveKey } from './store.js';
 import { syncData, type StoredData } from './sync.js';
+import { plural } from '../util/text.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -59,7 +60,7 @@ async function refresh(): Promise<void> {
     const saved = saveData(data);
     renderSub();
     renderApp(data);
-    const n = (k: number, one: string, few: string, many: string): string => `${k} ${k === 1 ? one : k < 5 ? few : many}`;
+    const n = (k: number, one: string, few: string, many: string): string => `${k} ${plural(k, one, few, many)}`;
     const what = res.added
       ? n(res.added, 'nová událost', 'nové události', 'nových událostí') +
         (res.newVisits ? `, ${n(res.newVisits, 'nový přístup', 'nové přístupy', 'nových přístupů')}` : '')

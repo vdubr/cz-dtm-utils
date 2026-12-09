@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import type { ZaznamObjektu } from 'jvf-dtm-types';
 import {
   UDM_STYLES,
-  getUdmStyle,
-  resolveUdmAppearance,
-  resolveUdmRepresentativeAppearance,
+  getObjectStyle,
+  resolveAppearance,
+  resolveRepresentativeAppearance,
 } from '../../src/index.js';
 
 const zaznam = (attributes: ZaznamObjektu['attributes']): ZaznamObjektu => ({
@@ -23,21 +23,21 @@ describe('UDM_STYLES — symbologie UDM 2.1.1', () => {
     const keys = Object.keys(UDM_STYLES);
     expect(keys.length).toBe(469);
     expect(keys.every((k) => /^\d{10}-\d{2}$/.test(k))).toBe(true);
-    expect(getUdmStyle({ codeBase: '0100000299', codeSuffix: '02' })?.base.color).toBe('#ff0000'); // hranice budovy
-    expect(getUdmStyle({ codeBase: '9400001066', codeSuffix: '01' })).toBeDefined(); // strom
+    expect(getObjectStyle(UDM_STYLES, { codeBase: '0100000299', codeSuffix: '02' })?.base.color).toBe('#ff0000'); // hranice budovy
+    expect(getObjectStyle(UDM_STYLES, { codeBase: '9400001066', codeSuffix: '01' })).toBeDefined(); // strom
   });
 
   it('čárkování ze vzorníku: „čárkovaná 1" (n0.03) = 4 / 2 mm při 1:500', () => {
-    expect(getUdmStyle({ codeBase: '0100000195', codeSuffix: '02' })?.base.dashMm).toEqual([4, 2]);
+    expect(getObjectStyle(UDM_STYLES, { codeBase: '0100000195', codeSuffix: '02' })?.base.dashMm).toEqual([4, 2]);
   });
 
   it('VDZ podle číselníku: přerušovaná 3/3 m a 3/1,5 m (mm papíru = m × 2)', () => {
     const vdz = { codeBase: '9400001024', codeSuffix: '02' };
-    expect(resolveUdmAppearance(vdz, zaznam({ NazevVDZLinieAPlocha: 502 }))?.dashMm).toEqual([6, 6]);
-    expect(resolveUdmAppearance(vdz, zaznam({ NazevVDZLinieAPlocha: 503 }))?.dashMm).toEqual([6, 3]);
+    expect(resolveAppearance(UDM_STYLES, vdz, zaznam({ NazevVDZLinieAPlocha: 502 }))?.dashMm).toEqual([6, 6]);
+    expect(resolveAppearance(UDM_STYLES, vdz, zaznam({ NazevVDZLinieAPlocha: 503 }))?.dashMm).toEqual([6, 3]);
     // bez hodnoty číselníku jen základní vzhled (tloušťka), reprezentativní doplní barvu
-    expect(resolveUdmAppearance(vdz)?.dashMm).toBeUndefined();
-    expect(resolveUdmRepresentativeAppearance(vdz)?.color).toBeDefined();
+    expect(resolveAppearance(UDM_STYLES, vdz)?.dashMm).toBeUndefined();
+    expect(resolveRepresentativeAppearance(UDM_STYLES, vdz)?.color).toBeDefined();
   });
 
   it('všechna čárkování mají sudý počet prvků (čárka, mezera, …) a kladné délky', () => {

@@ -8,29 +8,14 @@
  * `DoprovodneInformace{GAD,KAD,DTI,VydejZPS,VydejDTI}` a `TypDatoveSady`
  * doplňuje T4 (`doprovodne-informace.ts`).
  */
-import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { XMLValidator } from 'fast-xml-parser';
 import { isSupportedVersion } from 'jvf-dtm-types';
 import { parseGeometrieObjektu1501 } from './geometry.js';
 import { parseAtributyObjektu1501 } from './attributes.js';
 import { isRecordElementName, resolveRecordKind } from './records.js';
 import { parseDoprovodneInformace1501 } from './doprovodne-informace.js';
-import { extractText, keepIdentifierText, XML_ENTITY_OPTIONS } from '../1.4.3/xml-helpers.js';
+import { createJvfXmlParser, extractText } from '../1.4.3/xml-helpers.js';
 const VALID_TYP_ZAPISU = ['kompletní zápis', 'změnové věty'];
-function createParser() {
-    return new XMLParser({
-        ignoreAttributes: false,
-        attributeNamePrefix: '@_',
-        removeNSPrefix: true,
-        // Záznamové věty (klíč = druh záznamu) i vícenásobné členy vždy jako pole.
-        isArray: (name) => isRecordElementName(name) || ['curveMember', 'ZaznamZmeny'].includes(name),
-        parseTagValue: true,
-        // ID zůstávají doslova jako text (úvodní nuly, „1e5" apod.).
-        tagValueProcessor: keepIdentifierText,
-        parseAttributeValue: true,
-        trimValues: true,
-        processEntities: XML_ENTITY_OPTIONS,
-    });
-}
 function parseZaznamObjektu1501(kindKey, zaznamEl, parseAttributes) {
     const kind = resolveRecordKind(kindKey);
     const { commonAttributes, attributes } = parseAttributes(zaznamEl['AtributyObjektu']);
@@ -104,7 +89,8 @@ export function parseJvfDtm1501(xml, options = {}) {
         const { msg, line, col } = validation.err;
         throw new Error(`Neplatný XML soubor: ${msg} (řádek ${line}, sloupec ${col})`);
     }
-    const parser = createParser();
+    // Záznamové věty (klíč = druh záznamu) i vícenásobné členy vždy jako pole.
+    const parser = createJvfXmlParser((name) => isRecordElementName(name) || ['curveMember', 'ZaznamZmeny'].includes(name));
     const parsed = parser.parse(xml);
     const jvfDtm = parsed['JVFDTM'];
     if (jvfDtm == null) {

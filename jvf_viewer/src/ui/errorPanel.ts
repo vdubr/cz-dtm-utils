@@ -5,6 +5,7 @@ import { findFeature } from '../map/jvfLayers.js';
 import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
 import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature } from '../viewer3d/threeScene.js';
 import { getIs3dActive, notifyMapAreaResized } from './toggle3d.js';
+import { plural } from '../util/text.js';
 
 type FilterType = 'all' | 'error' | 'warning';
 
@@ -35,7 +36,7 @@ function renderSummary(): void {
     summaryEl.className = 'error-summary summary-ok';
   } else {
     const parts: string[] = [];
-    if (errors   > 0) parts.push(`${errors} ${errors === 1 ? 'chyba' : errors < 5 ? 'chyby' : 'chyb'}`);
+    if (errors   > 0) parts.push(`${errors} ${plural(errors, 'chyba', 'chyby', 'chyb')}`);
     if (warnings > 0) parts.push(`${warnings} varování`);
     summaryEl.textContent = parts.join(', ');
     summaryEl.className = errors > 0 ? 'error-summary summary-errors' : 'error-summary summary-warnings';

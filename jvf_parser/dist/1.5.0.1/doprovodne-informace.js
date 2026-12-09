@@ -1,5 +1,5 @@
 import { parseMultiCurve, parsePoint, parsePolygon } from '../1.4.3/geometry-primitives.js';
-import { pickChild, extractText, extractAttributeValue } from '../1.4.3/xml-helpers.js';
+import { asObjectArray, pickChild, extractText, extractAttributeValue } from '../1.4.3/xml-helpers.js';
 /** Prefix názvů variant doprovodných informací. */
 const DOPROVODNE_PREFIX = 'DoprovodneInformace';
 function resolveTyp(raw) {
@@ -78,12 +78,8 @@ function collectOblasti(dopEl, out) {
     const oblastiEl = dopEl['OblastiKompletniZPS'];
     if (oblastiEl == null || typeof oblastiEl !== 'object')
         return;
-    const raw = oblastiEl['ZaznamOKZPS'];
-    const items = Array.isArray(raw) ? raw : raw != null ? [raw] : [];
-    for (const item of items) {
-        if (typeof item === 'object' && item !== null) {
-            out.push(parseZaznamOKZPS(item));
-        }
+    for (const item of asObjectArray(oblastiEl['ZaznamOKZPS'])) {
+        out.push(parseZaznamOKZPS(item));
     }
 }
 function extractTypDatoveSady(dopEl) {

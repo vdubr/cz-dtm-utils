@@ -10,15 +10,12 @@
 import type { JvfProject } from '../state/projects.js';
 import { showConfirm } from './confirmModal.js';
 import { downloadBlob } from '../util/download.js';
+import { escapeHtml } from '../util/text.js';
 import { getAppMode } from '../state/appMode.js';
 import { track } from '../analytics.js';
 import { countFilteredRecords, filterDtmForExport, isFeatureFilterActive } from '../state/featureFilter.js';
 
 const EXPORT_LABEL = 'Exportovat';
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
 
 /**
  * Volba „jen podle filtru“ — jen když je v Přehledu prvků aktivní filtr

@@ -7,7 +7,7 @@ import { findFeature } from '../map/jvfLayers.js';
 import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
 import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature, applyFeatureFilter } from '../viewer3d/threeScene.js';
 import { getIs3dActive, notifyMapAreaResized } from './toggle3d.js';
-import { dtmIdOf, resolveZaznamId } from '../state/zaznamId.js';
+import { dtmIdOf, findZaznamByRef, resolveZaznamId } from '../state/zaznamId.js';
 import { scrollIntoViewFast } from '../util/scroll.js';
 import { compareContentParts, contentPartTitle } from '../state/contentParts.js';
 import { isLayerVisible, subscribeLayerVisibility, toggleLayerVisible } from '../state/layerVisibility.js';
@@ -42,6 +42,7 @@ import {
 } from '../state/projects.js';
 import { buildPartLabel } from './partLabel.js';
 import { initAttributeFilter, renderAttributeFilter, setAttributeFilterData } from './attributeFilter.js';
+import { plural } from '../util/text.js';
 
 /** Filtr obsahové části: `'all'` nebo kód části (ZPS, ZPSUDM, ZDT, …). */
 type ContentFilter = 'all' | string;
@@ -97,9 +98,15 @@ function matchesFilter(ot: ObjektovyTyp): boolean {
   return isContentPartVisible(String(ot.obsahovaCast));
 }
 
-function matchesSearch(ot: ObjektovyTyp, z: ZaznamObjektu): boolean {
-  if (!currentSearch) return true;
-  return matchesQuery(normalizeSearch(currentSearch), ot.nazev, ot.elementName, z.commonAttributes?.id);
+/**
+ * Predikát fulltextu pro záznamy typu `ot` — dotaz (`currentSearch`) se
+ * normalizuje jednou za render a název / element typu jednou za typ, ne
+ * pro každý záznam.
+ */
+function searchMatcher(ot: ObjektovyTyp, query = normalizeSearch(currentSearch)): (z: ZaznamObjektu) => boolean {
+  if (!query) return () => true;
+  if (matchesQuery(query, ot.nazev, ot.elementName)) return () => true;
+  return (z) => matchesQuery(query, z.commonAttributes?.id);
 }
 
 // ── Filtr úrovní umístění (LEVEL) ─────────────────────────────────────────────
@@ -212,8 +219,8 @@ function renderSummary(): void {
     summaryEl.className = 'features-summary summary-empty';
     return;
   }
-  const typy = (n: number): string => (n === 1 ? 'typ' : n > 1 && n < 5 ? 'typy' : 'typů');
-  const zaznamu = (n: number): string => (n === 1 ? 'záznam' : n > 1 && n < 5 ? 'záznamy' : 'záznamů');
+  const typy = (n: number): string => plural(n, 'typ', 'typy', 'typů');
+  const zaznamu = (n: number): string => plural(n, 'záznam', 'záznamy', 'záznamů');
   const currentFilter = getContentPartFilter();
   if (!isFeatureFilterActive()) {
     summaryEl.textContent = `${totalTypes} ${typy(totalTypes)}, ${totalRecords} ${zaznamu(totalRecords)}`;
@@ -484,17 +491,21 @@ function renderRowsContent(): void {
 
   // Index záznamu držíme z původního pole `ot.zaznamy` (před search filtrem)
   // kvůli popisku „bez ID (#N)“ — pořadí záznamu v souboru.
+  const query = normalizeSearch(currentSearch);
   const filtered = currentObjekty
     .filter(matchesFilter)
-    .map((ot) => ({
-      ot,
-      zaznamy: ot.zaznamy
-        .map((z, idx) => ({ z, idx }))
-        // Odfiltrované záznamy (filtr úrovní) se skrývají úplně — stejné
-        // chování jako filtr obsahové části a fulltext, a konzistentní
-        // s mapou, kde odfiltrovaný prvek také zmizí.
-        .filter(({ z }) => matchesSearch(ot, z) && matchesFeatureFilter(z)),
-    }))
+    .map((ot) => {
+      const matchesSearch = searchMatcher(ot, query);
+      return {
+        ot,
+        zaznamy: ot.zaznamy
+          .map((z, idx) => ({ z, idx }))
+          // Odfiltrované záznamy (filtr úrovní) se skrývají úplně — stejné
+          // chování jako filtr obsahové části a fulltext, a konzistentní
+          // s mapou, kde odfiltrovaný prvek také zmizí.
+          .filter(({ z }) => matchesSearch(z) && matchesFeatureFilter(z)),
+      };
+    })
     .filter(({ zaznamy }) => zaznamy.length > 0);
 
   if (filtered.length === 0) {
@@ -747,17 +758,7 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
   // Najít objektový typ obsahující záznam — při více projektech může
   // existovat víc typů se stejným elementName; rozhoduje shoda objectId
   // (ten je kvalifikovaný projektem).
-  let found: { ot: ObjektovyTyp; z: ZaznamObjektu } | null = null;
-  for (const ot of currentObjekty) {
-    if (ot.elementName !== elementName) continue;
-    const z = ot.zaznamy.find(
-      (zz) => resolveZaznamId(zz, ot.zaznamy) === objectId,
-    );
-    if (z) {
-      found = { ot, z };
-      break;
-    }
-  }
+  const found = findZaznamByRef(currentObjekty, elementName, objectId);
 
   // Seznam se překresluje jen tehdy, když se musí změnit jeho obsah (sbalená
   // skupina, filtr, hledání). Jinak stačí přesunout označení — překreslení
@@ -773,14 +774,14 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
 
   // Pokud filtr / search skryje typ, zruš filtr (uživatel klikl, chce vidět)
   if (found) {
-    const { ot, z } = found;
+    const { ot, zaznam: z } = found;
     if (!matchesFilter(ot)) {
       setContentPartFilter([]);
       needsRender = true;
     }
     if (currentSearch) {
       // Zkontroluj, jestli se objekt projde aktuálním filtrem; pokud ne, vyčisti
-      if (!matchesSearch(ot, z)) {
+      if (!searchMatcher(ot)(z)) {
         currentSearch = '';
         searchInput.value = '';
         needsRender = true;

@@ -139,10 +139,6 @@ export function appModeForDtm(dtm: JvfDtm): AppMode {
   return appModeForVersion(dtm.verze);
 }
 
-function isAppMode(v: string | null): v is AppMode {
-  return APP_MODES.some((m) => m.id === v);
-}
-
 /** Adresa nástroje (`/`, `/udm`, `/zxml` — za `BASE_URL`). */
 export function appModeHref(target: AppMode): string {
   return import.meta.env.BASE_URL + appModeDef(target).path;
@@ -170,7 +166,7 @@ function readModeFromUrl(): AppMode {
     const fromPath = appModeFromPath(window.location.pathname);
     const param = new URLSearchParams(window.location.search).get(LEGACY_PARAM);
     const legacy = param !== null ? normalizeAppModeId(param) : null;
-    const wanted = fromPath ?? (isAppMode(legacy) ? legacy : DEFAULT_APP_MODE);
+    const wanted = fromPath ?? legacy ?? DEFAULT_APP_MODE;
     return isAppModeEnabled(wanted) ? wanted : DEFAULT_APP_MODE;
   } catch {
     return DEFAULT_APP_MODE;

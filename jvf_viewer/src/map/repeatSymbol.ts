@@ -5,8 +5,7 @@
  * Kreslí se vlastním rendererem stylu OL do pixelových souřadnic linie.
  */
 import { pointsAlongLine } from 'jvf-parser';
-
-const SVG_BASE = `${import.meta.env.BASE_URL}symboly/`;
+import { SVG_BASE } from '../util/symbols.js';
 
 const loading = new Map<string, Promise<HTMLImageElement | null>>();
 const loaded = new Map<string, HTMLImageElement | null>();
