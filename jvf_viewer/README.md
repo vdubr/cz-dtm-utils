@@ -57,7 +57,7 @@ with click-to-zoom.
 
 - Sample JVF files (ZPS, DI, TI, KI, OPL) loadable from a header dropdown.
 - Version selector — currently only 1.4.3 is supported, but the dropdown
-  is rendered from `SUPPORTED_VERSIONS` in `jvf-dtm-types`. Loading a file
+  is rendered from `JVF_VERSIONS` in `jvf-dtm-types`. Loading a file
   whose `verze` attribute does not match raises a confirmation dialog.
 - About dialog with build-time changelog (the same `CHANGELOG.md` from the
   repository root, imported via Vite's `?raw` suffix — no runtime fetch).
