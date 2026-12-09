@@ -7,6 +7,43 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 
 ## [Unreleased]
 
+### Nevydané — UDM
+> Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý
+> (`RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`, zadání #11
+> `tasks/vydani-udm-jzm/`).
+
+- **Nástroj UDM** (`/udm`, zelené schéma) jako třetí nástroj ve spouštěči;
+  staré odkazy `?mode=udm` se trvale přesměrují na `/udm`.
+- **Podpora UDM 2.1.1 (Univerzální datový model ČKZ)** — otevřeného
+  datového modelu České komory zeměměřičů, který rozšiřuje JVF DTM
+  (1.5.0.2) o objekty a atributy nad rámec DTM (stromy, mobiliář, svislé
+  a vodorovné dopravní značení, popisy, vrstevnice, pasportní údaje, přílohy).
+  Soubor UDM se rozpozná automaticky podle `VerzeJVFUDM`. Parser zvládá
+  zploštělou strukturu atributů UDM, katalog obsahuje všech 470 objektů
+  (393 DTM + 77 UDM s kódem `94…`) včetně českých popisků číselníků
+  `ckz_*`. Objekty UDM tvoří obsahové části ZPSUDM / DIUDM / TIUDM / OST.
+  Info ikona projektu ukazuje verzi UDM i podkladového JVF.
+- **Symbologie UDM** — všechny objekty souboru UDM (i objekty DTM) se ve 2D,
+  3D, legendě i panelu vrstev kreslí dle vzhledů UDM: barva, tloušťka čáry,
+  SVG symboly z knihovny ČKZ (přebarvené barvou objektu) a vzhled podle
+  hodnot číselníků. Barvy upravené pro světlý podklad (bílá → černá, světlé
+  odstíny ztmavené). Vzory linií (čárkování 75 typů čar) změřené
+  z vektorového vzorníku ČKZ ve skutečné velikosti; značky vložené do čar
+  (ploty, sítě TI) se nekreslí.
+- **Ukázkové soubory UDM** v nabídce vedle tlačítka „Nahrát soubor":
+  reálná ukázka ČKZ, minimální testovací soubor a samostatná ukázka
+  **pontonového mostu** (obvod mostu typu „jiný" s upřesněním, komunikace
+  s dřevěným povrchem).
+- **Legenda a export do CAD i v UDM** — legenda ve vzhledu UDM (dlaždice
+  podle hodnot číselníků `ckz_*`), symboly UDM z knihovny ČKZ jako bloky, popisy a názvy jako texty (výšky dle UDM pro 1:500)
+  a atributy objektů v XDATA „UDM".
+- Meziobjektová topologie se pro soubory UDM nespouští (UDM nepracuje
+  s plošnou mapou ani s vazbou definiční bod ↔ plocha); kontrola rozsahu
+  výšek ZPS se vztahuje i na objekty ZPSUDM. `JvfDtm.verze` u UDM je
+  `udm-2.1.1` (`verzeUdm` zůstává jako zastaralý alias).
+
+## [2026.12.9] - 2026-12-09
+
 ### Přidáno
 - **Zpětná vazba** — formulář ve spouštěči nástrojů, v O aplikaci, v souhlasové
   liště a první 2 minuty i tlačítkem vpravo dole nad mapou (kdo už odpověděl,
@@ -132,42 +169,6 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   souboru ŽXML kreslil objekty JVF jen barvou obsahové části, viewer je
   přitom kreslil podle Katalogu; teď jedno sdílené pravidlo
   (`usesDialectStyle`).
-
-### Nevydané — UDM
-> Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý
-> (`RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`, zadání #11
-> `tasks/vydani-udm-jzm/`). Při vydání verze s ŽXML tato podsekce zůstane
-> v `[Unreleased]`.
-
-- **Nástroj UDM** (`/udm`, zelené schéma) jako třetí nástroj ve spouštěči;
-  staré odkazy `?mode=udm` se trvale přesměrují na `/udm`.
-- **Podpora UDM 2.1.1 (Univerzální datový model ČKZ)** — otevřeného
-  datového modelu České komory zeměměřičů, který rozšiřuje JVF DTM
-  (1.5.0.2) o objekty a atributy nad rámec DTM (stromy, mobiliář, svislé
-  a vodorovné dopravní značení, popisy, vrstevnice, pasportní údaje, přílohy).
-  Soubor UDM se rozpozná automaticky podle `VerzeJVFUDM`. Parser zvládá
-  zploštělou strukturu atributů UDM, katalog obsahuje všech 470 objektů
-  (393 DTM + 77 UDM s kódem `94…`) včetně českých popisků číselníků
-  `ckz_*`. Objekty UDM tvoří obsahové části ZPSUDM / DIUDM / TIUDM / OST.
-  Info ikona projektu ukazuje verzi UDM i podkladového JVF.
-- **Symbologie UDM** — všechny objekty souboru UDM (i objekty DTM) se ve 2D,
-  3D, legendě i panelu vrstev kreslí dle vzhledů UDM: barva, tloušťka čáry,
-  SVG symboly z knihovny ČKZ (přebarvené barvou objektu) a vzhled podle
-  hodnot číselníků. Barvy upravené pro světlý podklad (bílá → černá, světlé
-  odstíny ztmavené). Vzory linií (čárkování 75 typů čar) změřené
-  z vektorového vzorníku ČKZ ve skutečné velikosti; značky vložené do čar
-  (ploty, sítě TI) se nekreslí.
-- **Ukázkové soubory UDM** v nabídce vedle tlačítka „Nahrát soubor":
-  reálná ukázka ČKZ, minimální testovací soubor a samostatná ukázka
-  **pontonového mostu** (obvod mostu typu „jiný" s upřesněním, komunikace
-  s dřevěným povrchem).
-- **Legenda a export do CAD i v UDM** — legenda ve vzhledu UDM (dlaždice
-  podle hodnot číselníků `ckz_*`), symboly UDM z knihovny ČKZ jako bloky, popisy a názvy jako texty (výšky dle UDM pro 1:500)
-  a atributy objektů v XDATA „UDM".
-- Meziobjektová topologie se pro soubory UDM nespouští (UDM nepracuje
-  s plošnou mapou ani s vazbou definiční bod ↔ plocha); kontrola rozsahu
-  výšek ZPS se vztahuje i na objekty ZPSUDM. `JvfDtm.verze` u UDM je
-  `udm-2.1.1` (`verzeUdm` zůstává jako zastaralý alias).
 
 ## [2026.12.6] - 2026-12-06
 
