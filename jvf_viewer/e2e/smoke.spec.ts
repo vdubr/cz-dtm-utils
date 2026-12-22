@@ -1230,10 +1230,17 @@ test.describe('Modály a ovládání', () => {
 
     const box = (await page.locator('#map-container').boundingBox())!;
     for (let n = 0; n < 4; n++) {
-      // Vystředit mapu na n-tou budovu a kliknout doprostřed.
+      // Vystředit mapu na n-tou budovu a kliknout doprostřed. Pevné měřítko
+      // (0,5 m/px) a zastavená animace úvodního přiblížení: budovy mají 20 m
+      // s 20m mezerami — při hrubém měřítku (> 7,5 m/px) by tolerance zásahu
+      // 4 px sáhla i na sousední budovu a klik by otevřel kartu „Prvky v tomto
+      // místě" místo přímého výběru.
       await page.evaluate((n) => {
         const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
-        d.olMap.getView().setCenter([-520790 + n * 40, -1164190]);
+        const view = d.olMap.getView();
+        view.cancelAnimations();
+        view.setResolution(0.5);
+        view.setCenter([-520790 + n * 40, -1164190]);
         d.olMap.renderSync();
       }, n);
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
