@@ -18,7 +18,11 @@ import {
   type JvfDtm,
 } from 'jvf-dtm-types';
 import type { TopologyCheck, TopologyError } from './types.js';
-import { DEFBOD_PLOCHA_PAIRS_1501, OSA_OBVOD_PAIRS_1501 } from './constants.js';
+import {
+  DEFBOD_PLOCHA_PAIRS,
+  DEFBOD_PLOCHA_PAIRS_1501,
+  OSA_OBVOD_PAIRS_1501,
+} from './constants.js';
 
 import { checkGeometricValidity } from './validity.js';
 import { checkPolygonMultiCurveConsistency } from './consistency.js';
@@ -120,6 +124,22 @@ export interface RunAllChecksOptions {
 }
 
 /**
+ * Tabulka párů DefBod ↔ Plocha pro verzi souboru — jediné místo výběru,
+ * sdílené meziobjektovou kontrolou (Vrstva 3A) i kontrolou DEL oblastí.
+ *
+ * - chybějící verze, JVF 1.4.3 a dialekty nad 1.4.3 (ŽXML 1.4.2.1) → `DEFBOD_PLOCHA_PAIRS`
+ * - JVF 1.5.0.1 / 1.5.0.2 a dialekty nad nimi (ŽXML 1.5.1.6, UDM 2.1.1) → `DEFBOD_PLOCHA_PAIRS_1501`
+ * - neznámá verze → `DEFBOD_PLOCHA_PAIRS` (pro DEL kontrolu zachová dřívější chování;
+ *   meziobjektové kontroly se pro neznámou verzi nespouštějí vůbec)
+ */
+export function defBodPlochaPairsForVersion(
+  version: string | undefined
+): ReadonlyArray<{ defbod: string; plocha: string }> {
+  const base = version ? baseJvfVersionOf(version) : undefined;
+  return base === '1.5.0.1' || base === '1.5.0.2' ? DEFBOD_PLOCHA_PAIRS_1501 : DEFBOD_PLOCHA_PAIRS;
+}
+
+/**
  * Sestaví meziobjektové (Vrstva 3) kontroly pro danou verzi. Pro neznámou
  * (nepodporovanou) verzi vrací prázdné pole — spustí se jen generické checky
  * (R7: bezpečný default, žádné false positives).
@@ -135,8 +155,9 @@ function crossObjectChecksForVersion(version: string | undefined): TopologyCheck
   const base = baseJvfVersionOf(version);
   if (base === '1.4.3') return CROSS_OBJECT_CHECKS;
   if (base === '1.5.0.1' || base === '1.5.0.2') {
+    const defBodPairs = defBodPlochaPairsForVersion(version);
     return [
-      (dtm) => checkDefBodInPlocha(dtm, DEFBOD_PLOCHA_PAIRS_1501),
+      (dtm) => checkDefBodInPlocha(dtm, defBodPairs),
       (dtm) => checkOsaInObvod(dtm, OSA_OBVOD_PAIRS_1501),
       checkDanglingEnds,
     ];
@@ -158,7 +179,8 @@ export function runTopologyChecks(
 /**
  * Kontroly bezpečné pro kompletní i změnový režim.
  * Ověřují validitu geometrie jednotlivých záznamů a vztahy uvnitř záznamu,
- * bez závislosti na referenční databázi.
+ * bez závislosti na referenční databázi. Kontrolu DEL oblastí (také pro oba
+ * režimy) přidává `runAllChecks` zvlášť — potřebuje tabulku párů podle verze.
  */
 const BASE_CHECKS: TopologyCheck[] = [
   checkGeometricValidity,
@@ -171,7 +193,6 @@ const BASE_CHECKS: TopologyCheck[] = [
   checkDuplicatePoints,
   checkPointProximity,
   checkMinSegmentLength,
-  checkDelAreaContainsDefBodPlocha,
 ];
 
 /**
@@ -219,6 +240,9 @@ export function runAllChecks(
   const version = options.version ?? dtm.verze;
 
   const resolved = resolveMode(dtm, mode);
+  // DEL oblasti: oba režimy, všechny verze (i UDM a neznámé) — jen tabulka podle verze.
+  const defBodPairs = defBodPlochaPairsForVersion(version);
+  const delCheck: TopologyCheck = (d) => checkDelAreaContainsDefBodPlocha(d, defBodPairs);
   const crossChecks = resolved === 'complete' ? crossObjectChecksForVersion(version) : [];
-  return runTopologyChecks(dtm, [...BASE_CHECKS, ...crossChecks]);
+  return runTopologyChecks(dtm, [...BASE_CHECKS, delCheck, ...crossChecks]);
 }

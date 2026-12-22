@@ -4,7 +4,8 @@
  * Pokud JVF soubor obsahuje `DoprovodneInformace/OblastiKompletniZPS` se
  * záznamem typu `DEL` (tj. oblast, která se z kompletní ZPS odstraňuje),
  * a uvnitř polygonu takové DEL oblasti leží definiční bod některé ze
- * ZPS ploch (viz `DEFBOD_PLOCHA_PAIRS`), znamená to, že po přijetí souboru
+ * ZPS ploch (z tabulky párů DefBod ↔ Plocha pro verzi souboru — viz
+ * `defBodPlochaPairsForVersion` v `index.ts`), znamená to, že po přijetí souboru
  * dojde ke zmenšení oblasti kompletní ZPS. Referenční program IS DMVS
  * takové případy vydává jako varování:
  *
@@ -22,8 +23,14 @@ import { buildIndex, mkCtx, mkError, pointInPreparedPolygon, preparePolygon } fr
  * exterioru jakéhokoliv polygonu DEL oblasti v `DoprovodneInformace`.
  *
  * Kód: `DEL_AREA_CONTAINS_DEFBOD_PLOCHA`
+ *
+ * @param pairs Páry DefBod ↔ Plocha pro verzi souboru (default JVF 1.4.3;
+ *   `runAllChecks` předává tabulku podle verze).
  */
-export function checkDelAreaContainsDefBodPlocha(dtm: JvfDtm): TopologyError[] {
+export function checkDelAreaContainsDefBodPlocha(
+  dtm: JvfDtm,
+  pairs: ReadonlyArray<{ defbod: string; plocha: string }> = DEFBOD_PLOCHA_PAIRS
+): TopologyError[] {
   const delOblasti = dtm.doprovodneInformace?.oblastiKompletniZPS.filter(
     (o) => o.typ === 'DEL' && o.plocha !== undefined
   );
@@ -33,7 +40,7 @@ export function checkDelAreaContainsDefBodPlocha(dtm: JvfDtm): TopologyError[] {
   const index = buildIndex(dtm);
 
   // Pro každý DefBod typ z páru najít def. body a otestovat proti DEL polygonům
-  const defbodTypes = new Set(DEFBOD_PLOCHA_PAIRS.map((p) => p.defbod));
+  const defbodTypes = new Set(pairs.map((p) => p.defbod));
 
   // DEL polygony předpřipravené jednou (body ringů + obálky) pro všechny def. body.
   const delPolygons = delOblasti.flatMap(({ plocha }) =>

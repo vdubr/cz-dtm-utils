@@ -16,12 +16,14 @@ import type {
 
 function makeDtm(
   objekty: ObjektovyTyp[],
-  doprovodneInformace?: DoprovodneInformace
+  doprovodneInformace?: DoprovodneInformace,
+  verze = '1.4.3',
+  typZapisu: JvfDtm['typZapisu'] = 'kompletní zápis'
 ): JvfDtm {
   return {
-    verze: '1.4.3',
+    verze,
     datumZapisu: '2024-01-01',
-    typZapisu: 'kompletní zápis',
+    typZapisu,
     objekty,
     ...(doprovodneInformace !== undefined ? { doprovodneInformace } : {}),
   };
@@ -286,5 +288,34 @@ describe('runAllChecks — DEL oblasti integrace', () => {
     };
     const errors = runAllChecks(dtm);
     expect(errors.some((e) => e.code === 'DEL_AREA_CONTAINS_DEFBOD_PLOCHA')).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tabulka párů DefBod ↔ Plocha podle verze (JVF 1.5.x, ŽXML 1.5, UDM)
+// ---------------------------------------------------------------------------
+
+/** DTM s definičním bodem rozestavěné plochy (pár jen v tabulce 1.5.x) uvnitř DEL oblasti. */
+function makeRozestavenaInDel(
+  verze: string,
+  typZapisu: JvfDtm['typZapisu'] = 'změnové věty'
+): JvfDtm {
+  return makeDtm(
+    [makeObjTyp('RozestavenaPlochaDefinicniBod', [makeZaznam([makePoint(0, 0)], 'RP1')])],
+    { oblastiKompletniZPS: [makeOblastZaznam('DEL', makeGmlPolygon())] },
+    verze,
+    typZapisu
+  );
+}
+
+const isDel = (e: { code: string }): boolean => e.code === 'DEL_AREA_CONTAINS_DEFBOD_PLOCHA';
+
+describe('runAllChecks — DEL kontrola bere tabulku párů podle verze', () => {
+  it('JVF 1.5.0.2: def. bod rozestavěné plochy uvnitř DEL → varování', async () => {
+    const { runAllChecks } = await import('../../../src/1.4.3/index.js');
+    const errors = runAllChecks(makeRozestavenaInDel('1.5.0.2')).filter(isDel);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.objektovyTyp).toBe('RozestavenaPlochaDefinicniBod');
+    expect(errors[0]?.objectId).toBe('RP1');
   });
 });

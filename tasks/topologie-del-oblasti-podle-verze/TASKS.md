@@ -8,7 +8,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — Test, který chybu ukáže** — README §B
+- [x] **T1 — Test, který chybu ukáže** — README §B
   - `jvf_topology/tests/1.4.3/topology/del-areas.test.ts`: přidat případ
     `runAllChecks` nad syntetickým DTM s `verze: '1.5.0.2'`, DEL oblastí
     a záznamem `RozestavenaPlochaDefinicniBod` (`zapisObjektu: 'u'`) uvnitř;
@@ -21,7 +21,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     se nedělá samostatně — T1 a T2 jdou do jednoho commitu; stav po T1 jen
     zaznamenat do resume.
 
-- [ ] **T2 — Tabulka párů podle verze** — README §A, R1–R4
+- [x] **T2 — Tabulka párů podle verze** — README §A, R1–R4
   - `jvf_topology/src/1.4.3/index.ts`: `defBodPlochaPairsForVersion` (R1),
     použití v `crossObjectChecksForVersion` a v `runAllChecks` (R3), export.
   - `jvf_topology/src/1.4.3/del-areas.ts`: druhý parametr `pairs` s výchozí
