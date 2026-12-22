@@ -14,6 +14,9 @@
     "jvf_cad",
     "jvf_viewer"
   ],
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "build": "npm run build -w jvf-dtm-types && npm run build -w jvf-parser && npm run build -w jvf-topology && npm run build -w jvf-cad && npm run build -w jvf-viewer",
     "typecheck": "npm run typecheck -w jvf-dtm-types && npm run typecheck -w jvf-parser && npm run typecheck -w jvf-topology && npm run typecheck -w jvf-cad && npm run typecheck -w jvf-viewer",

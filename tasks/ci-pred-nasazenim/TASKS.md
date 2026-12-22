@@ -8,7 +8,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — Připnout Node** — README §C, R5
+- [x] **T1 — Připnout Node** — README §C, R5
   - `.nvmrc` (obsah `24`), kořenový `package.json`: `"engines": { "node":
     "24.x" }`. Spustit `npm install` a commitnout změněný kořenový
     `package-lock.json`.
