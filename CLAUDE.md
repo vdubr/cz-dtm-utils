@@ -16,15 +16,29 @@ Vercel auto-deployuje pouze `main`. Vývoj probíhá v `develop` (a feature
 větvích z něj). Merge `develop → main` se dělá **pouze řízeně** v okamžiku
 nasazení nové verze — nikdy ne průběžně.
 
+**CI** (`.github/workflows/ci.yml`) běží na pull requestech, při pushi do
+`develop` a `main` a na tagy `v*`. Job `kontroly`: `npm ci` → `npm run build`
+→ `typecheck` → `test` → `lint` (shazují jen chyby, ne varování) →
+`check:generated` → `check:release`. Job `e2e`: sestavení + Playwright
+(`npm run test:e2e -w jvf-viewer`). Vercel na CI **nečeká** — proto se do
+`main` merguje jen commit, který na `develop` prošel CI (krok 2a níže).
+Verze Node je připnutá v `.nvmrc` a `engines` kořenového `package.json`
+(čte ji i Vercel). Druhý workflow `upstream-versions.yml` týdně hlídá nové
+verze datových modelů.
+
 ### Workflow nasazení nové verze
 
 1. Práce probíhá v `develop` (commity, PR z feature větví do `develop`).
 2. Když je nová verze připravená:
    a. Z `develop` vyčerpat plánované změny (smoke test, build, tests).
+      **Ověřit zelené CI pro vydávaný commit na `develop`**
+      (`gh run list --branch develop --limit 1` → `completed success`);
+      s červeným nebo běžícím CI se nevydává.
    b. Aktualizovat `CHANGELOG.md` v rootu — přidat sekci pro novou verzi.
       Formát: viz níže (Keep a Changelog, česky).
-   c. Bumpnout `version` ve všech `package.json` (root + 5 workspace
-      balíčky) na novou verzi (viz Verzování).
+   c. Bumpnout `version` ve všech 5 workspace `package.json` na novou verzi
+      (viz Verzování), `npm install` (srovná kořenový `package-lock.json`)
+      a `npm run check:release` (verze, lockfile a nadpis CHANGELOGu sedí).
    d. Commit `chore(release): vYYYY.M.D` v `develop`.
    e. Merge `develop → main` (`git checkout main && git merge --no-ff develop`).
    f. Vytvořit tag `git tag vYYYY.M.D` na `main`.

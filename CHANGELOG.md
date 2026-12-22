@@ -7,6 +7,10 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 
 ## [Unreleased]
 
+### Změněno
+- Interní: kontroly v CI na pull requestech a větvi develop (sestavení,
+  testy, lint, klikací testy), připnutá verze Node 24.
+
 ### Opraveno
 - **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala
   páry definiční bod ↔ plocha z JVF 1.4.3, takže nehlásila definiční bod

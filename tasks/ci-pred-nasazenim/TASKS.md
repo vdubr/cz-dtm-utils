@@ -42,7 +42,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** `git ls-files | grep -c package-lock.json` vrátí `1`;
     `npm ci && npm run build` z kořene skončí kódem 0.
 
-- [ ] **T5 — Dokumentace a ruční úkoly** — README §E, §F, R7
+- [x] **T5 — Dokumentace a ruční úkoly** — README §E, §F, R7
   - `CLAUDE.md` (sekce Nasazení + krok „ověřit zelené CI na `develop`"
     a `npm run check:release` v postupu vydání), `.opencode/commands/release.md`,
     `CHANGELOG.md` `[Unreleased]` → `### Změněno`, `tasks/rucni-ukoly.md`
