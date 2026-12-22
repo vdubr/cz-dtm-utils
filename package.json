@@ -25,6 +25,7 @@
     "build:app-themes": "tsx scripts/viewer/build-app-themes.ts",
     "build:line-symbols": "python3 scripts/viewer/build-line-symbols.py",
     "check:generated": "npm run generate:all -w jvf-parser && git diff --exit-code -- ':(glob)jvf_parser/src/*/generated/*.ts' ':(exclude,glob)jvf_parser/src/*/generated/styles.ts'",
+    "check:release": "node scripts/check-release.mjs",
     "check:upstream": "python3 scripts/check-upstream-versions.py",
     "lint": "eslint .",
     "format": "prettier --write ."

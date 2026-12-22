@@ -17,7 +17,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     "console.log(require('./package.json').engines.node)"` vypíše `24.x`;
     `npm ci` z kořene skončí kódem 0; `npm run typecheck && npm test` zelené.
 
-- [ ] **T2 — Skript kontroly vydání** — README §D, R6
+- [x] **T2 — Skript kontroly vydání** — README §D, R6
   - `scripts/check-release.mjs` + kořenový skript `check:release`.
   - **Závislosti:** žádné.
   - **Akceptace:** `npm run check:release` → kód 0 na čistém stromu; tři
