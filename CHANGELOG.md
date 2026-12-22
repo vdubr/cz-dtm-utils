@@ -7,6 +7,12 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 
 ## [Unreleased]
 
+### Opraveno
+- **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala
+  páry definiční bod ↔ plocha z JVF 1.4.3, takže nehlásila definiční bod
+  rozestavěné plochy uvnitř oblasti označené ke zmenšení. Teď bere páry
+  podle verze souboru stejně jako kontrola „definiční bod leží v ploše".
+
 ### Nevydané — UDM
 > Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý
 > (`RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`, zadání #11

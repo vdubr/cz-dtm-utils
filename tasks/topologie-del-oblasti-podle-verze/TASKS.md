@@ -42,7 +42,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** `npm run test -w jvf-topology` zelené; v souboru
     `del-areas.test.ts` je aspoň 6 nových případů; `npm run lint` bez chyb.
 
-- [ ] **T4 — Sestavení knihovny, CHANGELOG, texty** — README §C
+- [x] **T4 — Sestavení knihovny, CHANGELOG, texty** — README §C
   - `npm run build -w jvf-topology`; commitnout změny v
     `jvf_topology/dist/` (přeskočit, pokud už `dist/` v gitu není — ověřit
     `git ls-files jvf_topology/dist | head -1`).

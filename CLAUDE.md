@@ -299,13 +299,16 @@ Testy: `jvf_topology/tests/1.4.3/topology/` (160 testů, vše zelené).
 - `SEGMENT_TOO_SHORT` — segment kratší než MIN_DISTANCE_TOLERANCE (0,05 m)
 
 **Vrstva 3 — Meziobjektová topologie**
-- `DEFBOD_OUTSIDE_PLOCHA` / `DEFBOD_NO_PLOCHA` — ray-casting pro 63 párů DefBod↔Plocha (`DEFBOD_PLOCHA_PAIRS`)
+- `DEFBOD_OUTSIDE_PLOCHA` / `DEFBOD_NO_PLOCHA` — ray-casting pro páry DefBod↔Plocha
+  podle verze (`defBodPlochaPairsForVersion`: 65 párů `DEFBOD_PLOCHA_PAIRS` pro 1.4.3,
+  66 párů `DEFBOD_PLOCHA_PAIRS_1501` pro 1.5.x a dialekty nad ní — navíc `RozestavenaPlocha`)
 - `OSA_OUTSIDE_OBVOD` / `OSA_NO_OBVOD` — vrcholy Osy PK musí ležet v Obvodu PK
 - `LINE_DANGLING_END` — volné konce linií stejného typu (snap tolerance `SNAP_TOLERANCE` = 0,05 m)
 
 **DEL oblasti (DoprovodneInformace)** — `checkDelAreaContainsDefBodPlocha`
 - `DEL_AREA_CONTAINS_DEFBOD_PLOCHA` — warning, pokud definiční bod některé ZPS
-  plochy (z `DEFBOD_PLOCHA_PAIRS`) leží uvnitř polygonu DEL oblasti v
+  plochy (z tabulky párů podle verze — `defBodPlochaPairsForVersion`, stejná
+  jako u Vrstvy 3A; běží pro všechny verze včetně UDM) leží uvnitř polygonu DEL oblasti v
   `DoprovodneInformace/OblastiKompletniZPS`. Po přijetí takového souboru dojde
   ke zmenšení oblasti kompletní ZPS. Insert záznamy (`zapisObjektu='i'`) se
   přeskakují — IS DMVS je nehlásí, protože ještě nemají přidělené ID.
@@ -361,7 +364,9 @@ ekvivalentní z pohledu pokrytí — volba je čistě prezenční.
 - Tolerance a rozsahy (`SJTSK_BOUNDS`, `Z_BOUNDS_ZPS`, `Z_BOUNDS_DEFBOD`,
   `DUPLICATE_Z_TOLERANCE` = 0.12 m, `MIN_DISTANCE_TOLERANCE` = 0.05 m,
   `SNAP_TOLERANCE` = 0.05 m)
-- Páry objektových typů: `DEFBOD_PLOCHA_PAIRS` (63 párů), `OSA_OBVOD_PAIRS`
+- Páry objektových typů: `DEFBOD_PLOCHA_PAIRS` (65 párů, 1.4.3),
+  `DEFBOD_PLOCHA_PAIRS_1501` (66 párů, 1.5.x), výběr `defBodPlochaPairsForVersion`;
+  `OSA_OBVOD_PAIRS`, `OSA_OBVOD_PAIRS_1501`
 
 **Chování duplicitních kontrol v changeset souborech:**
 Dvojice `ZapisObjektu='d' + 'i'/'u'` se stejnou geometrií se **nepovažuje

@@ -11,7 +11,7 @@
  * IS DTM 3.6+3.8+3.9 (duplicitní linie/body, blízkost bodů)         → `duplicates.ts`
  */
 import { TYP_DATOVE_SADY_VYDEJ_PSPI, baseJvfVersionOf, dialectOf, } from 'jvf-dtm-types';
-import { DEFBOD_PLOCHA_PAIRS_1501, OSA_OBVOD_PAIRS_1501 } from './constants.js';
+import { DEFBOD_PLOCHA_PAIRS, DEFBOD_PLOCHA_PAIRS_1501, OSA_OBVOD_PAIRS_1501, } from './constants.js';
 import { checkGeometricValidity } from './validity.js';
 import { checkPolygonMultiCurveConsistency } from './consistency.js';
 import { checkCoordinateBounds, checkCoordinatePrecision } from './bounds.js';
@@ -44,6 +44,19 @@ function resolveMode(dtm, mode) {
     return dtm.typZapisu === 'změnové věty' ? 'changeset' : 'complete';
 }
 /**
+ * Tabulka párů DefBod ↔ Plocha pro verzi souboru — jediné místo výběru,
+ * sdílené meziobjektovou kontrolou (Vrstva 3A) i kontrolou DEL oblastí.
+ *
+ * - chybějící verze, JVF 1.4.3 a dialekty nad 1.4.3 (ŽXML 1.4.2.1) → `DEFBOD_PLOCHA_PAIRS`
+ * - JVF 1.5.0.1 / 1.5.0.2 a dialekty nad nimi (ŽXML 1.5.1.6, UDM 2.1.1) → `DEFBOD_PLOCHA_PAIRS_1501`
+ * - neznámá verze → `DEFBOD_PLOCHA_PAIRS` (pro DEL kontrolu zachová dřívější chování;
+ *   meziobjektové kontroly se pro neznámou verzi nespouštějí vůbec)
+ */
+export function defBodPlochaPairsForVersion(version) {
+    const base = version ? baseJvfVersionOf(version) : undefined;
+    return base === '1.5.0.1' || base === '1.5.0.2' ? DEFBOD_PLOCHA_PAIRS_1501 : DEFBOD_PLOCHA_PAIRS;
+}
+/**
  * Sestaví meziobjektové (Vrstva 3) kontroly pro danou verzi. Pro neznámou
  * (nepodporovanou) verzi vrací prázdné pole — spustí se jen generické checky
  * (R7: bezpečný default, žádné false positives).
@@ -62,8 +75,9 @@ function crossObjectChecksForVersion(version) {
     if (base === '1.4.3')
         return CROSS_OBJECT_CHECKS;
     if (base === '1.5.0.1' || base === '1.5.0.2') {
+        const defBodPairs = defBodPlochaPairsForVersion(version);
         return [
-            (dtm) => checkDefBodInPlocha(dtm, DEFBOD_PLOCHA_PAIRS_1501),
+            (dtm) => checkDefBodInPlocha(dtm, defBodPairs),
             (dtm) => checkOsaInObvod(dtm, OSA_OBVOD_PAIRS_1501),
             checkDanglingEnds,
         ];
@@ -80,7 +94,8 @@ export function runTopologyChecks(dtm, checks) {
 /**
  * Kontroly bezpečné pro kompletní i změnový režim.
  * Ověřují validitu geometrie jednotlivých záznamů a vztahy uvnitř záznamu,
- * bez závislosti na referenční databázi.
+ * bez závislosti na referenční databázi. Kontrolu DEL oblastí (také pro oba
+ * režimy) přidává `runAllChecks` zvlášť — potřebuje tabulku párů podle verze.
  */
 const BASE_CHECKS = [
     checkGeometricValidity,
@@ -93,7 +108,6 @@ const BASE_CHECKS = [
     checkDuplicatePoints,
     checkPointProximity,
     checkMinSegmentLength,
-    checkDelAreaContainsDefBodPlocha,
 ];
 /**
  * Meziobjektové kontroly (Vrstva 3) — vyžadují kompletní ZPS v dokumentu.
@@ -134,7 +148,10 @@ export function runAllChecks(dtm, modeOrOptions = 'auto') {
     const mode = options.mode ?? 'auto';
     const version = options.version ?? dtm.verze;
     const resolved = resolveMode(dtm, mode);
+    // DEL oblasti: oba režimy, všechny verze (i UDM a neznámé) — jen tabulka podle verze.
+    const defBodPairs = defBodPlochaPairsForVersion(version);
+    const delCheck = (d) => checkDelAreaContainsDefBodPlocha(d, defBodPairs);
     const crossChecks = resolved === 'complete' ? crossObjectChecksForVersion(version) : [];
-    return runTopologyChecks(dtm, [...BASE_CHECKS, ...crossChecks]);
+    return runTopologyChecks(dtm, [...BASE_CHECKS, delCheck, ...crossChecks]);
 }
 //# sourceMappingURL=index.js.map

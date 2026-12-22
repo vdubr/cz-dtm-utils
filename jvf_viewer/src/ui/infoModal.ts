@@ -422,13 +422,15 @@ ${when(DIALECTS, `
     </li>
     <li>
       <strong>Meziobjektová topologie</strong> — definiční bod musí ležet
-      uvnitř své plochy (63 párů DefBod ↔ Plocha), osa pozemní komunikace
+      uvnitř své plochy (65 párů DefBod ↔ Plocha pro JVF 1.4.3, 66 pro
+      JVF 1.5.x — navíc rozestavěná plocha), osa pozemní komunikace
       musí ležet uvnitř odpovídajícího obvodu, detekce volných konců linií
       stejného typu.
     </li>
     <li>
       <strong>DEL oblasti</strong> — upozornění, pokud definiční bod ZPS
-      plochy leží v oblasti kompletní ZPS označené ke zmenšení.
+      plochy leží v oblasti kompletní ZPS označené ke zmenšení (páry
+      definiční bod ↔ plocha podle verze souboru).
     </li>
   </ul>
 

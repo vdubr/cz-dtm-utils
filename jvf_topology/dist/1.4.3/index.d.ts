@@ -42,6 +42,19 @@ export interface RunAllChecksOptions {
     version?: string;
 }
 /**
+ * Tabulka párů DefBod ↔ Plocha pro verzi souboru — jediné místo výběru,
+ * sdílené meziobjektovou kontrolou (Vrstva 3A) i kontrolou DEL oblastí.
+ *
+ * - chybějící verze, JVF 1.4.3 a dialekty nad 1.4.3 (ŽXML 1.4.2.1) → `DEFBOD_PLOCHA_PAIRS`
+ * - JVF 1.5.0.1 / 1.5.0.2 a dialekty nad nimi (ŽXML 1.5.1.6, UDM 2.1.1) → `DEFBOD_PLOCHA_PAIRS_1501`
+ * - neznámá verze → `DEFBOD_PLOCHA_PAIRS` (pro DEL kontrolu zachová dřívější chování;
+ *   meziobjektové kontroly se pro neznámou verzi nespouštějí vůbec)
+ */
+export declare function defBodPlochaPairsForVersion(version: string | undefined): ReadonlyArray<{
+    defbod: string;
+    plocha: string;
+}>;
+/**
  * Spustí zadané kontroly nad DTM dokumentem a vrátí souhrnný seznam chyb.
  */
 export declare function runTopologyChecks(dtm: JvfDtm, checks: TopologyCheck[]): TopologyError[];
