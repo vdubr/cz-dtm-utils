@@ -36,7 +36,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `ls .github/workflows` ukáže jen `ci.yml` a `upstream-versions.yml`;
     v `ci.yml` není řetězec `pages`.
 
-- [ ] **T4 — Smazat vnořené lockfily** — README §B, R8
+- [x] **T4 — Smazat vnořené lockfily** — README §B, R8
   - `git rm jvf_parser/package-lock.json jvf_viewer/package-lock.json`.
   - **Závislosti:** T3 (job, který je používal, už neexistuje).
   - **Akceptace:** `git ls-files | grep -c package-lock.json` vrátí `1`;
