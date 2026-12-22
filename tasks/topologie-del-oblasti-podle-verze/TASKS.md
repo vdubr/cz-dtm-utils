@@ -33,7 +33,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `checkDelAreaContainsDefBodPlocha(dtm)` s jedním argumentem se dál
     přeloží a stávajících 11 testů DEL projde beze změny.
 
-- [ ] **T3 — Doplnit testy verzí** — README §B
+- [x] **T3 — Doplnit testy verzí** — README §B
   - Zbylé případy: přímé volání s `DEFBOD_PLOCHA_PAIRS_1501` vs. výchozí
     tabulkou; `runAllChecks` pro `'1.5.0.1'`, `'zxml-1.5.1.6'`, `'udm-2.1.1'`
     a `'1.4.3'` (regrese `BudovaDefinicniBod`); změnové věty i kompletní

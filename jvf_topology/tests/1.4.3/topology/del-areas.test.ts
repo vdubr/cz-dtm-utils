@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { checkDelAreaContainsDefBodPlocha } from '../../../src/1.4.3/index.js';
+import {
+  DEFBOD_PLOCHA_PAIRS,
+  DEFBOD_PLOCHA_PAIRS_1501,
+  checkDelAreaContainsDefBodPlocha,
+  defBodPlochaPairsForVersion,
+  runAllChecks,
+} from '../../../src/1.4.3/index.js';
 import type {
   DoprovodneInformace,
   GmlPolygon,
@@ -317,5 +323,64 @@ describe('runAllChecks — DEL kontrola bere tabulku párů podle verze', () => 
     expect(errors).toHaveLength(1);
     expect(errors[0]?.objektovyTyp).toBe('RozestavenaPlochaDefinicniBod');
     expect(errors[0]?.objectId).toBe('RP1');
+  });
+
+  it.each([
+    ['1.5.0.1', 'změnové věty'],
+    ['1.5.0.1', 'kompletní zápis'],
+    ['1.5.0.2', 'kompletní zápis'],
+    ['zxml-1.5.1.6', 'změnové věty'],
+    ['zxml-1.5.1.6', 'kompletní zápis'],
+    ['udm-2.1.1', 'změnové věty'],
+  ] as const)('%s (%s): def. bod rozestavěné plochy uvnitř DEL → varování', (verze, typZapisu) => {
+    const errors = runAllChecks(makeRozestavenaInDel(verze, typZapisu)).filter(isDel);
+    expect(errors.map((e) => e.objectId)).toEqual(['RP1']);
+  });
+
+  it.each(['1.4.3', 'zxml-1.4.2.1'])(
+    '%s: rozestavěná plocha v tabulce párů není → bez varování',
+    (verze) => {
+      expect(runAllChecks(makeRozestavenaInDel(verze)).filter(isDel)).toEqual([]);
+    }
+  );
+
+  it('1.4.3: def. bod budovy uvnitř DEL → varování dál vzniká (regrese)', () => {
+    const dtm = makeDtm(
+      [makeObjTyp('BudovaDefinicniBod', [makeZaznam([makePoint(0, 0)], 'DB1')])],
+      { oblastiKompletniZPS: [makeOblastZaznam('DEL', makeGmlPolygon())] },
+      '1.4.3',
+      'změnové věty'
+    );
+    expect(runAllChecks(dtm).filter(isDel).map((e) => e.objectId)).toEqual(['DB1']);
+  });
+
+  it('přímé volání: tabulka 1.5.x rozestavěnou plochu hlásí, výchozí (1.4.3) ne', () => {
+    const dtm = makeRozestavenaInDel('1.5.0.2');
+    expect(checkDelAreaContainsDefBodPlocha(dtm, DEFBOD_PLOCHA_PAIRS_1501)).toHaveLength(1);
+    expect(checkDelAreaContainsDefBodPlocha(dtm)).toEqual([]);
+    expect(checkDelAreaContainsDefBodPlocha(dtm, DEFBOD_PLOCHA_PAIRS)).toEqual([]);
+  });
+});
+
+describe('defBodPlochaPairsForVersion', () => {
+  it.each([undefined, '', '1.4.3', 'zxml-1.4.2.1', '9.9.9'])('%s → tabulka 1.4.3 (65 párů)', (v) => {
+    const pairs = defBodPlochaPairsForVersion(v);
+    expect(pairs).toBe(DEFBOD_PLOCHA_PAIRS);
+    expect(pairs).toHaveLength(65);
+  });
+
+  it.each(['1.5.0.1', '1.5.0.2', 'zxml-1.5.1.6', 'udm-2.1.1'])('%s → tabulka 1.5.x (66 párů)', (v) => {
+    const pairs = defBodPlochaPairsForVersion(v);
+    expect(pairs).toBe(DEFBOD_PLOCHA_PAIRS_1501);
+    expect(pairs).toHaveLength(66);
+  });
+
+  it('tabulky se liší jen párem rozestavěné plochy', () => {
+    const key = (p: { defbod: string; plocha: string }): string => `${p.defbod}|${p.plocha}`;
+    const old = new Set(DEFBOD_PLOCHA_PAIRS.map(key));
+    expect(DEFBOD_PLOCHA_PAIRS_1501.map(key).filter((k) => !old.has(k))).toEqual([
+      'RozestavenaPlochaDefinicniBod|RozestavenaPlochaPlocha',
+    ]);
+    expect(DEFBOD_PLOCHA_PAIRS.every((p) => DEFBOD_PLOCHA_PAIRS_1501.some((q) => key(q) === key(p)))).toBe(true);
   });
 });
