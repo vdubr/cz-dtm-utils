@@ -25,7 +25,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     srozumitelnou hláškou; po zkouškách `git status --short` neukazuje
     změny v `package.json` ani `CHANGELOG.md`; `npm run lint` bez chyb.
 
-- [ ] **T3 — Workflow `ci.yml`, konec `deploy.yml`** — README §A, R1–R4
+- [x] **T3 — Workflow `ci.yml`, konec `deploy.yml`** — README §A, R1–R4
   - Nový `.github/workflows/ci.yml` (joby `kontroly` a `e2e`), smazat
     `.github/workflows/deploy.yml`. `upstream-versions.yml` neměnit.
   - **Závislosti:** T1 (`node-version-file`), T2 (`check:release`).
