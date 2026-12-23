@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toScene, toSjtsk } from './sceneCoords.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -2174,17 +2175,17 @@ export function getZExaggeration(): number {
   return lastZExaggeration;
 }
 
-/** Souřadnice scény → S-JTSK [X, Y, skutečné Z]. */
+/** Souřadnice scény → S-JTSK [X, Y, skutečné Z] (převod v `sceneCoords.ts`). */
 export function sceneToSjtsk(v: THREE.Vector3): [number, number, number] | null {
   if (!state) return null;
-  const ex = lastZExaggeration || 1;
-  return [v.x + state.cx, state.cy - v.z, v.y / ex + state.cz];
+  return toSjtsk(state, lastZExaggeration, v.x, v.y, v.z);
 }
 
-/** S-JTSK [X, Y, Z] → souřadnice scény (s aktuálním převýšením). */
+/** S-JTSK [X, Y, Z] → souřadnice scény (s aktuálním převýšením; převod v `sceneCoords.ts`). */
 export function sjtskToScene(x: number, y: number, z: number): THREE.Vector3 | null {
   if (!state) return null;
-  return new THREE.Vector3(x - state.cx, (z - state.cz) * lastZExaggeration, state.cy - y);
+  const [sx, sy, sz] = toScene(state, lastZExaggeration, x, y, z);
+  return new THREE.Vector3(sx, sy, sz);
 }
 
 /** Promítne bod scény na souřadnice klienta (px); null, je-li za kamerou. */

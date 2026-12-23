@@ -67,7 +67,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     na ≥ 5 verzí a první vydaná má tvar `[YYYY.M.D] - YYYY-MM-DD`;
     e2e test „Historie verzí" / stránky `/about` zelený.
 
-- [ ] **T8 — Převody souřadnic scény a parsování parcel** — README §D4, §D5, R4
+- [x] **T8 — Převody souřadnic scény a parsování parcel** — README §D4, §D5, R4
   - `viewer3d/sceneCoords.ts`, `map/parcelParse.ts`; původní exporty zůstávají
     (obálky), volající se nemění.
   - **Závislosti:** T1.
