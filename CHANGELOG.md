@@ -14,6 +14,10 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   a před typecheckem, testy a spuštěním vývojového serveru.
 
 ### Opraveno
+- **Pravdivá hláška při neúspěšném načtení souboru** — aplikace rozlišuje
+  neplatný soubor (ukáže i zprávu parseru s řádkem a sloupcem vadného XML)
+  od chyby zobrazení, kdy je soubor v pořádku a selhala aplikace. Dřív se
+  vždy hlásil neplatný soubor bez podrobností.
 - **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala
   páry definiční bod ↔ plocha z JVF 1.4.3, takže nehlásila definiční bod
   rozestavěné plochy uvnitř oblasti označené ke zmenšení. Teď bere páry

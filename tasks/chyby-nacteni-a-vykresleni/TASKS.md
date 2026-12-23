@@ -8,7 +8,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — Fáze načtení a tři hlášky (`fileUpload.ts`)** — README §A, R1/R2/R3
+- [x] **T1 — Fáze načtení a tři hlášky (`fileUpload.ts`)** — README §A, R1/R2/R3
   - `LoadError` se `stage`, obalení `parseJvfDtm` a `onLoad` v `ingestXml`,
     společná `reportLoadError` pro soubor, čtení i ukázku; hlášky přes
     `showConfirm` s `escapeHtml`; overlay skrýt před hláškou.

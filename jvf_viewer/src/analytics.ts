@@ -63,8 +63,12 @@ export interface AnalyticsEvents {
   export_dxf: { mode: string; format: string; fill: boolean };
   /** Klik na odkaz autora (LinkedIn) v patičce panelu. */
   linkedin_click: Record<string, never>;
-  /** Soubor se nepodařilo načíst (chyba čtení / parsování) — bez názvu i obsahu. */
-  file_error: { mode: string; size: string; stage: 'read' | 'parse' };
+  /**
+   * Soubor se nepodařilo načíst — bez názvu, obsahu i zprávy chyby. `stage`:
+   * `read` = čtení / stažení, `parse` = neplatný soubor, `render` = chyba
+   * zobrazení (aplikace). `size` = velikostní třída, u ukázek `sample`.
+   */
+  file_error: { mode: string; size: string; stage: 'read' | 'parse' | 'render' };
   /**
    * Soubor odmítnutý aplikací: formát nevydaného nástroje (`reason: 'tool'`,
    * `target` = jeho režim, např. `zxml`) nebo nepodporovaná verze datového
