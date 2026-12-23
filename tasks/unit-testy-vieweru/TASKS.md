@@ -8,7 +8,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — Vitest ve vieweru a zapojení do `npm test`** — README §A, R1/R2/R3
+- [x] **T1 — Vitest ve vieweru a zapojení do `npm test`** — README §A, R1/R2/R3
   - `vitest` do `devDependencies`, skripty `test` / `test:watch`,
     `vitest.config.ts` s `include: ['src/**/*.test.ts']`, kořenový
     `package.json:20`, `npm install` (lockfile). Jeden první test

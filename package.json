@@ -25,7 +25,7 @@
     "pretypecheck": "npm run build:libs",
     "typecheck": "npm run typecheck -w jvf-dtm-types && npm run typecheck -w jvf-parser && npm run typecheck -w jvf-topology && npm run typecheck -w jvf-cad && npm run typecheck -w jvf-viewer",
     "pretest": "npm run build:libs",
-    "test": "npm run test -w jvf-parser && npm run test -w jvf-topology && npm run test -w jvf-cad",
+    "test": "npm run test -w jvf-parser && npm run test -w jvf-topology && npm run test -w jvf-cad && npm run test -w jvf-viewer",
     "generate": "npm run generate:all -w jvf-parser",
     "build:app-themes": "tsx scripts/viewer/build-app-themes.ts",
     "build:line-symbols": "python3 scripts/viewer/build-line-symbols.py",
