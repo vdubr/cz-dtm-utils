@@ -31,7 +31,8 @@ import { openExportCadDialog } from './ui/exportCad.js';
 import { setupDragAndDrop } from './ui/dragDrop.js';
 import { renderLayerPanel } from './ui/layerPanel.js';
 import { renderProjectsPanel } from './ui/projectsPanel.js';
-import { setup3dToggle, getIs3dActive, reloadThreeSceneData, onViewModeChange } from './ui/toggle3d.js';
+import { setup3dToggle, reloadThreeSceneData } from './ui/toggle3d.js';
+import { getIs3dActive, onViewModeChange } from './state/viewMode.js';
 import { initErrorPanel, showErrors, hideErrors, isPanelVisible } from './ui/errorPanel.js';
 import {
   initFeaturesPanel,

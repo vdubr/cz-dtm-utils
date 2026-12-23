@@ -11,7 +11,7 @@ moduly dostanou testy stejným způsobem.
 
 ---
 
-- [ ] **T1 — `state/viewMode.ts` a přepnutí čtenářů** — README §A1–A2, R1
+- [x] **T1 — `state/viewMode.ts` a přepnutí čtenářů** — README §A1–A2, R1
   - Nový modul + test `viewMode.test.ts` (výchozí stav, oznámení jen při
     změně, odhlášení). `toggle3d.ts` používá `setIs3dActive`; všichni
     čtenáři importují ze `state/viewMode`.

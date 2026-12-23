@@ -8,7 +8,7 @@
 import { isMeasuring, isMeasuringBlocked, sendFeedback, track, type AnalyticsEvents } from '../analytics.js';
 import { markFeedbackSent } from '../state/feedbackSent.js';
 import { getAppMode } from '../state/appMode.js';
-import { getIs3dActive } from './toggle3d.js';
+import { getIs3dActive } from '../state/viewMode.js';
 
 type Via = AnalyticsEvents['feedback_open']['via'];
 

@@ -4,7 +4,8 @@ import type { JvfVectorLayer } from '../map/jvfLayers.js';
 import { findFeature } from '../map/jvfLayers.js';
 import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
 import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature } from '../viewer3d/threeScene.js';
-import { getIs3dActive, notifyMapAreaResized } from './toggle3d.js';
+import { notifyMapAreaResized } from './toggle3d.js';
+import { getIs3dActive } from '../state/viewMode.js';
 import { plural } from '../util/text.js';
 
 type FilterType = 'all' | 'error' | 'warning';

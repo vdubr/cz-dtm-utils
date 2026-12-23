@@ -58,7 +58,7 @@ import {
   segmentLength,
   type Coord,
 } from './measureMath.js';
-import { getIs3dActive, onViewModeChange } from '../ui/toggle3d.js';
+import { getIs3dActive, onViewModeChange } from '../state/viewMode.js';
 import {
   restart3d,
   snapshot3d,

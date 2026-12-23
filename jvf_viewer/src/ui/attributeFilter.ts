@@ -3,7 +3,7 @@ import { createEmpty, extend, isEmpty } from 'ol/extent.js';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
 import { displayedJvfFeatures } from '../map/jvfLayers.js';
 import { zoomToThreeExtent } from '../viewer3d/threeScene.js';
-import { getIs3dActive } from './toggle3d.js';
+import { getIs3dActive } from '../state/viewMode.js';
 import {
   clearAttributeFilter,
   getAttributeFilter,

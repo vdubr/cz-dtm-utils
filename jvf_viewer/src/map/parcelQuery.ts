@@ -33,7 +33,7 @@ import {
 } from './parcelParse.js';
 import { getOverlayState } from '../state/overlays.js';
 import { isMeasureActive, onMeasureActiveChange, setMeasureActive } from './measure.js';
-import { getIs3dActive, onViewModeChange } from '../ui/toggle3d.js';
+import { getIs3dActive, onViewModeChange } from '../state/viewMode.js';
 import { isQuickClick } from '../viewer3d/quickClick.js';
 import { raycastForMeasure, rayPlaneFromClient, sceneToSjtsk } from '../viewer3d/threeScene.js';
 import { clearParcel3d, showParcel3d } from '../viewer3d/parcel3d.js';
