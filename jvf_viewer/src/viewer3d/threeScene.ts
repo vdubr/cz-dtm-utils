@@ -13,21 +13,13 @@ import {
 } from '../map/jvfLayers.js';
 import { addLineSymbols3d, addRepeatSymbols3d, countLineSymbols3d, lineSymbolDash3d } from './lineSymbols3d.js';
 import {
-  isShowZapis,
   shouldHighlightZapis,
   isChangesetZapis,
   type ChangesetZapisType,
 } from '../state/changesetToggle.js';
 import { dtmIdOf, featureRefKey, resolveZaznamId, type FeatureRef } from '../state/zaznamId.js';
-import {
-  isAttributeVisible,
-  isContentPartVisible,
-  isLevelVisible,
-  isProjectVisible,
-  resolveLevelKey,
-  type LevelKey,
-  type RecordAttributes,
-} from '../state/featureFilter.js';
+import { resolveLevelKey, type LevelKey, type RecordAttributes } from '../state/featureFilter.js';
+import { isRecordVisible } from '../state/recordVisibility.js';
 import { resolveLayerKey, resolveProjectKey, getProjects } from '../state/projects.js';
 import {
   loadTerrainMesh,
@@ -341,34 +333,30 @@ export function onTerrainLoadFailed(listener: (err: unknown) => void): () => voi
 const hiddenLayers = new Set<string>();
 
 /**
- * Vypočítá cílovou viditelnost datového objektu scény jako průnik (AND)
- * všech nezávislých přepínačů:
+ * Cílová viditelnost datového objektu scény — tenká obálka nad
+ * `isRecordVisible` (`state/recordVisibility.ts`): viditelnost vrstvy
+ * (`hiddenLayers`; klíč vrstvy je při více projektech kvalifikovaný
+ * projektem — viz `resolveLayerKey`), typy změn a filtr prvků jako průnik.
  *
- *   1. viditelnost vrstvy (`hiddenLayers`, layer panel; klíč vrstvy je při
- *      více projektech kvalifikovaný projektem — viz `resolveLayerKey`
- *      ve `state/projects.ts`),
- *   2. changeset přepínače (`isShowZapis` pro `ZapisObjektu` ∈ {i, u, d}),
- *   3. filtr prvků — úroveň umístění (`isLevelVisible`), projekt
- *      (`isProjectVisible`) a obsahová část (`isContentPartVisible`).
- *
- * Jediné místo, kde se viditelnost skládá — používají ho build scény,
- * `setThreeLayerVisible`, `applyChangesetHighlight` i `applyFeatureFilter`,
- * takže žádný přepínač nemůže omylem „od-skrýt" objekt skrytý jiným.
+ * Používají ji build scény, `setThreeLayerVisible`, `applyChangesetHighlight`
+ * i `applyFeatureFilter`, takže žádný přepínač nemůže omylem „od-skrýt"
+ * objekt skrytý jiným.
  * Pozn.: SVG sprity mají navíc pravidlo vzdálenosti kamery
  * (`updateSpriteVisibility`), které se s tímto výsledkem také kombinuje AND.
  */
 function computeObjectVisibility(obj: THREE.Object3D): boolean {
   const layerKey = obj.userData[LAYER_KEY_TAG] as string | undefined;
   if (layerKey !== undefined && hiddenLayers.has(layerKey)) return false;
-  const zapis = obj.userData['jvfZapisObjektu'];
-  if (isChangesetZapis(zapis) && !isShowZapis(zapis)) return false;
-  const levelKey = obj.userData['jvfLevel'] as LevelKey | undefined;
-  if (!isLevelVisible(levelKey)) return false;
-  const projectKey = obj.userData['jvfProjectId'] as string | null | undefined;
-  if (!isProjectVisible(projectKey)) return false;
-  if (!isContentPartVisible(obj.userData['jvfPart'] as string | undefined)) return false;
-  if (!isAttributeVisible(obj.userData['jvfAttrs'] as RecordAttributes | undefined)) return false;
-  return true;
+  return isRecordVisible(
+    {
+      zapis: obj.userData['jvfZapisObjektu'] as string | undefined,
+      level: obj.userData['jvfLevel'] as LevelKey | undefined,
+      projectId: obj.userData['jvfProjectId'] as string | null | undefined,
+      part: obj.userData['jvfPart'] as string | undefined,
+      attrs: obj.userData['jvfAttrs'] as RecordAttributes | undefined,
+    },
+    { includeLayer: false },
+  );
 }
 
 /** Aktuální barva pozadí 3D scény. Uchovává se mimo `state`, aby volba

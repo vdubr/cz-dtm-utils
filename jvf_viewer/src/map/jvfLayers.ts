@@ -35,24 +35,16 @@ import {
   type DialectVariantLook,
 } from './dialectStyle.js';
 import {
-  isShowZapis,
   isHighlightZapis,
   isChangesetZapis,
   type ChangesetZapisType,
 } from '../state/changesetToggle.js';
+import { isRecordVisible } from '../state/recordVisibility.js';
 import { dtmIdOf, resolveZaznamId } from '../state/zaznamId.js';
 import { getLineSymbol, loadLineSymbol } from './lineSymbolShapes.js';
 import { drawLineSymbols } from './lineSymbolRenderer.js';
 import { drawRepeatSymbols, getRepeatImage, loadRepeatImage } from './repeatSymbol.js';
-import {
-  isAttributeVisible,
-  isContentPartVisible,
-  isLevelVisible,
-  isProjectVisible,
-  resolveLevelKey,
-  type LevelKey,
-  type RecordAttributes,
-} from '../state/featureFilter.js';
+import { resolveLevelKey, type LevelKey, type RecordAttributes } from '../state/featureFilter.js';
 import { resolveProjectKey } from '../state/projects.js';
 import { SVG_BASE } from '../util/symbols.js';
 import {
@@ -556,19 +548,23 @@ export interface JvfVectorLayer {
 }
 
 /**
- * Kreslí se prvek JVF vrstvy? Filtr prvků (úroveň umístění, projekt,
- * obsahová část) a filtr typů změn (karta „Změny": Nové / Editované / Mazané).
- * Jediné místo rozhodnutí — používá ho style funkce vrstev i přichytávání
- * při měření (map/measure.ts), aby se neměřilo ke skrytým prvkům.
+ * Kreslí se prvek JVF vrstvy? Tenká obálka nad `isRecordVisible`
+ * (`state/recordVisibility.ts`) — filtr prvků a typy změn z karty „Změny".
+ * Používá ji style funkce vrstev i přichytávání při měření
+ * (map/measure.ts), aby se neměřilo ke skrytým prvkům.
  * Viditelnost celé vrstvy (panel vrstev) sem nepatří — tu nese vrstva.
  */
 export function isJvfFeatureDisplayed(feature: FeatureLike): boolean {
-  if (!isLevelVisible(feature.get('jvfLevel') as LevelKey | undefined)) return false;
-  if (!isProjectVisible(feature.get('jvfProjectId') as string | null | undefined)) return false;
-  if (!isContentPartVisible(feature.get('jvfPart') as string | undefined)) return false;
-  if (!isAttributeVisible(feature.get('jvfAttrs') as RecordAttributes | undefined)) return false;
-  const zo = feature.get('jvfZapisObjektu') as string | undefined;
-  return !isChangesetZapis(zo) || isShowZapis(zo);
+  return isRecordVisible(
+    {
+      zapis: feature.get('jvfZapisObjektu') as string | undefined,
+      level: feature.get('jvfLevel') as LevelKey | undefined,
+      projectId: feature.get('jvfProjectId') as string | null | undefined,
+      part: feature.get('jvfPart') as string | undefined,
+      attrs: feature.get('jvfAttrs') as RecordAttributes | undefined,
+    },
+    { includeLayer: false },
+  );
 }
 
 /** Právě kreslené prvky JVF: viditelné vrstvy, jen prvky prošlé `isJvfFeatureDisplayed`. */

@@ -12,7 +12,7 @@ Vitest ve vieweru neexistují, zadání **nespouštět** a nahlásit.
 
 ---
 
-- [ ] **T1 — Čistá funkce viditelnosti záznamu** — README §A, R3
+- [x] **T1 — Čistá funkce viditelnosti záznamu** — README §A, R3
   - `state/recordVisibility.ts` (`RecordTags`, `isRecordVisible`) + testy.
     `computeObjectVisibility` a `isJvfFeatureDisplayed` jako obálky, které
     dál čtou dnešní jednotlivé vlastnosti (značky se sjednotí v T2).
