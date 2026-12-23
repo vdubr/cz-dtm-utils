@@ -42,7 +42,7 @@ moduly dostanou testy stejným způsobem.
     zápis v `toggle3d.ts`; e2e test přepínače motivu zelený; ručně: tmavý
     motiv se zapnutým překryvem DTM přepne podvrstvy ve 2D i texturu ve 3D.
 
-- [ ] **T4 — Katalog překryvů do `state/`, `cuzk` bez UI** — README §C, R5/R6
+- [x] **T4 — Katalog překryvů do `state/`, `cuzk` bez UI** — README §C, R5/R6
   - Přesuny souborů (`git mv`, ať zůstane historie) + úprava importů;
     `ui/baseLayerSwitcher.ts`.
   - **Závislosti:** T3 (kvůli `themedLayerNames`).

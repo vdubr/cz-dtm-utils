@@ -49,7 +49,7 @@ import {
   type BasemapKind,
   type OverlayTextureLayer,
 } from './basemapTexture.js';
-import { themedLayerNames } from '../map/overlayCatalog.js';
+import { themedLayerNames } from '../state/overlayCatalog.js';
 import { getOverlayStates } from '../state/overlays.js';
 import { trackMapMove } from '../analytics.js';
 import { SVG_BASE } from '../util/symbols.js';

@@ -1,5 +1,5 @@
 /**
- * Překryvné vrstvy ve 2D mapě (rastr ze služeb ČÚZK, viz overlayCatalog.ts).
+ * Překryvné vrstvy ve 2D mapě (rastr ze služeb ČÚZK, viz state/overlayCatalog.ts).
  *
  * Na službu dvě vrstvy, viditelná je nejvýš jedna:
  *   - vybraná CELÁ služba se šablonou WMTS → WMTS (cachované dlaždice),
@@ -18,8 +18,8 @@ import ImageWMS from 'ol/source/ImageWMS.js';
 import WMTSTileGrid from 'ol/tilegrid/WMTS.js';
 import type OlMap from 'ol/Map.js';
 import { CUZK_TILE_ORIGIN } from './cuzk.js';
-import { OGC_PIXEL_M } from './dtmCatalog.js';
-import { themedLayerNames, type OverlayService } from './overlayCatalog.js';
+import { OGC_PIXEL_M } from '../state/dtmCatalog.js';
+import { themedLayerNames, type OverlayService } from '../state/overlayCatalog.js';
 import type { OverlayState } from '../state/overlays.js';
 import { subscribeTheme } from '../state/theme.js';
 

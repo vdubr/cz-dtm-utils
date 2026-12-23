@@ -127,6 +127,7 @@ jvf_viewer/
     │   ├── fileUpload.ts         — file picker + sample dropdown
     │   ├── layerPanel.ts         — left panel + visibility toggles
     │   ├── toggle3d.ts           — 2D/3D switch + 3D toolbar
+    │   ├── baseLayerSwitcher.ts  — basemap picker (ZM / orthophoto / blank)
     │   ├── errorPanel.ts         — topology errors list
     │   ├── infoModal.ts          — About dialog with build-time changelog
     │   ├── legendModal.ts        — full DTM legend

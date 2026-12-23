@@ -5,7 +5,7 @@
  * prohlížeče (unit testy v Node pokrývají adresy, čtení odpovědí e2e).
  * Používá `parcelQuery.ts`.
  */
-import { KN_OVERLAY } from './overlayCatalog.js';
+import { KN_OVERLAY } from '../state/overlayCatalog.js';
 
 export interface ParcelInfo {
   ku: string;

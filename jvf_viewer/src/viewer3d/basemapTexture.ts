@@ -202,7 +202,7 @@ export function clearBasemapTextureCache(): void {
 
 // ── Překryvy (DTM ČR, katastr) na terénu ──────────────────────────────────────
 
-/** Jedna služba překryvu pro texturu terénu (viz map/overlayCatalog.ts). */
+/** Jedna služba překryvu pro texturu terénu (viz state/overlayCatalog.ts). */
 export interface OverlayTextureLayer {
   /** WMS 1.3.0 endpoint služby. */
   url: string;

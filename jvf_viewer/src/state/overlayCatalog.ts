@@ -3,9 +3,10 @@
  * JVF): DTM ČR a katastr nemovitostí. Každý překryv má služby (skupiny)
  * s podvrstvami; panel, 2D vrstvy, stav i 3D přehoz jsou společné
  * (state/overlays.ts, map/overlayLayers.ts, ui/overlayPanel.ts).
+ * Čistá data (+ výběr variant podvrstev podle motivu) — proto ve `state/`.
  */
 import { DTM_ATTRIBUTION, DTM_SERVICES, DTM_WMS_BASE, DTM_WMTS_BASE } from './dtmCatalog.js';
-import { getTheme } from '../state/theme.js';
+import { getTheme } from './theme.js';
 
 export interface OverlaySublayer {
   /** Název vrstvy ve službě (parametr LAYERS). */
