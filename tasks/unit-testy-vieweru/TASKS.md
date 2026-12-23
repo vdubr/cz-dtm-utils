@@ -46,7 +46,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** testy zelené; `measureMath` má test na každou z 12
     exportovaných funkcí.
 
-- [ ] **T5 — Vytáhnout výpočty stylů (`map/styleMath.ts`)** — README §D1, R4
+- [x] **T5 — Vytáhnout výpočty stylů (`map/styleMath.ts`)** — README §D1, R4
   - **Závislosti:** T1.
   - **Akceptace:** `jvfLayers.ts` funkce importuje, vlastní kopie nemá;
     testy `styleMath.test.ts` zelené (hranice `HIDE_ICON_RESOLUTION`,
