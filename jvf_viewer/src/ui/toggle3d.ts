@@ -38,6 +38,7 @@ import {
   subscribeBasemapChoice,
 } from '../state/basemapChoice.js';
 import { getIs3dActive, notifyViewModeApplied, setIs3dActive } from '../state/viewMode.js';
+import { getTheme, setTheme, subscribeTheme, type Theme } from '../state/theme.js';
 
 let currentZExaggeration = 1;
 
@@ -210,6 +211,7 @@ export function setup3dToggle(
   // scénu i pro 2D mapu (pozadí #map-area viditelné pod vrstvami při
   // podkladu „Prázdná" a prosvítá při snížené sytosti podkladu): ve světlém
   // motivu bílé, v tmavém černé. Ikona ukazuje režim, NA který se přepne.
+  // Stav motivu drží state/theme; tady se jen promítá do DOM a 3D scény.
   const BG_COLORS: Record<string, string> = {
     dark: '#000000',
     light: '#ffffff',
@@ -217,7 +219,7 @@ export function setup3dToggle(
   const mapArea = document.getElementById('map-area') as HTMLElement | null;
   const themeBtn = document.getElementById('btn-theme') as HTMLButtonElement | null;
 
-  function applyTheme(theme: 'light' | 'dark'): void {
+  function applyTheme(theme: Theme): void {
     // Motiv celé aplikace (tokeny M3 v m3.css podle `data-theme` na <html>).
     document.documentElement.dataset['theme'] = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
@@ -237,14 +239,15 @@ export function setup3dToggle(
     }
   }
 
+  subscribeTheme(applyTheme);
   themeBtn?.addEventListener('click', () => {
-    const next = themeBtn.dataset['theme'] === 'light' ? 'dark' : 'light';
-    applyTheme(next);
+    const next = getTheme() === 'light' ? 'dark' : 'light';
+    setTheme(next);
     track('theme_change', { theme: next });
   });
 
   // Aplikovat výchozí (světlý) režim hned při startu — i ve 2D.
-  applyTheme((themeBtn?.dataset['theme'] as 'light' | 'dark') ?? 'light');
+  applyTheme(getTheme());
 
   // SVG symboly toggle (jen 3D)
   const svgCheckbox = document.getElementById('toggle-svg-symbols') as HTMLInputElement | null;

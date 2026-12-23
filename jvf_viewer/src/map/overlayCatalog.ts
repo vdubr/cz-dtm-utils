@@ -5,6 +5,7 @@
  * (state/overlays.ts, map/overlayLayers.ts, ui/overlayPanel.ts).
  */
 import { DTM_ATTRIBUTION, DTM_SERVICES, DTM_WMS_BASE, DTM_WMTS_BASE } from './dtmCatalog.js';
+import { getTheme } from '../state/theme.js';
 
 export interface OverlaySublayer {
   /** Název vrstvy ve službě (parametr LAYERS). */
@@ -99,14 +100,9 @@ export const KN_OVERLAY: OverlayDef = {
 /** Všechny překryvy v pořadí vykreslování (DTM dole, katastr nad ním). */
 export const OVERLAYS: readonly OverlayDef[] = [DTM_OVERLAY, KN_OVERLAY];
 
-/** Je zapnutý tmavý motiv aplikace? (data-theme na <html>) */
-export function isDarkTheme(): boolean {
-  return document.documentElement.dataset['theme'] === 'dark';
-}
-
 /** Názvy podvrstev pro LAYERS podle motivu (tmavý → `darkName`). */
 export function themedLayerNames(service: OverlayService, names: readonly string[]): string[] {
-  const dark = isDarkTheme();
+  const dark = getTheme() === 'dark';
   return names.map((n) => {
     const l = service.sublayers.find((s) => s.name === n);
     return dark && l?.darkName ? l.darkName : n;

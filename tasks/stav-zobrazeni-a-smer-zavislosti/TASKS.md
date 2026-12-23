@@ -33,7 +33,7 @@ moduly dostanou testy stejným způsobem.
     (zvýraznění + přiblížení jako dřív), panel otevřený ve 3D nerozhodí
     velikost plátna.
 
-- [ ] **T3 — `state/theme.ts`** — README §B, R4
+- [x] **T3 — `state/theme.ts`** — README §B, R4
   - Modul + test; `applyTheme` jako posluchač; `overlayLayers.ts` odebírá
     motiv místo `MutationObserver`.
   - **Závislosti:** žádné.

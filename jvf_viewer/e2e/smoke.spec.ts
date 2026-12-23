@@ -2065,6 +2065,29 @@ test.describe('Modály a ovládání', () => {
     expect(bboxes.size).toBeGreaterThanOrEqual(1);
   });
 
+  test('katastr ve 3D: tmavý motiv přeskládá přehoz s inverzními (bílými) vrstvami', async ({ page }) => {
+    // Katastr stubovaný; terén (DMR5G) se stahuje skutečně přes dev proxy.
+    test.setTimeout(90_000);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    const getMaps: string[] = [];
+    await page.route('**/services.cuzk.gov.cz/wms/**', (route) => {
+      const u = decodeURIComponent(route.request().url());
+      if (u.includes('REQUEST=GetMap')) getMaps.push(u);
+      void route.fulfill({ status: 200, contentType: 'image/png', body: png, headers: { 'access-control-allow-origin': '*' } });
+    });
+    await loadSample(page, 'ukazka_ZPS.xml');
+    await openKnCard(page);
+    await page.locator('#toggle-kn').check();
+    await page.locator('#btn-3d').click();
+    await expect(page.locator('#btn-terrain')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+    const bboxReqs = () => getMaps.filter((u) => u.includes('BBOX=') && u.includes('CRS=EPSG:5514'));
+    await expect.poll(() => bboxReqs().some((u) => u.includes('LAYERS=hranice_parcel,')), { timeout: 60_000 }).toBe(true);
+
+    await page.locator('#btn-theme').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect.poll(() => bboxReqs().some((u) => u.includes('LAYERS=hranice_parcel_i,')), { timeout: 60_000 }).toBe(true);
+  });
+
   test('posuvník sytosti podkladu jde až na 0 (podklad úplně průhledný)', async ({ page }) => {
     await page.locator('#btn-basemap-menu').click();
     const slider = page.locator('#basemap-opacity');
