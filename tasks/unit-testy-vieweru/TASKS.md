@@ -75,7 +75,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     měření ve 3D a dotazu na parcelu zelené; `git grep -n "sjtskToScene\|sceneToSjtsk"`
     ukazuje stejné volající jako před úkolem.
 
-- [ ] **T9 — Dokumentace a závěrečné ověření** — README §E + Verifikace
+- [x] **T9 — Dokumentace a závěrečné ověření** — README §E + Verifikace
   - `CLAUDE.md` (testy vieweru, pravidlo pro novou logiku). Celá e2e sada,
     kontrola bundlu.
   - **Závislosti:** T2–T8.

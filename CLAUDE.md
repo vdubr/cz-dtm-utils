@@ -165,7 +165,10 @@ cz-dtm-utils/              # npm workspaces monorepo
 │       ├── dxf/document.ts      # zápis DXF nad šablonou (handly, tabulky, bloky)
 │       └── generated/           # templates.ts (ezdxf), symbols.ts (knihovna ČKZ)
 └── jvf_viewer/          # Vite/OpenLayers viewer (jvf-viewer)
-    └── src/map/jvfLayers.ts   # Renderování geometrií do OL vrstev
+    ├── src/map/jvfLayers.ts   # Renderování geometrií do OL vrstev
+    ├── src/**/*.test.ts       # unit testy čisté logiky (Vitest, vedle kódu)
+    ├── src/testing/dtm.ts     # pomocníci testů (záznam, typ, soubor bez parseru)
+    └── e2e/                   # Playwright (klikací testy)
 ```
 
 UDM (Univerzální datový model ČKZ) 2.1.1: XSD, specifikace a knihovna
@@ -231,6 +234,22 @@ je) čtou ze složek `dist/`, které vznikají sestavením:
   soubory, jejichž zdroj už neexistuje — `tsc` staré výstupy nemaže).
 - V nové pracovní kopii / worktree nebo po pullu, který `dist/` z gitu
   odebral, stačí `npm install` nebo `npm run build:libs`.
+
+**Testy vieweru.** Unit testy (Vitest, prostředí `node`, bez jsdom) leží
+vedle kódu jako `jvf_viewer/src/**/*.test.ts`; kořenový `npm test` je
+spouští po testech knihoven (samostatně `npm run test -w jvf-viewer`, pár
+sekund; potřebuje sestavené knihovny). `jvf_viewer/vitest.config.ts` má
+`include` jen na `src/` — bez něj by Vitest sebral Playwright testy z `e2e/`.
+Stavové moduly jsou singletony → každý test začíná `reset*()` /
+`clearProjects()` v `beforeEach`. Co potřebuje DOM, OpenLayers mapu nebo
+three.js scénu, testuje e2e (`npm run test:e2e -w jvf-viewer`).
+- **Novou čistou logiku psát mimo moduly s DOM** (`ui/*`, `jvfLayers.ts`,
+  `threeScene.ts` sahají na DOM / scénu) — do `state/`, `util/` nebo
+  samostatného modulu bez vedlejších efektů při načtení (vzor
+  `map/styleMath.ts`, `state/featureListLogic.ts`, `viewer3d/sceneCoords.ts`,
+  `util/changelogParse.ts`) — a přidat k ní `*.test.ts`.
+- Test, který zachycuje podivné dnešní chování (nalezenou chybu neopravenou
+  v rámci refaktoru), nese komentář `// dnešní chování — viz …`.
 
 ## DTM geometrie — jak to funguje
 
