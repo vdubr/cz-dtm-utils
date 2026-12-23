@@ -40,7 +40,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     zobrazení odešla událost `file_error` se `stage: 'render'` a **bez**
     názvu souboru.
 
-- [ ] **T4 — Generace scény a souběh terénu** — README §D, R7
+- [x] **T4 — Generace scény a souběh terénu** — README §D, R7
   - Počitadlo generace, kontrola po každém `await`, které následně zapisuje
     do `state` (audit celého `threeScene.ts`, seznam zkontrolovaných funkcí
     uvést v resume).

@@ -22,6 +22,9 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   soubor nepodaří zobrazit, vrátí se původní projekty a mapa je dál kreslí
   (dřív zůstal seznam projektů prázdný, zatímco mapa kreslila staré
   vrstvy). Stejně tak neúspěšné „Přidat" po sobě nový projekt uklidí.
+- **Terén ve 3D při rychlém načítání souborů** — terén, který dorazil
+  pro předchozí scénu, se už nepřidá do nové scény (dřív v ní mohly zůstat
+  díly terénu jiných dat).
 - **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala
   páry definiční bod ↔ plocha z JVF 1.4.3, takže nehlásila definiční bod
   rozestavěné plochy uvnitř oblasti označené ke zmenšení. Teď bere páry

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { fixturePath, loadSample } from './helpers';
+import { fixturePath, loadSample, tiffF32, type JvfDebug } from './helpers';
 
 /**
  * Chyby při načtení a vykreslení (zadání `chyby-nacteni-a-vykresleni`):
@@ -9,15 +9,58 @@ import { fixturePath, loadSample } from './helpers';
 
 const INVALID_XML = '<?xml version="1.0" encoding="UTF-8"?>\n<JVFDTM>\n  <DataJVFDTM>\n    <Neuzavreny>\n  </DataJVFDTM>\n</JVFDTM>\n';
 
+/** `alert()` a neodchycené chyby / odmítnutí promise na stránce během testu. */
+let alerts: string[] = [];
+let pageErrors: string[] = [];
+
 test.beforeEach(async ({ page }) => {
-  // Případný `alert()` by test zablokoval — zavřít a zaznamenat jako chybu.
+  alerts = [];
+  pageErrors = [];
+  // Případný `alert()` by test zablokoval — zavřít a na konci testu ohlásit.
   page.on('dialog', (d) => {
+    alerts.push(d.message());
     void d.dismiss();
-    test.info().annotations.push({ type: 'alert', description: d.message() });
-    expect(d.message(), 'neočekávaný alert()').toBe('');
   });
+  page.on('pageerror', (err) => pageErrors.push(err.message));
   await page.goto('./');
 });
+
+test.afterEach(() => {
+  expect(alerts, 'žádný alert()').toEqual([]);
+  expect(pageErrors, 'žádná neodchycená chyba (pageerror)').toEqual([]);
+});
+
+/** Dev háček `window.__jvfDebug` na stránce. */
+function debug<T>(page: Page, fn: (d: JvfDebug) => T): Promise<T> {
+  return page.evaluate(`(${fn.toString()})(window.__jvfDebug)`) as Promise<T>;
+}
+
+/**
+ * `/api/dmr5g` bez sítě: odpověď je malý GeoTIFF; `delayMs(n)` = zpoždění
+ * n-tého požadavku (od 1). Vrací počet vyřízených požadavků.
+ */
+async function mockDmr5g(page: Page, delayMs: (n: number) => number = () => 0): Promise<{ done: () => number; started: () => number }> {
+  const tiff = tiffF32();
+  let started = 0;
+  let done = 0;
+  await page.route('**/api/dmr5g**', async (route) => {
+    const n = ++started;
+    const ms = delayMs(n);
+    if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+    await route.fulfill({ status: 200, contentType: 'image/tiff', body: tiff }).catch(() => { /* stránka už zanikla */ });
+    done++;
+  });
+  return { done: () => done, started: () => started };
+}
+
+/** Přepne do 3D a zapne terén (počká na načtení `expected` dílů). */
+async function enter3dWithTerrain(page: Page, expected: number): Promise<void> {
+  await page.locator('#btn-3d').click();
+  await expect(page.locator('#three-canvas')).toBeVisible();
+  await page.locator('#btn-terrain').click();
+  await expect(page.locator('#btn-terrain')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => debug(page, (d) => d.getVisibleTerrainCount())).toBe(expected);
+}
 
 test.describe('Načtení souboru — fáze chyby', () => {
   test('neplatný XML: hláška se zprávou parseru (řádek), projekt se nepřidá', async ({ page }) => {
@@ -100,4 +143,32 @@ test.describe('Chyba zobrazení — původní data zůstanou', () => {
       await expect(page.locator('.project-item')).toHaveCount(2);
     });
   }
+});
+
+test.describe('3D: terén a nové scény', () => {
+  test('souběh terénu: zpožděný terén staré scény se do nové nepřilepí', async ({ page }) => {
+    // Požadavky 2 a 3 (terén scény se dvěma projekty) se zdrží, aby dorazily
+    // až po vzniku poslední scény (jeden projekt, jeden díl terénu).
+    const dmr = await mockDmr5g(page, (n) => (n === 2 || n === 3 ? 2500 : 0));
+    await loadSample(page, 'ukazka_ZPS.xml');
+    await enter3dWithTerrain(page, 1);
+
+    // Přidat → scéna se 2 projekty = 2 díly terénu (zdržené).
+    await page.setInputFiles('#file-input', fixturePath('ukazka_DI.xml'));
+    await page.locator('#confirm-modal-footer button', { hasText: 'Přidat' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(2);
+    await expect.poll(() => dmr.started()).toBe(3);
+    // Hned nato Nahradit → nová scéna s 1 projektem = 1 díl terénu.
+    await page.setInputFiles('#file-input', fixturePath('ukazka_KI.xml'));
+    await page.locator('#confirm-modal-footer button', { hasText: 'Nahradit' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(1);
+    await expect.poll(() => debug(page, (d) => d.getVisibleTerrainCount())).toBe(1);
+
+    // Až dorazí zdržené díly staré scény, poslední scéna má dál jen svůj díl.
+    await expect.poll(() => dmr.done(), { timeout: 10_000 }).toBe(4);
+    await page.waitForTimeout(300); // dekódování TIFF a sestavení meshe po odpovědi
+    expect(await debug(page, (d) => d.getVisibleTerrainCount())).toBe(1);
+    await expect(page.locator('#btn-terrain')).toHaveAttribute('aria-pressed', 'true');
+    expect((await debug(page, (d) => d.scene3dStats()))?.objects).toBeGreaterThan(0);
+  });
 });

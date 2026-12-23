@@ -93,6 +93,7 @@ import {
   projectSceneToClient,
   getLineSymbol3dCount,
   getScene3dStats,
+  getVisibleTerrainCount,
   getVisibleRecords3d,
 } from './viewer3d/threeScene.js';
 import { isEmpty, extend } from 'ol/extent.js';
@@ -147,6 +148,7 @@ if (import.meta.env.DEV) {
     parcel3dRings: () => getParcel3dRingCount(),
     lineSymbols3d: () => getLineSymbol3dCount(),
     scene3dStats: () => getScene3dStats(),
+    getVisibleTerrainCount: () => getVisibleTerrainCount(),
     // Příští přestavba vieweru (`rebuildAll`) jednou selže — test chyby zobrazení.
     failNextRebuild: () => { failNextRebuildForTest = true; },
     // Hodnoty atributu `attr` u záznamů viditelných ve 3D (kontrola filtrů).

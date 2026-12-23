@@ -236,6 +236,27 @@ interface SceneState {
 let state: SceneState | null = null;
 
 /**
+ * Generace 3D scény — zvyšuje se v `initThreeScene` i `disposeThreeScene`.
+ * Asynchronní funkce, které po `await` sahají na `state`, si ji uloží na
+ * začátku a po `await` při neshodě výsledky uvolní a skončí: `state` mezitím
+ * mohl zaniknout, ale hlavně to může být **jiná** (novější) scéna — nový
+ * soubor ve 3D dělá dispose + init — a samotné `if (!state)` to nepozná.
+ */
+let sceneGeneration = 0;
+
+/** Je scéna generace `gen` pořád ta aktuální (a existuje)? */
+function isCurrentScene(gen: number): boolean {
+  return gen === sceneGeneration && state !== null;
+}
+
+/**
+ * Probíhající načítání terénu aktuální scény — souběžná volání
+ * `ensureTerrainLoaded` (automatické po startu scény + tlačítko Terén)
+ * sdílí jeden běh, jinak by druhý přidal do scény druhou sadu meshů.
+ */
+let terrainLoad: { gen: number; promise: Promise<void> } | null = null;
+
+/**
  * Přetrvávající stav viditelnosti vrstev napříč inicializacemi 3D scény.
  * Uživatel může skrýt vrstvu v 2D, přepnout na 3D a očekává, že vrstva
  * zůstane skrytá. `state` je `null` mimo 3D režim, takže stav viditelnosti
@@ -974,6 +995,7 @@ export function initThreeScene(
   zExaggeration = 1
 ): void {
   disposeThreeScene();
+  sceneGeneration++;
 
   // Fresh orbit state per session (žádné module-level globals, aby HMR a reinit
   // neskládali starou a novou scénu dohromady).
@@ -1236,6 +1258,8 @@ export function applyFeatureFilter(): void {
 }
 
 export function disposeThreeScene(): void {
+  // Nová generace i bez scény — rozběhnuté načítání patří k zaniklé scéně.
+  sceneGeneration++;
   if (!state) return;
   if (state.animFrameId !== null) {
     cancelAnimationFrame(state.animFrameId);
@@ -1285,12 +1309,24 @@ export async function setTerrainVisible(visible: boolean): Promise<void> {
  * pro celý bbox dat. Jednotlivé dlaždice se stahují paralelně a nezávisle —
  * selhání jedné (např. jeden projekt mimo pokrytí DMR5G) neshodí ostatní.
  */
-async function ensureTerrainLoaded(): Promise<void> {
-  if (!state || state.terrainBboxes.length === 0) return;
+function ensureTerrainLoaded(): Promise<void> {
+  if (!state || state.terrainBboxes.length === 0) return Promise.resolve();
   if (state.terrainMeshes.length > 0) {
     for (const mesh of state.terrainMeshes) mesh.visible = true;
-    return;
+    return Promise.resolve();
   }
+  const gen = sceneGeneration;
+  if (terrainLoad?.gen === gen) return terrainLoad.promise;
+  const promise = loadTerrainForScene(gen).finally(() => {
+    if (terrainLoad?.promise === promise) terrainLoad = null;
+  });
+  terrainLoad = { gen, promise };
+  return promise;
+}
+
+/** Stáhne a vloží terén do scény generace `gen` (jeden běh, viz `ensureTerrainLoaded`). */
+async function loadTerrainForScene(gen: number): Promise<void> {
+  if (!state) return;
   const centroid: [number, number, number] = [state.cx, state.cy, state.cz];
   const buffer = state.terrainBuffer;
   const results = await Promise.allSettled(
@@ -1303,8 +1339,9 @@ async function ensureTerrainLoaded(): Promise<void> {
       })
     )
   );
-  // Scéna mohla mezitím zaniknout (přepnutí 2D/3D, nový soubor) — zahodit výsledky.
-  if (!state) {
+  // Scéna mohla mezitím zaniknout nebo být nahrazená novou (přepnutí 2D/3D,
+  // nový soubor) — zahodit výsledky a nehlásit chybu (patří k zaniklé scéně).
+  if (!isCurrentScene(gen) || !state) {
     for (const r of results) if (r.status === 'fulfilled') disposeTerrainMesh(r.value);
     return;
   }
@@ -1365,6 +1402,7 @@ export async function setBasemap(kind: BasemapKind | 'none'): Promise<void> {
  */
 async function applyCurrentBasemap(): Promise<void> {
   const reqId = ++basemapRequestId;
+  const gen = sceneGeneration;
   if (!state || state.terrainMeshes.length === 0) return;
   const overlays = overlayTextureLayers();
   if (currentBasemap === 'none' && overlays.length === 0) {
@@ -1386,8 +1424,9 @@ async function applyCurrentBasemap(): Promise<void> {
       const bbox = getTerrainRealBbox(mesh);
       if (!bbox) return;
       const texture = await loadTerrainTexture(bbox, request);
-      // Mezitím mohl uživatel přepnout podklad nebo scéna zanikla — zahodit.
-      if (reqId !== basemapRequestId || !state) {
+      // Mezitím mohl uživatel přepnout podklad nebo scéna zanikla / byla
+      // nahrazena (mesh patří staré scéně) — zahodit.
+      if (reqId !== basemapRequestId || !isCurrentScene(gen)) {
         if (texture.userData['ownedComposite'] === true) texture.dispose();
         return;
       }
@@ -1395,7 +1434,7 @@ async function applyCurrentBasemap(): Promise<void> {
     })
   );
   // Podrobný výřez kolem pohledu podle nového podkladu / překryvů.
-  scheduleTerrainDetail();
+  if (isCurrentScene(gen)) scheduleTerrainDetail();
 }
 
 /**
@@ -1452,6 +1491,7 @@ function clearTerrainDetail(mesh: THREE.Group): void {
 async function updateTerrainDetail(): Promise<void> {
   if (!state || state.terrainMeshes.length === 0) return;
   const reqId = ++detailRequestId;
+  const gen = sceneGeneration;
   const overlays = overlayTextureLayers();
   if (currentBasemap === 'none' && overlays.length === 0) {
     for (const mesh of state.terrainMeshes) clearTerrainDetail(mesh);
@@ -1492,7 +1532,7 @@ async function updateTerrainDetail(): Promise<void> {
       maxPx: DETAIL_PX,
       transparentBorder: true,
     });
-    if (reqId !== detailRequestId || !state || !state.terrainMeshes.includes(mesh)) {
+    if (reqId !== detailRequestId || !isCurrentScene(gen) || !state?.terrainMeshes.includes(mesh)) {
       texture.dispose();
       return;
     }
