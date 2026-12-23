@@ -231,6 +231,8 @@ interface SceneState {
    * celou scénu, jen iterovat tuto malou podmnožinu.
    */
   spriteObjects: THREE.Object3D[];
+  /** Prohlížeč odebral WebGL kontext (`webglcontextlost`), scéna se nekreslí. */
+  contextLost: boolean;
 }
 
 let state: SceneState | null = null;
@@ -255,6 +257,65 @@ function isCurrentScene(gen: number): boolean {
  * sdílí jeden běh, jinak by druhý přidal do scény druhou sadu meshů.
  */
 let terrainLoad: { gen: number; promise: Promise<void> } | null = null;
+
+/**
+ * Rozšíření `WEBGL_lose_context` plátna — získává se při vzniku scény, dokud
+ * kontext žije (na ztraceném kontextu `getExtension` vrací `null`). Plátno
+ * je pořád stejné (`#three-canvas`), kontext i rozšíření sdílí všechny scény.
+ */
+const loseContextExts = new WeakMap<HTMLCanvasElement, WEBGL_lose_context>();
+
+/** Posluchači ztráty / obnovy WebGL kontextu (R9). */
+const contextLostListeners = new Set<() => void>();
+const contextRestoredListeners = new Set<() => void>();
+
+/**
+ * Prohlížeč odebral 3D scéně WebGL kontext (uspání, přetížená grafika, mnoho
+ * záložek) — plátno je černé, smyčka vykreslování stojí.
+ */
+export function onContextLost(listener: () => void): () => void {
+  contextLostListeners.add(listener);
+  return () => contextLostListeners.delete(listener);
+}
+
+/** Prohlížeč WebGL kontext vrátil — scénu je třeba postavit znovu. */
+export function onContextRestored(listener: () => void): () => void {
+  contextRestoredListeners.add(listener);
+  return () => contextRestoredListeners.delete(listener);
+}
+
+/** Je kontext aktuální 3D scény ztracený? */
+export function isThreeContextLost(): boolean {
+  return state?.contextLost ?? false;
+}
+
+/**
+ * Požádá o obnovu ztraceného WebGL kontextu (`WEBGL_lose_context.restoreContext`).
+ * Po skutečné ztrátě ho prohlížeč obnoví i sám (díky `preventDefault`), žádost
+ * je jen urychlí; při nepovolené obnově prohlížeč vrátí jen chybu WebGL.
+ * Vrací `true`, pokud se o obnovu žádalo.
+ */
+export function requestThreeContextRestore(): boolean {
+  if (!state?.contextLost) return false;
+  const ext = loseContextExts.get(state.renderer.domElement);
+  if (!ext) return false;
+  try {
+    ext.restoreContext();
+    return true;
+  } catch (err) {
+    console.warn('[3D] obnovu WebGL kontextu nejde vyžádat', err);
+    return false;
+  }
+}
+
+/** Jen e2e (dev háček `loseContext3d`): nasimuluje ztrátu WebGL kontextu. */
+export function loseThreeContextForTest(): boolean {
+  if (!state || state.contextLost) return false;
+  const ext = loseContextExts.get(state.renderer.domElement);
+  if (!ext) return false;
+  ext.loseContext();
+  return true;
+}
 
 /** Posluchači selhání automatického načtení terénu po startu scény (R8). */
 const terrainLoadFailedListeners = new Set<(err: unknown) => void>();
@@ -1034,6 +1095,10 @@ export function initThreeScene(
   // sousedy. Synchronizujeme jen framebuffer (atributy width/height).
   renderer.setSize(width, height, false);
   renderer.setPixelRatio(window.devicePixelRatio);
+  if (!loseContextExts.has(canvas)) {
+    const ext = renderer.getContext().getExtension('WEBGL_lose_context');
+    if (ext) loseContextExts.set(canvas, ext);
+  }
   // Textury terénu (podklad + překryvy) v co nejlepší kvalitě, kterou GPU zvládne.
   configureTerrainTextures({
     maxTextureSize: renderer.capabilities.maxTextureSize,
@@ -1123,6 +1188,25 @@ export function initThreeScene(
 
   animate();
 
+  // Ztráta WebGL kontextu (R9): `preventDefault` je nutný, jinak ho prohlížeč
+  // nikdy neobnoví. Smyčka vykreslování se zastaví a posluchači (toggle3d)
+  // nabídnou obnovení nebo návrat do 2D. Po obnově se scéna staví znovu
+  // (posluchači `onContextRestored`); do té doby se aspoň znovu rozběhne
+  // smyčka (three.js si kontext po obnově inicializuje sám).
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (animFrameId !== null) cancelAnimationFrame(animFrameId);
+    animFrameId = null;
+    if (state) state.contextLost = true;
+    console.warn('[3D] WebGL kontext ztracen');
+    for (const listener of contextLostListeners) listener();
+  }, { signal: controlsAbort.signal });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (state) state.contextLost = false;
+    if (animFrameId === null) animate();
+    for (const listener of contextRestoredListeners) listener();
+  }, { signal: controlsAbort.signal });
+
   const pivotMarker = createPivotMarker();
   scene.add(pivotMarker);
 
@@ -1163,6 +1247,7 @@ export function initThreeScene(
     terrainMeshes: [],
     controlsAbort,
     spriteObjects,
+    contextLost: false,
   };
   Object.defineProperty(state, 'animFrameId', {
     get() { return animFrameId; },

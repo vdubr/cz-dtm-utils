@@ -27,6 +27,10 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   díly terénu jiných dat). Když se terén po načtení dalšího souboru ve 3D
   nepodaří stáhnout, aplikace to ohlásí a tlačítko Terén se vypne (dřív
   selhání zůstalo tiché a tlačítko svítilo dál).
+- **3D po ztrátě grafického kontextu** — když prohlížeč 3D zobrazení
+  přeruší (uspání počítače, přetížená grafika, mnoho záložek), aplikace
+  nabídne obnovení 3D nebo návrat do 2D. Dřív zůstalo plátno černé bez
+  jakékoli zprávy.
 - **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala
   páry definiční bod ↔ plocha z JVF 1.4.3, takže nehlásila definiční bod
   rozestavěné plochy uvnitř oblasti označené ke zmenšení. Teď bere páry

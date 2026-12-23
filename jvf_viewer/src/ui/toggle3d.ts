@@ -24,6 +24,9 @@ import {
   setBasemapOpacity,
   refreshTerrainTexture,
   onTerrainLoadFailed,
+  onContextLost,
+  onContextRestored,
+  requestThreeContextRestore,
 } from '../viewer3d/threeScene.js';
 import { showConfirm } from './confirmModal.js';
 import { escapeHtml } from '../util/text.js';
@@ -353,6 +356,24 @@ export function setup3dToggle(
       bodyHtml: `<p>Nepodařilo se načíst terén z ČÚZK DMR5G:</p><p>${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`,
       buttons: [{ label: 'Rozumím', variant: 'primary' }],
     });
+  });
+
+  // Ztráta WebGL kontextu (R9): plátno je černé — nabídnout návrat do 2D,
+  // nebo obnovení 3D. Obnova kontextu (vyžádaná, nebo od prohlížeče) postaví
+  // scénu znovu stejně jako nový soubor ve 3D. O obnovu se žádá i při návratu
+  // do 2D — plátno je sdílené a další vstup do 3D potřebuje živý kontext.
+  onContextLost(() => {
+    void showConfirm({
+      title: '3D zobrazení se přerušilo',
+      bodyHtml: '<p>3D zobrazení se přerušilo (grafická karta uvolnila prostředky).</p>',
+      buttons: [{ label: 'Zpět do 2D' }, { label: 'Obnovit 3D', variant: 'primary' }],
+    }).then((choice) => {
+      requestThreeContextRestore();
+      if (choice === 'Zpět do 2D' && is3dActive) switchTo2d(olMap, mapContainer, threeCanvas);
+    });
+  });
+  onContextRestored(() => {
+    if (is3dActive) reloadThreeSceneData(currentObjekty);
   });
 
   // Podklad na terénu (ČÚZK ZM / Ortofoto jako textura na DMR): volbu i

@@ -94,6 +94,9 @@ import {
   getLineSymbol3dCount,
   getScene3dStats,
   getVisibleTerrainCount,
+  loseThreeContextForTest,
+  isThreeContextLost,
+  requestThreeContextRestore,
   getVisibleRecords3d,
 } from './viewer3d/threeScene.js';
 import { isEmpty, extend } from 'ol/extent.js';
@@ -149,6 +152,10 @@ if (import.meta.env.DEV) {
     lineSymbols3d: () => getLineSymbol3dCount(),
     scene3dStats: () => getScene3dStats(),
     getVisibleTerrainCount: () => getVisibleTerrainCount(),
+    // Ztráta / obnova WebGL kontextu 3D scény (WEBGL_lose_context).
+    loseContext3d: () => loseThreeContextForTest(),
+    restoreContext3d: () => requestThreeContextRestore(),
+    isContextLost3d: () => isThreeContextLost(),
     // Příští přestavba vieweru (`rebuildAll`) jednou selže — test chyby zobrazení.
     failNextRebuild: () => { failNextRebuildForTest = true; },
     // Hodnoty atributu `attr` u záznamů viditelných ve 3D (kontrola filtrů).

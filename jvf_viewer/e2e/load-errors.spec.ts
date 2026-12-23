@@ -193,3 +193,58 @@ test.describe('3D: terén a nové scény', () => {
     expect(await debug(page, (d) => d.getVisibleTerrainCount())).toBe(0);
   });
 });
+
+test.describe('3D: ztráta WebGL kontextu', () => {
+  /** Budova 200×200 m (`test_klik_plocha.xml`) ve 3D, scéna má objekty. */
+  async function enter3dWithBuilding(page: Page): Promise<void> {
+    await page.setInputFiles('#file-input', fixturePath('test_klik_plocha.xml'));
+    await expect(page.locator('#btn-features')).toBeEnabled();
+    await page.locator('#btn-3d').click();
+    await expect(page.locator('#three-canvas')).toBeVisible();
+    await expect.poll(() => debug(page, (d) => d.scene3dStats()?.objects ?? 0)).toBeGreaterThan(0);
+  }
+
+  /** Prvek pod hranou budovy (raycast ve 3D přes dev háček `pick3d`). */
+  async function pickBuilding(page: Page): Promise<unknown> {
+    const edge = await debug(page, (d) => d.project3d(-520700, -1164200, 0));
+    if (!edge) return null;
+    return page.evaluate(([x, y]) =>
+      (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.pick3d(x!, y!), [edge.x, edge.y]);
+  }
+
+  async function loseContext(page: Page): Promise<void> {
+    expect(await debug(page, (d) => d.loseContext3d())).toBe(true);
+    await expect(page.locator('#confirm-modal-title')).toHaveText('3D zobrazení se přerušilo');
+    await expect(page.locator('#confirm-modal-body')).toContainText('grafická karta uvolnila prostředky');
+  }
+
+  test('„Obnovit 3D": scéna se postaví znovu a klik na prvek funguje', async ({ page }) => {
+    await enter3dWithBuilding(page);
+    // Výchozí stav: klik na budovu ji vybere (po prvním vykreslení scény).
+    await expect.poll(() => pickBuilding(page)).not.toBeNull();
+    await loseContext(page);
+    await page.locator('#confirm-modal-footer button', { hasText: 'Obnovit 3D' }).click();
+    await expect(page.locator('#confirm-modal')).toBeHidden();
+
+    await expect.poll(() => debug(page, (d) => d.isContextLost3d())).toBe(false);
+    await expect.poll(() => debug(page, (d) => d.scene3dStats()?.objects ?? 0)).toBeGreaterThan(0);
+    await expect(page.locator('#three-canvas')).toBeVisible();
+    await expect(page.locator('#btn-3d')).toHaveClass(/active/);
+    await expect.poll(() => pickBuilding(page)).not.toBeNull();
+  });
+
+  test('„Zpět do 2D": mapa 2D je vidět a další vstup do 3D funguje', async ({ page }) => {
+    await enter3dWithBuilding(page);
+    await loseContext(page);
+    await page.locator('#confirm-modal-footer button', { hasText: 'Zpět do 2D' }).click();
+    await expect(page.locator('#map-container')).toBeVisible();
+    await expect(page.locator('#three-canvas')).toBeHidden();
+    await expect(page.locator('#btn-view-2d')).toHaveClass(/active/);
+
+    // Plátno je sdílené — po návratu do 3D se scéna zase kreslí.
+    await page.locator('#btn-3d').click();
+    await expect(page.locator('#three-canvas')).toBeVisible();
+    await expect.poll(() => debug(page, (d) => d.scene3dStats()?.objects ?? 0)).toBeGreaterThan(0);
+    expect(await debug(page, (d) => d.isContextLost3d())).toBe(false);
+  });
+});

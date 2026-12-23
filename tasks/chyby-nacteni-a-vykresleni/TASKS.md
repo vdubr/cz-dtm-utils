@@ -57,7 +57,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     není aktivní, `pageerror` prázdné, scéna dál kreslí data
     (`scene3dStats()` nenulové).
 
-- [ ] **T6 — Ztráta a obnova WebGL kontextu** — README §E, R9
+- [x] **T6 — Ztráta a obnova WebGL kontextu** — README §E, R9
   - Posluchače na plátně s `controlsAbort.signal`, `onContextLost`, dialog
     se dvěma akcemi, háčky `loseContext3d` / `restoreContext3d` v `__jvfDebug`.
   - **Závislosti:** žádné (doporučeno po T4).
