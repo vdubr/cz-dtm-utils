@@ -19,7 +19,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     z `e2e/`; `npm run typecheck && npm run lint` zelené; `git status`
     ukazuje změnu `package-lock.json` jen o Vitest pro viewer.
 
-- [ ] **T2 — Testy stavových modulů: viditelnost, změnové věty, filtr** — README §B, R5/R6
+- [x] **T2 — Testy stavových modulů: viditelnost, změnové věty, filtr** — README §B, R5/R6
   - `layerVisibility.test.ts`, `changesetToggle.test.ts`,
     `featureFilter.test.ts` (včetně `matchesFeatureFilter`,
     `filterDtmForExport`, `countFilteredRecords`).
