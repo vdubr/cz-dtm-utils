@@ -16,9 +16,9 @@
  * - 2D (OL): style function v `map/jvfLayers.ts` čte `isShowZapis(zo)` při
  *   každém renderu features. Po přepnutí flagu volá UI `layer.changed()` na
  *   všech vrstvách, aby se přepočítal styl.
- * - 3D (Three.js): scéna má per-objekt `userData['jvfZapisObjektu']`. Při
- *   flipu se traverzuje scéna a nastavuje se `obj.visible` + barva
- *   materiálu — žádný rebuild nutný.
+ * - 3D (Three.js): objekt scény nese typ změny ve značkách záznamu
+ *   (`RecordTags.zapis`, `state/recordVisibility.ts`). Při flipu se
+ *   traverzuje scéna a nastavuje se `obj.visible` + lem — žádný rebuild nutný.
  */
 
 /** Typy `ZapisObjektu`, pro které existuje changeset přepínač. */

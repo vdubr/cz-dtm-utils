@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isRecordVisible, type RecordTags } from './recordVisibility';
+import { buildRecordTags, isRecordVisible, type RecordTags } from './recordVisibility';
+import { dtm, objektovyTyp, zaznam } from '../testing/dtm';
+import { addProject, clearProjects } from './projects';
 import { setChangesetFlags, setShowZapis } from './changesetToggle';
 import {
   LEVEL_NONE,
@@ -26,6 +28,7 @@ const tags = (over: Partial<RecordTags> = {}): RecordTags => ({
 });
 
 beforeEach(() => {
+  clearProjects();
   resetLayerVisibility();
   resetFeatureFilter();
   // Výchozí stav po načtení changesetu: všechny typy změn zobrazené.
@@ -133,5 +136,49 @@ describe('isRecordVisible — průnik dimenzí', () => {
     expect(isRecordVisible(tags(), IN_3D)).toBe(false); // vrstva pořád skrytá
     setLayerVisible('BudovaPlocha', true);
     expect(isRecordVisible(tags(), IN_3D)).toBe(true);
+  });
+});
+
+describe('buildRecordTags', () => {
+  it('značky z typu a záznamu; atributy jako odkaz, ne kopie', () => {
+    const z = zaznam({ zapis: 'u', attributes: { UrovenUmisteniObjektuZPS: -1, CisStaOb: 'SO 01' } });
+    const ot = objektovyTyp('BudovaPlocha', [z], 'ZPS');
+    const t = buildRecordTags(ot, z);
+    expect(t).toEqual({
+      layerKey: 'BudovaPlocha',
+      zapis: 'u',
+      level: '-1',
+      projectId: null,
+      part: 'ZPS',
+      attrs: { UrovenUmisteniObjektuZPS: -1, CisStaOb: 'SO 01' },
+    });
+    expect(t.attrs).toBe(z.attributes);
+  });
+
+  it('záznam bez úrovně → „bez úrovně"', () => {
+    const z = zaznam();
+    expect(buildRecordTags(objektovyTyp('LesPlocha', [z]), z).level).toBe(LEVEL_NONE);
+  });
+
+  it('při více projektech: klíč vrstvy s prefixem projektu a id projektu', () => {
+    const z1 = zaznam({ id: 'A' });
+    const z2 = zaznam({ id: 'B' });
+    const ot1 = objektovyTyp('BudovaPlocha', [z1]);
+    const ot2 = objektovyTyp('BudovaPlocha', [z2], 'TI');
+    const p1 = addProject('a.xml', dtm([ot1]))!;
+    const p2 = addProject('b.xml', dtm([ot2]))!;
+    expect(buildRecordTags(ot1, z1)).toMatchObject({ layerKey: `${p1.id}:BudovaPlocha`, projectId: p1.id, part: 'ZPS' });
+    expect(buildRecordTags(ot2, z2)).toMatchObject({ layerKey: `${p2.id}:BudovaPlocha`, projectId: p2.id, part: 'TI' });
+  });
+
+  it('značky z dat se s isRecordVisible shodují s filtrem (skrytá vrstva projektu)', () => {
+    const z = zaznam();
+    const ot = objektovyTyp('BudovaPlocha', [z]);
+    addProject('a.xml', dtm([ot]));
+    addProject('b.xml', dtm([objektovyTyp('BudovaPlocha', [zaznam()])]));
+    const t = buildRecordTags(ot, z);
+    setLayerVisible(t.layerKey!, false);
+    expect(isRecordVisible(t, IN_3D)).toBe(false);
+    expect(isRecordVisible(t, IN_2D)).toBe(true);
   });
 });

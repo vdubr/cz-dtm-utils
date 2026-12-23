@@ -3,8 +3,10 @@ import { loadSample, fixturePath, openDtmCard, openKnCard, openTool, switchMode,
 
 /**
  * Kolik prvků 2D mapy style funkce vrstev opravdu kreslí, seskupeno podle
- * vlastnosti prvku (`jvfPart`, `jvfLevel`, …). Odfiltrovaný prvek má styl
- * `undefined` → nepočítá se. Vyžaduje dev háček `window.__jvfDebug`.
+ * vlastnosti prvku (`jvfElementName`, `jvfZapisObjektu`, …) nebo značky
+ * záznamu (`tags.part`, `tags.level` — objekt `jvfTags`, viz
+ * `state/recordVisibility.ts`). Odfiltrovaný prvek má styl `undefined` →
+ * nepočítá se. Vyžaduje dev háček `window.__jvfDebug`.
  */
 function drawnBy(page: Page, prop: string): Promise<Record<string, number>> {
   return page.evaluate((prop) => {
@@ -20,7 +22,9 @@ function drawnBy(page: Page, prop: string): Promise<Record<string, number>> {
       for (const f of olLayer.getSource()!.getFeatures()) {
         const style = fn(f, res);
         if (Array.isArray(style) ? style.length > 0 : !!style) {
-          const key = String(f.get(prop));
+          const key = prop.startsWith('tags.')
+            ? String((f.get('jvfTags') as Record<string, unknown> | undefined)?.[prop.slice(5)])
+            : String(f.get(prop));
           out[key] = (out[key] ?? 0) + 1;
         }
       }
@@ -1118,7 +1122,8 @@ test.describe('Modály a ovládání', () => {
         for (const f of olLayer.getSource()!.getFeatures()) {
           const style = fn(f, res);
           if (Array.isArray(style) ? style.length > 0 : !!style) {
-            out.push(String((f.get('jvfAttrs') as Record<string, unknown> | undefined)?.[attr] ?? ''));
+            const attrs = (f.get('jvfTags') as { attrs?: Record<string, unknown> } | undefined)?.attrs;
+            out.push(String(attrs?.[attr] ?? ''));
           }
         }
       }
@@ -1210,7 +1215,7 @@ test.describe('Modály a ovládání', () => {
     await page.locator('#btn-features').click();
     const chips = page.locator('#features-level-filter .level-chip');
     await expect(chips).toHaveText(['-1', '0']);
-    const all = await drawnBy(page, 'jvfLevel');
+    const all = await drawnBy(page, 'tags.level');
     expect(all['-1']).toBeGreaterThan(0);
     expect(all['0']).toBeGreaterThan(0);
     const rowsAll = await page.locator('.feature-row').count();
@@ -1218,13 +1223,13 @@ test.describe('Modály a ovládání', () => {
     // Skrýt úroveň -1 → zmizí z mapy i z tabulky.
     await chips.filter({ hasText: '-1' }).click();
     await expect(chips.filter({ hasText: '-1' })).not.toHaveClass(/active/);
-    const filtered = await drawnBy(page, 'jvfLevel');
+    const filtered = await drawnBy(page, 'tags.level');
     expect(filtered['-1']).toBeUndefined();
     expect(filtered['0']).toBe(all['0']);
     expect(await page.locator('.feature-row').count()).toBeLessThan(rowsAll);
 
     await chips.filter({ hasText: '-1' }).click();
-    expect(await drawnBy(page, 'jvfLevel')).toEqual(all);
+    expect(await drawnBy(page, 'tags.level')).toEqual(all);
   });
 
   test('oko u kategorie a panel vrstev sdílejí viditelnost (tabulka ↔ panel ↔ mapa)', async ({ page }) => {
@@ -1277,7 +1282,7 @@ test.describe('Modály a ovládání', () => {
     await expect(page.locator('#btn-features')).toBeEnabled({ timeout: 30_000 });
     await page.locator('#btn-features').click();
 
-    const drawnByPart = () => drawnBy(page, 'jvfPart');
+    const drawnByPart = () => drawnBy(page, 'tags.part');
     const all = await drawnByPart();
     expect(all['ZPS']).toBeGreaterThan(0);
     expect(all['DIUDM']).toBeGreaterThan(0);

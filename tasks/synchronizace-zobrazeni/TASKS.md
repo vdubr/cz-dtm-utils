@@ -23,7 +23,7 @@ Vitest ve vieweru neexistují, zadání **nespouštět** a nahlásit.
     ani `jvfLayers.ts` rozepsané po dimenzích; e2e testy filtrů a karty
     Změny zelené.
 
-- [ ] **T2 — Značky záznamu jedním objektem** — README §A, R4
+- [x] **T2 — Značky záznamu jedním objektem** — README §A, R4
   - `buildRecordTags`; zápis na pěti místech (2D 2×, 3D 3×) přes ni;
     obálky čtou `jvfTags`. Staré vlastnosti odstranit jen tam, kde nemají
     čtenáře (ověřit hledáním v `src/` i `e2e/`, seznam do resume).

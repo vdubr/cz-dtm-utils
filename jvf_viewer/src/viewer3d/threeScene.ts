@@ -18,9 +18,8 @@ import {
   type ChangesetZapisType,
 } from '../state/changesetToggle.js';
 import { dtmIdOf, featureRefKey, resolveZaznamId, type FeatureRef } from '../state/zaznamId.js';
-import { resolveLevelKey, type LevelKey, type RecordAttributes } from '../state/featureFilter.js';
-import { isRecordVisible } from '../state/recordVisibility.js';
-import { resolveLayerKey, resolveProjectKey, getProjects } from '../state/projects.js';
+import { buildRecordTags, isRecordVisible, RECORD_TAGS_PROP, type RecordTags } from '../state/recordVisibility.js';
+import { getProjects } from '../state/projects.js';
 import {
   loadTerrainMesh,
   updateTerrainZExaggeration,
@@ -48,10 +47,9 @@ import { SVG_BASE } from '../util/symbols.js';
 
 // Tag for scene objects that can be rebuilt/toggled (excludes lights, grid, etc.)
 const DATA_TAG = 'jvfData';
-// Klíč vrstvy pro viditelnost (`hiddenLayers`) — elementName kvalifikovaný
-// projektem při více načtených projektech (viz resolveLayerKey). DATA_TAG
-// zůstává čistý elementName kvůli identifikaci prvků (highlight, pick).
-const LAYER_KEY_TAG = 'jvfLayerKey';
+// Značky záznamu pro viditelnost (`RecordTags`: klíč vrstvy kvalifikovaný
+// projektem, typ změny, úroveň, …) jedním objektem pod `RECORD_TAGS_PROP`.
+// DATA_TAG zůstává čistý elementName kvůli identifikaci prvků (highlight, pick).
 // Tag for highlight objects (exclude from clearSceneObjects — they live in a parallel group)
 const HIGHLIGHT_TAG = 'jvfHighlight';
 /** Tag pro terén — zůstává ve scéně i při rebuildSceneGeometry. */
@@ -345,18 +343,14 @@ const hiddenLayers = new Set<string>();
  * (`updateSpriteVisibility`), které se s tímto výsledkem také kombinuje AND.
  */
 function computeObjectVisibility(obj: THREE.Object3D): boolean {
-  const layerKey = obj.userData[LAYER_KEY_TAG] as string | undefined;
-  if (layerKey !== undefined && hiddenLayers.has(layerKey)) return false;
-  return isRecordVisible(
-    {
-      zapis: obj.userData['jvfZapisObjektu'] as string | undefined,
-      level: obj.userData['jvfLevel'] as LevelKey | undefined,
-      projectId: obj.userData['jvfProjectId'] as string | null | undefined,
-      part: obj.userData['jvfPart'] as string | undefined,
-      attrs: obj.userData['jvfAttrs'] as RecordAttributes | undefined,
-    },
-    { includeLayer: false },
-  );
+  const tags = recordTagsOf(obj);
+  if (tags?.layerKey !== undefined && hiddenLayers.has(tags.layerKey)) return false;
+  return isRecordVisible(tags, { includeLayer: false });
+}
+
+/** Značky záznamu datového objektu scény (`undefined` u nedatových objektů). */
+function recordTagsOf(obj: THREE.Object3D): RecordTags | undefined {
+  return obj.userData[RECORD_TAGS_PROP] as RecordTags | undefined;
 }
 
 /** Aktuální barva pozadí 3D scény. Uchovává se mimo `state`, aby volba
@@ -777,12 +771,6 @@ function buildSceneObjects(
   const materialCache = new Map<string, THREE.Material>();
   for (const ot of objekty) {
     const key = layerKey(ot);
-    // Klíč viditelnosti vrstvy (kvalifikovaný projektem při ≥2 projektech)
-    // + provenience projektu pro filtr prvků.
-    const layerVisKey = resolveLayerKey(ot);
-    const projectKey = resolveProjectKey(ot);
-    // Obsahová část — dimenze filtru prvků (tlačítka v Přehledu prvků).
-    const part = String(ot.obsahovaCast);
 
     for (const zaz of ot.zaznamy) {
       // Styl záznamu — stejná definice jako ve 2D a v legendě (Katalog podle
@@ -798,8 +786,9 @@ function buildSceneObjects(
       // Materiály se sdílejí podle barvy (changeset záznamy se nepřebarvují —
       // typ změny ukazuje lem, viz `addZapisHalo`).
       const shareableMaterial = true;
-      // Úroveň umístění (LEVEL) — klíč pro filtr prvků (state/featureFilter.ts).
-      const levelKey = resolveLevelKey(zaz);
+      // Značky záznamu pro viditelnost (vrstva, typ změny, úroveň, projekt,
+      // obsahová část, atributy) — jeden objekt sdílený všemi objekty záznamu.
+      const tags = buildRecordTags(ot, zaz);
       for (const geom of zaz.geometrie) {
         let obj: THREE.Object3D | null = null;
 
@@ -915,14 +904,9 @@ function buildSceneObjects(
               if (pts.length >= 6) {
                 const lineObj = buildLine3d(pts, s, color, materialCache);
                 lineObj.userData[DATA_TAG] = key;
-                lineObj.userData[LAYER_KEY_TAG] = layerVisKey;
                 lineObj.userData['jvfObjectId'] = objectId;
                 lineObj.userData['jvfDtmId'] = dtmId;
-                lineObj.userData['jvfZapisObjektu'] = zapisObjektu;
-                lineObj.userData['jvfLevel'] = levelKey;
-                lineObj.userData['jvfProjectId'] = projectKey;
-                lineObj.userData['jvfPart'] = part;
-                lineObj.userData['jvfAttrs'] = zaz.attributes;
+                lineObj.userData[RECORD_TAGS_PROP] = tags;
                 lineObj.visible = computeObjectVisibility(lineObj);
                 if (isChangesetZapis(zapisObjektu)) addZapisHalo(lineObj, zapisObjektu);
                 scene.add(lineObj);
@@ -934,15 +918,9 @@ function buildSceneObjects(
 
         if (obj) {
           obj.userData[DATA_TAG] = key;
-          obj.userData[LAYER_KEY_TAG] = layerVisKey;
           obj.userData['jvfObjectId'] = objectId;
           obj.userData['jvfDtmId'] = dtmId;
-          obj.userData['jvfZapisObjektu'] = zapisObjektu;
-          obj.userData['jvfLevel'] = levelKey;
-          obj.userData['jvfProjectId'] = projectKey;
-          obj.userData['jvfPart'] = part;
-          // Odkaz (ne kopie) na atributy záznamu — filtr podle hodnoty atributu.
-          obj.userData['jvfAttrs'] = zaz.attributes;
+          obj.userData[RECORD_TAGS_PROP] = tags;
           obj.visible = computeObjectVisibility(obj) && lodVisible(obj);
           if (isChangesetZapis(zapisObjektu)) addZapisHalo(obj, zapisObjektu);
           scene.add(obj);
@@ -950,7 +928,7 @@ function buildSceneObjects(
           const dot = obj.userData['jvfDot'] as THREE.Object3D | undefined;
           if (dot) {
             // Puntík nese identitu záznamu (výběr kliknutím, filtry, vrstvy).
-            for (const k of [DATA_TAG, LAYER_KEY_TAG, 'jvfObjectId', 'jvfDtmId', 'jvfZapisObjektu', 'jvfLevel', 'jvfProjectId', 'jvfPart', 'jvfAttrs']) {
+            for (const k of [DATA_TAG, 'jvfObjectId', 'jvfDtmId', RECORD_TAGS_PROP]) {
               dot.userData[k] = obj.userData[k];
             }
             dot.visible = computeObjectVisibility(dot) && lodVisible(dot);
@@ -1286,7 +1264,7 @@ export function setThreeLayerVisible(layerKey: string, visible: boolean): void {
   else hiddenLayers.add(layerKey);
   if (!state) return;
   state.scene.traverse((obj) => {
-    if (obj.userData[LAYER_KEY_TAG] === layerKey) {
+    if (recordTagsOf(obj)?.layerKey === layerKey) {
       // AND s changeset přepínači a filtrem prvků — zobrazení vrstvy nesmí
       // od-skrýt objekt skrytý jiným přepínačem.
       obj.visible =
@@ -1306,7 +1284,7 @@ export function resetThreeLayerVisibility(): void {
 
 /**
  * Aplikovat na 3D scénu aktuální stav changeset přepínačů (nové / editované /
- * mazané). Pro každý objekt s `userData['jvfZapisObjektu']` ∈ {i, u, d}
+ * mazané). Pro každý objekt se značkou `zapis` ∈ {i, u, d}
  * nastaví viditelnost a barvu podle `isShowZapis(typ)`:
  *
  *   flag = true  → obj.visible = layerVisible, lem v barvě typu změny zapnutý
@@ -1321,7 +1299,7 @@ export function resetThreeLayerVisibility(): void {
 export function applyChangesetHighlight(): void {
   if (!state) return;
   state.scene.traverse((obj) => {
-    const zapis = obj.userData['jvfZapisObjektu'];
+    const zapis = recordTagsOf(obj)?.zapis;
     if (!isChangesetZapis(zapis)) return;
     const show = shouldHighlightZapis(zapis);
     // Viditelnost = AND všech přepínačů (vrstvy / changeset / filtr prvků)
@@ -2114,7 +2092,7 @@ export function getVisibleRecords3d(): Map<string, Record<string, unknown> | und
   const out = new Map<string, Record<string, unknown> | undefined>();
   state.scene.traverse((o) => {
     if (o.userData[DATA_TAG] === undefined || !o.visible) return;
-    out.set(`${o.userData[DATA_TAG]}::${o.userData['jvfObjectId']}`, o.userData['jvfAttrs'] as Record<string, unknown> | undefined);
+    out.set(`${o.userData[DATA_TAG]}::${o.userData['jvfObjectId']}`, recordTagsOf(o)?.attrs as Record<string, unknown> | undefined);
   });
   return out;
 }

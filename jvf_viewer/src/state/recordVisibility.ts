@@ -18,16 +18,25 @@
  * Tabulka Přehledu prvků má záměrně jiný rozsah (bez vrstvy, typů změn
  * a obsahové části po záznamech) — `matchesFeatureFilter`.
  */
+import type { ObjektovyTyp, ZaznamObjektu } from 'jvf-parser';
 import { isChangesetZapis, isShowZapis } from './changesetToggle.js';
 import {
   isAttributeVisible,
   isContentPartVisible,
   isLevelVisible,
   isProjectVisible,
+  resolveLevelKey,
   type LevelKey,
   type RecordAttributes,
 } from './featureFilter.js';
 import { isLayerVisible } from './layerVisibility.js';
+import { resolveLayerKey, resolveProjectKey } from './projects.js';
+
+/**
+ * Název vlastnosti, pod kterou 2D prvek (`feature.get`) i 3D objekt
+ * (`userData`) nese značky svého záznamu.
+ */
+export const RECORD_TAGS_PROP = 'jvfTags';
 
 /** Značky záznamu pro rozhodnutí o viditelnosti (chybějící značka = dimenze záznam neskrývá). */
 export interface RecordTags {
@@ -43,6 +52,21 @@ export interface RecordTags {
   part?: string;
   /** Odkaz (ne kopie) na `ZaznamObjektu.attributes`. */
   attrs?: RecordAttributes;
+}
+
+/**
+ * Značky záznamu z dat — jeden objekt na záznam, sdílený všemi jeho
+ * geometriemi (2D prvky i 3D objekty). `attrs` je odkaz, ne kopie.
+ */
+export function buildRecordTags(ot: ObjektovyTyp, zaznam: ZaznamObjektu): RecordTags {
+  return {
+    layerKey: resolveLayerKey(ot),
+    zapis: zaznam.zapisObjektu,
+    level: resolveLevelKey(zaznam),
+    projectId: resolveProjectKey(ot),
+    part: String(ot.obsahovaCast),
+    attrs: zaznam.attributes,
+  };
 }
 
 export interface RecordVisibilityOptions {

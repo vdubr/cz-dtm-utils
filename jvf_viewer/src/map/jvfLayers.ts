@@ -39,12 +39,11 @@ import {
   isChangesetZapis,
   type ChangesetZapisType,
 } from '../state/changesetToggle.js';
-import { isRecordVisible } from '../state/recordVisibility.js';
+import { buildRecordTags, isRecordVisible, RECORD_TAGS_PROP, type RecordTags } from '../state/recordVisibility.js';
 import { dtmIdOf, resolveZaznamId } from '../state/zaznamId.js';
 import { getLineSymbol, loadLineSymbol } from './lineSymbolShapes.js';
 import { drawLineSymbols } from './lineSymbolRenderer.js';
 import { drawRepeatSymbols, getRepeatImage, loadRepeatImage } from './repeatSymbol.js';
-import { resolveLevelKey, type LevelKey, type RecordAttributes } from '../state/featureFilter.js';
 import { resolveProjectKey } from '../state/projects.js';
 import { SVG_BASE } from '../util/symbols.js';
 import {
@@ -555,16 +554,7 @@ export interface JvfVectorLayer {
  * Viditelnost celé vrstvy (panel vrstev) sem nepatří — tu nese vrstva.
  */
 export function isJvfFeatureDisplayed(feature: FeatureLike): boolean {
-  return isRecordVisible(
-    {
-      zapis: feature.get('jvfZapisObjektu') as string | undefined,
-      level: feature.get('jvfLevel') as LevelKey | undefined,
-      projectId: feature.get('jvfProjectId') as string | null | undefined,
-      part: feature.get('jvfPart') as string | undefined,
-      attrs: feature.get('jvfAttrs') as RecordAttributes | undefined,
-    },
-    { includeLayer: false },
-  );
+  return isRecordVisible(feature.get(RECORD_TAGS_PROP) as RecordTags | undefined, { includeLayer: false });
 }
 
 /** Právě kreslené prvky JVF: viditelné vrstvy, jen prvky prošlé `isJvfFeatureDisplayed`. */
@@ -584,11 +574,8 @@ export function buildJvfLayers(objekty: ObjektovyTyp[]): {
 
   for (const ot of objekty) {
     const features: Feature[] = [];
-    // Provenience: id projektu, ze kterého objektový typ pochází — dimenze
-    // filtru prvků (state/featureFilter.ts) při více načtených projektech.
+    // Provenience: id projektu, ze kterého objektový typ pochází (`JvfVectorLayer.projectId`).
     const projectId = resolveProjectKey(ot);
-    // Obsahová část — dimenze filtru prvků (tlačítka v Přehledu prvků).
-    const part = String(ot.obsahovaCast);
 
     for (const zaznam of ot.zaznamy) {
       const sFeature = resolveStyleForZaznam(ot, zaznam);
@@ -598,8 +585,9 @@ export function buildJvfLayers(objekty: ObjektovyTyp[]): {
       // Holé DTM ID (bez prefixu projektu a rozlišení duplicit) — podle něj
       // hledá prvek panel chyb (`TopologyError.objectId`).
       const dtmId = dtmIdOf(zaznam);
-      // Úroveň umístění (LEVEL) — klíč pro filtr prvků (state/featureFilter.ts).
-      const levelKey = resolveLevelKey(zaznam);
+      // Značky záznamu pro viditelnost (vrstva, typ změny, úroveň, projekt,
+      // obsahová část, atributy) — jeden objekt sdílený všemi prvky záznamu.
+      const tags = buildRecordTags(ot, zaznam);
       for (const geom of zaznam.geometrie) {
         let feature: Feature | null = null;
 
@@ -643,10 +631,7 @@ export function buildJvfLayers(objekty: ObjektovyTyp[]): {
                 mcFeature.set('jvfObjectId', objectId);
                 mcFeature.set('jvfDtmId', dtmId);
                 mcFeature.set('jvfZapisObjektu', zaznam.zapisObjektu);
-                mcFeature.set('jvfLevel', levelKey);
-                mcFeature.set('jvfProjectId', projectId);
-                mcFeature.set('jvfPart', part);
-                mcFeature.set('jvfAttrs', zaznam.attributes);
+                mcFeature.set(RECORD_TAGS_PROP, tags);
                 features.push(mcFeature);
               }
             }
@@ -660,12 +645,9 @@ export function buildJvfLayers(objekty: ObjektovyTyp[]): {
           feature.set('jvfElementName', ot.elementName);
           feature.set('jvfObjectId', objectId);
           feature.set('jvfDtmId', dtmId);
+          // Typ změny čte i vrstva lemů (a e2e); značky viditelnosti jedním objektem.
           feature.set('jvfZapisObjektu', zaznam.zapisObjektu);
-          feature.set('jvfLevel', levelKey);
-          feature.set('jvfProjectId', projectId);
-          feature.set('jvfPart', part);
-          // Odkaz (ne kopie) na atributy záznamu — filtr podle hodnoty atributu.
-          feature.set('jvfAttrs', zaznam.attributes);
+          feature.set(RECORD_TAGS_PROP, tags);
           features.push(feature);
         }
       }
