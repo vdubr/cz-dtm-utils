@@ -171,4 +171,25 @@ test.describe('3D: terén a nové scény', () => {
     await expect(page.locator('#btn-terrain')).toHaveAttribute('aria-pressed', 'true');
     expect((await debug(page, (d) => d.scene3dStats()))?.objects).toBeGreaterThan(0);
   });
+
+  test('selhání automatického načtení terénu: hláška, tlačítko Terén vypnuté, scéna kreslí data', async ({ page }) => {
+    await mockDmr5g(page);
+    await loadSample(page, 'ukazka_ZPS.xml');
+    await enter3dWithTerrain(page, 1);
+
+    // DMR teď selže; další soubor ve 3D postaví novou scénu a terén načte sama.
+    await page.unroute('**/api/dmr5g**');
+    await page.route('**/api/dmr5g**', (route) => route.fulfill({ status: 500, body: 'chyba' }));
+    await page.setInputFiles('#file-input', fixturePath('ukazka_DI.xml'));
+    await page.locator('#confirm-modal-footer button', { hasText: 'Přidat' }).click();
+
+    await expect(page.locator('#confirm-modal-title')).toHaveText('Terén se nepodařilo načíst');
+    await expect(page.locator('#confirm-modal-body')).toContainText('Nepodařilo se načíst terén z ČÚZK DMR5G');
+    await expect(page.locator('#confirm-modal-body')).toContainText('HTTP 500');
+    await expect(page.locator('#btn-terrain')).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('#confirm-modal-footer button', { hasText: 'Rozumím' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(2);
+    expect((await debug(page, (d) => d.scene3dStats()))?.objects).toBeGreaterThan(0);
+    expect(await debug(page, (d) => d.getVisibleTerrainCount())).toBe(0);
+  });
 });

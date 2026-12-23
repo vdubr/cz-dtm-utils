@@ -256,6 +256,20 @@ function isCurrentScene(gen: number): boolean {
  */
 let terrainLoad: { gen: number; promise: Promise<void> } | null = null;
 
+/** Posluchači selhání automatického načtení terénu po startu scény (R8). */
+const terrainLoadFailedListeners = new Set<(err: unknown) => void>();
+
+/**
+ * Zaregistruje posluchače „terén se nepodařilo načíst" — volá se, když
+ * selže automatické načtení terénu po startu 3D scény (terén byl zapnutý
+ * z dřívějška). Terén je v tu chvíli už vypnutý (`isTerrainVisible()`).
+ * Selhání ručního zapnutí (`setTerrainVisible`) hlásí volající sám.
+ */
+export function onTerrainLoadFailed(listener: (err: unknown) => void): () => void {
+  terrainLoadFailedListeners.add(listener);
+  return () => terrainLoadFailedListeners.delete(listener);
+}
+
 /**
  * Přetrvávající stav viditelnosti vrstev napříč inicializacemi 3D scény.
  * Uživatel může skrýt vrstvu v 2D, přepnout na 3D a očekává, že vrstva
@@ -1158,9 +1172,17 @@ export function initThreeScene(
   updateCamera(camera, orbit);
 
   // Pokud byl terén zapnutý z předchozí relace, načti ho pro aktuální bboxy.
-  // Fire-and-forget — pokud selže, ukáže se error v konzoli, ale scéna zůstává funkční.
+  // Scéna se kreslí hned, terén dobíhá na pozadí. Selhání se ohlásí
+  // posluchačům (`onTerrainLoadFailed`) a terén se vypne; výsledek zaniklé
+  // scény `ensureTerrainLoaded` zahodí bez chyby, takže se nehlásí.
   if (terrainVisible && terrainBboxes.length > 0) {
-    void ensureTerrainLoaded();
+    const gen = sceneGeneration;
+    ensureTerrainLoaded().catch((err: unknown) => {
+      if (gen !== sceneGeneration) return;
+      console.error('[terén] automatické načtení selhalo', err);
+      terrainVisible = false;
+      for (const listener of terrainLoadFailedListeners) listener(err);
+    });
   }
 }
 

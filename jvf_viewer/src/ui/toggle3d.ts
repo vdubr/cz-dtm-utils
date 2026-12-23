@@ -23,7 +23,10 @@ import {
   getBasemap,
   setBasemapOpacity,
   refreshTerrainTexture,
+  onTerrainLoadFailed,
 } from '../viewer3d/threeScene.js';
+import { showConfirm } from './confirmModal.js';
+import { escapeHtml } from '../util/text.js';
 import { getOverlayStates, subscribeOverlays } from '../state/overlays.js';
 import { clearHighlight } from '../map/highlight.js';
 import { reapplyActiveHighlight } from './errorPanel.js';
@@ -176,8 +179,8 @@ export function notifyMapAreaResized(): void {
  * No-op when 3D is inactive.
  *
  * Terén: cache rasteru se invaliduje (jiný bbox = jiný terén). Pokud byl
- * checkbox zapnutý, po re-init scény se terén načte znovu pro nový bbox
- * (ensureTerrainLoaded v initThreeScene).
+ * zapnutý, po re-init scény se terén načte znovu pro nový bbox
+ * (ensureTerrainLoaded v initThreeScene); selhání ohlásí `onTerrainLoadFailed`.
  */
 export function reloadThreeSceneData(objekty: ObjektovyTyp[]): void {
   if (!is3dActive) return;
@@ -338,6 +341,19 @@ export function setup3dToggle(
       }
     });
   }
+
+  // Automatické načtení terénu po startu scény (terén zapnutý z dřívějška,
+  // nový soubor ve 3D) selhalo — terén je vypnutý: srovnat tlačítko a ohlásit
+  // stejným textem jako u ručního zapnutí (dialog, ne `alert` — běží na pozadí).
+  onTerrainLoadFailed((err) => {
+    terrainSpinner?.setAttribute('hidden', '');
+    syncTerrainButton();
+    void showConfirm({
+      title: 'Terén se nepodařilo načíst',
+      bodyHtml: `<p>Nepodařilo se načíst terén z ČÚZK DMR5G:</p><p>${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`,
+      buttons: [{ label: 'Rozumím', variant: 'primary' }],
+    });
+  });
 
   // Podklad na terénu (ČÚZK ZM / Ortofoto jako textura na DMR): volbu i
   // sytost řídí sdílený stav basemapChoice z levého panelu (jeden zdroj

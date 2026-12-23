@@ -24,7 +24,9 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   vrstvy). Stejně tak neúspěšné „Přidat" po sobě nový projekt uklidí.
 - **Terén ve 3D při rychlém načítání souborů** — terén, který dorazil
   pro předchozí scénu, se už nepřidá do nové scény (dřív v ní mohly zůstat
-  díly terénu jiných dat).
+  díly terénu jiných dat). Když se terén po načtení dalšího souboru ve 3D
+  nepodaří stáhnout, aplikace to ohlásí a tlačítko Terén se vypne (dřív
+  selhání zůstalo tiché a tlačítko svítilo dál).
 - **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala
   páry definiční bod ↔ plocha z JVF 1.4.3, takže nehlásila definiční bod
   rozestavěné plochy uvnitř oblasti označené ke zmenšení. Teď bere páry

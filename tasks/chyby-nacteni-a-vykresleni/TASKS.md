@@ -48,7 +48,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** e2e test „souběh terénu" (README Verifikace 4) zelený;
     `page.on('pageerror')` během testu prázdné; existující 3D testy zelené.
 
-- [ ] **T5 — Selhání automatického načtení terénu** — README §D, R8
+- [x] **T5 — Selhání automatického načtení terénu** — README §D, R8
   - `.catch` v `initThreeScene`, `onTerrainLoadFailed`, napojení v
     `toggle3d.ts` (tlačítko Terén + hláška jako u ručního zapnutí).
   - **Závislosti:** T4.
