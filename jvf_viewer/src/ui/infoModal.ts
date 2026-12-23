@@ -78,7 +78,10 @@ export const INFO_CONTENT_HTML = `
       souboru stejně jako <em>Nahrát soubor</em>). Parsování probíhá v prohlížeči. Vedle
       tlačítka je šipka s rychlým výběrem přiložených
       <strong>ukázkových souborů</strong> (ZPS, DI, KI, OPL${when(UDM, ', UDM')}${when(ZXML_ON, ', ŽXML')}${when(DIALECTS, ` —
-      nabídka ukazuje ukázky aktivního režimu`)}).
+      nabídka ukazuje ukázky aktivního režimu`)}). Když se soubor nepodaří
+      načíst, hláška rozliší <em>neplatný soubor</em> (s podrobnostmi
+      z parseru, např. řádek a sloupec vadného XML) od <em>chyby
+      zobrazení</em> (soubor je v pořádku, selhala aplikace).
     </li>
     <li>
       <strong>Více projektů naráz</strong> — každý načtený soubor se přidá
@@ -86,7 +89,8 @@ export const INFO_CONTENT_HTML = `
       data načtená, aplikace se zeptá, zda soubor <strong>přidat</strong>
       k nim, nebo jím data <strong>nahradit</strong> (u výběru více souborů
       jen jednou); soubor, který už je načtený, se podruhé nepřidá
-      (upozornění). Hodí se pro navazující projekty, které chcete vidět
+      (upozornění). Když se nový soubor nepodaří zobrazit, původní projekty
+      zůstanou načtené (i po volbě <em>nahradit</em>). Hodí se pro navazující projekty, které chcete vidět
       společně v jedné mapě. Levý panel zobrazuje sekci
       <em>Projekty</em> se seznamem souborů (barevná tečka, počet záznamů)
       a ikonou popelnice pro odebrání (po potvrzení v dialogu); odebráním posledního projektu se viewer
@@ -221,7 +225,9 @@ export const INFO_CONTENT_HTML = `
       (1× / 2× / 5× / 10×) a možnost renderovat
       body jako SVG symboly (shodné s 2D; ikona menší než pár pixelů se při
       oddálení nahradí puntíkem a při přiblížení nepřeroste 20 px, jako ve 2D). Viditelnost vrstev se zachovává
-      mezi 2D a 3D režimem.
+      mezi 2D a 3D režimem. Když prohlížeč 3D zobrazení přeruší (uspání
+      počítače, přetížená grafika), aplikace nabídne <em>Obnovit 3D</em>
+      nebo <em>Zpět do 2D</em>.
     </li>
     <li>
       <strong>3D terén</strong> — tlačítko <em>Terén</em> nad mapou (vedle
@@ -238,7 +244,9 @@ export const INFO_CONTENT_HTML = `
       hypsometrie jako <strong>textura na povrch terénu</strong> — stejná
       volba i sytost jako ve 2D, jedno ovládání pro oba režimy; volba
       podkladu ve 3D automaticky zapne terén. Vypnutím podkladu se terén
-      vrátí k hypsometrickému obarvení.
+      vrátí k hypsometrickému obarvení. Zapnutý terén se po načtení dalšího
+      souboru ve 3D stáhne znovu; když se to nepodaří, aplikace to ohlásí
+      a tlačítko <em>Terén</em> se vypne.
     </li>
     <li>
       <strong>Topologická validace</strong> — spustí sadu kontrol nad

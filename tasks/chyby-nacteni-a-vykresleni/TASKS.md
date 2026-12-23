@@ -64,7 +64,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** e2e test „ztráta kontextu" (README Verifikace 3) zelený
     pro obě tlačítka; po „Obnovit 3D" funguje klik na prvek (`pick3d`).
 
-- [ ] **T7 — O aplikaci + changelog** — README §F (pravidlo `CLAUDE.md`)
+- [x] **T7 — O aplikaci + changelog** — README §F (pravidlo `CLAUDE.md`)
   - `ui/infoModal.ts` a `CHANGELOG.md` `[Unreleased]` → `Opraveno`.
   - **Závislosti:** T1–T6.
   - **Akceptace:** texty odpovídají skutečnému chování; e2e test stránky
