@@ -26,7 +26,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     kroku pořád v gitu — změny v něm, které sestavení vyvolá, commitnout
     spolu s úkolem.
 
-- [ ] **T2 — Automatické sestavení před použitím** — README §A, R3, R4, R6
+- [x] **T2 — Automatické sestavení před použitím** — README §A, R3, R4, R6
   - Kořenový `package.json`: `prepare`, `pretypecheck`, `pretest`
     (všechny `npm run build:libs`), `clean:libs` (Node `fs.rmSync` nad
     čtyřmi `dist/`).

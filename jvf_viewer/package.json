@@ -12,6 +12,7 @@
   },
   "type": "module",
   "scripts": {
+    "predev": "npm run build:libs --prefix ..",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",

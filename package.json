@@ -20,7 +20,11 @@
   "scripts": {
     "build:libs": "npm run build -w jvf-dtm-types && npm run build -w jvf-parser && npm run build -w jvf-topology && npm run build -w jvf-cad",
     "build": "npm run build:libs && npm run build -w jvf-viewer",
+    "clean:libs": "node -e \"for (const p of ['jvf_dtm_types','jvf_parser','jvf_topology','jvf_cad']) require('fs').rmSync(p + '/dist', { recursive: true, force: true })\"",
+    "prepare": "npm run build:libs",
+    "pretypecheck": "npm run build:libs",
     "typecheck": "npm run typecheck -w jvf-dtm-types && npm run typecheck -w jvf-parser && npm run typecheck -w jvf-topology && npm run typecheck -w jvf-cad && npm run typecheck -w jvf-viewer",
+    "pretest": "npm run build:libs",
     "test": "npm run test -w jvf-parser && npm run test -w jvf-topology && npm run test -w jvf-cad",
     "generate": "npm run generate:all -w jvf-parser",
     "build:app-themes": "tsx scripts/viewer/build-app-themes.ts",
