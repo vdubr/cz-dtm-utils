@@ -19,7 +19,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `fileUpload.ts` nezbyl žádný `alert(`; e2e test „neplatný XML" (README
     Verifikace 1) zelený; načtení `ukazka_ZPS.xml` funguje jako dřív.
 
-- [ ] **T2 — Vratné „Nahradit" a úklid po neúspěšném „Přidat"** — README §B, R4/R5
+- [x] **T2 — Vratné „Nahradit" a úklid po neúspěšném „Přidat"** — README §B, R4/R5
   - `restoreProjects` v `state/projects.ts`; `onJvfLoaded(data, fileName, mode)`
     se snapshotem a obnovou; `clearProjects()` pryč z `fileUpload.ts`;
     podpis `JvfLoadCallback` + obě registrace v `main.ts` + `dragDrop.ts`.

@@ -18,6 +18,10 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   neplatný soubor (ukáže i zprávu parseru s řádkem a sloupcem vadného XML)
   od chyby zobrazení, kdy je soubor v pořádku a selhala aplikace. Dřív se
   vždy hlásil neplatný soubor bez podrobností.
+- **„Nahradit" při chybě zobrazení nesmaže načtená data** — když se nový
+  soubor nepodaří zobrazit, vrátí se původní projekty a mapa je dál kreslí
+  (dřív zůstal seznam projektů prázdný, zatímco mapa kreslila staré
+  vrstvy). Stejně tak neúspěšné „Přidat" po sobě nový projekt uklidí.
 - **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala
   páry definiční bod ↔ plocha z JVF 1.4.3, takže nehlásila definiční bod
   rozestavěné plochy uvnitř oblasti označené ke zmenšení. Teď bere páry

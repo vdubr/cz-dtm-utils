@@ -11,7 +11,7 @@ import { getActiveVersion, setActiveVersion } from '../state/activeVersion.js';
 import { showConfirm } from './confirmModal.js';
 import { ensureAppModeForFile } from './appModeSwitch.js';
 import { getAppMode } from '../state/appMode.js';
-import { clearProjects, getProjects } from '../state/projects.js';
+import { getProjects } from '../state/projects.js';
 import { extentProps, sizeBucket, track } from '../analytics.js';
 import { readConsent } from '../state/measureConsent.js';
 import { projectExtents } from '../state/projectExtents.js';
@@ -110,8 +110,12 @@ async function chooseAddMode(name: string, preset: AddMode | undefined): Promise
   return choice === 'Přidat' ? 'add' : choice === 'Nahradit' ? 'replace' : null;
 }
 
-/** Callback po úspěšném parsování — dostává i název souboru (nový projekt). */
-export type JvfLoadCallback = (data: JvfDtm, fileName: string) => void;
+/**
+ * Callback po úspěšném parsování — dostává název souboru (nový projekt)
+ * a režim: `replace` = načtená data nahradit (smaže je až volající, aby šlo
+ * při chybě zobrazení vrátit původní projekty), `add` = přidat.
+ */
+export type JvfLoadCallback = (data: JvfDtm, fileName: string, mode: AddMode) => void;
 
 /** Callback pro protokol chyb (ServisJVFDTM) — zobrazí se jako report, ne data. */
 export type JvfErrorProtocolCallback = (proto: ErrorProtocol, fileName: string) => void;
@@ -180,7 +184,8 @@ async function reportLoadError(
 /**
  * Zpracuje načtené XML — jediný postup pro lokální soubor i ukázku:
  * protokol chyb → report; jinak přidat / nahradit, parser, režim aplikace,
- * verze a teprve pak (u „Nahradit") smazání načtených dat. Vrací použitý
+ * verze a teprve pak předání dat (`onLoad` s režimem — u „Nahradit" smaže
+ * načtená data až on, vratně). Vrací použitý
  * režim, nebo `null` (data se nenačetla). Výjimky propouští volajícímu jako
  * `LoadError` s fází: parser = `parse`, zobrazení (`onLoad`) = `render`.
  */
@@ -204,8 +209,7 @@ async function ingestXml(
   if (!(await ensureAppModeForFile(data, name))) return null;
   if (!(await validateFileVersion(data, name))) return null;
   // Nahradit až po úspěšném načtení — chybný soubor data nesmaže.
-  if (chosen === 'replace') clearProjects();
-  inStage('render', () => onLoad(data, name));
+  inStage('render', () => onLoad(data, name, chosen));
   return { mode: chosen, data };
 }
 

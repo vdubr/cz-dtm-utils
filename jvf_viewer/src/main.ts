@@ -26,7 +26,7 @@ import {
   findFeature,
   type JvfVectorLayer,
 } from './map/jvfLayers.js';
-import { setupFileUpload } from './ui/fileUpload.js';
+import { setupFileUpload, type AddMode } from './ui/fileUpload.js';
 import { openExportCadDialog } from './ui/exportCad.js';
 import { setupDragAndDrop } from './ui/dragDrop.js';
 import { renderLayerPanel } from './ui/layerPanel.js';
@@ -79,6 +79,7 @@ import {
   MAX_PROJECTS,
   removeProject,
   resolveLayerKey,
+  restoreProjects,
 } from './state/projects.js';
 import {
   setThreeLayerVisible,
@@ -104,6 +105,8 @@ import { projectExtents } from './state/projectExtents.js';  // extenty projekt�
 // v `rebuildAll()` po každé změně (přidání / odebrání projektu).
 let currentJvfLayers: JvfVectorLayer[] = [];
 let currentObjekty: ObjektovyTyp[] = [];
+/** Jen vývojový server (e2e): příští `rebuildAll` jednou vyhodí výjimku. */
+let failNextRebuildForTest = false;
 
 /** Přiblíží pohled (2D i 3D podle aktivního zobrazení) na extent projektu. */
 function zoomToProjectExtent(projectId: string): void {
@@ -144,6 +147,8 @@ if (import.meta.env.DEV) {
     parcel3dRings: () => getParcel3dRingCount(),
     lineSymbols3d: () => getLineSymbol3dCount(),
     scene3dStats: () => getScene3dStats(),
+    // Příští přestavba vieweru (`rebuildAll`) jednou selže — test chyby zobrazení.
+    failNextRebuild: () => { failNextRebuildForTest = true; },
     // Hodnoty atributu `attr` u záznamů viditelných ve 3D (kontrola filtrů).
     visibleRecords3d: (attr: string) => {
       const m = getVisibleRecords3d();
@@ -372,14 +377,14 @@ btnExportCad.addEventListener('click', () => {
 // Setup file upload — každý vybraný soubor se přidá jako nový projekt.
 // Soubor s protokolem chyb (ServisJVFDTM) se místo mapy zobrazí jako report.
 setupFileUpload(
-  (data: JvfDtm, fileName: string) => onJvfLoaded(data, fileName),
+  (data: JvfDtm, fileName: string, mode: AddMode) => onJvfLoaded(data, fileName, mode),
   (proto, fileName) => showErrorProtocol(proto, fileName),
 );
 
 // Setup drag & drop — přetažení JVF souborů kamkoli nad okno aplikace
 // PŘIDÁ projekty stejnou cestou jako file input (nenahrazuje načtené).
 setupDragAndDrop(
-  (data: JvfDtm, fileName: string) => onJvfLoaded(data, fileName),
+  (data: JvfDtm, fileName: string, mode: AddMode) => onJvfLoaded(data, fileName, mode),
   (proto, fileName) => showErrorProtocol(proto, fileName),
 );
 
@@ -432,6 +437,10 @@ function rebuildAll(opts: { fitView?: boolean } = {}): void {
 
   addJvfLayersToMap(olMap, allLayers);
   refreshMeasureSnap(); // nové vrstvy → nové zdroje přichytávání
+  if (import.meta.env.DEV && failNextRebuildForTest) {
+    failNextRebuildForTest = false;
+    throw new Error('Vynucená chyba přestavby (test)');
+  }
 
   // 3. UI panely.
   renderProjectsPanel({
@@ -488,9 +497,14 @@ function rebuildAll(opts: { fitView?: boolean } = {}): void {
 
 /**
  * Zpracování naparsovaného JVF souboru — přidá ho jako nový projekt
- * ke stávajícím (do limitu `MAX_PROJECTS`) a přestaví viewer.
+ * ke stávajícím (do limitu `MAX_PROJECTS`), u `replace` místo nich, a
+ * přestaví viewer. Smazání a přidání patří k sobě: když přestavba spadne,
+ * vrátí se původní projekty (R4/R5), viewer se z nich přestaví a výjimka
+ * jde dál volajícímu (hláška „chyba zobrazení" ve `fileUpload.ts`).
  */
-function onJvfLoaded(data: JvfDtm, fileName: string): void {
+function onJvfLoaded(data: JvfDtm, fileName: string, mode: AddMode): void {
+  const snapshot = [...getProjects()];
+  if (mode === 'replace') clearProjects();
   const project = addProject(fileName, data);
   if (!project) {
     alert(
@@ -500,7 +514,19 @@ function onJvfLoaded(data: JvfDtm, fileName: string): void {
     );
     return;
   }
-  rebuildAll({ fitView: true });
+  try {
+    rebuildAll({ fitView: true });
+  } catch (err) {
+    // Bez nového projektu (u „Přidat" = jeho odebrání, u „Nahradit" = návrat
+    // smazaných). Selže-li i obnova, jen zalogovat — hláška bude jedna.
+    restoreProjects(snapshot);
+    try {
+      rebuildAll();
+    } catch (err2) {
+      console.error('Obnova vieweru po chybě zobrazení selhala:', err2);
+    }
+    throw err;
+  }
 }
 
 // ── Map → panel: klik na prvek v mapě (2D / 3D) vybere prvek v „Přehledu prvků" ──

@@ -121,6 +121,16 @@ export function clearProjects(): void {
 }
 
 /**
+ * Vrátí kolekci do dříve uloženého stavu (`[...getProjects()]`) — návrat po
+ * neúspěšném „Nahradit" / „Přidat". Provenience objektů ve `WeakMap`
+ * zůstala, znovu se neregistruje.
+ */
+export function restoreProjects(snapshot: readonly JvfProject[]): void {
+  projects.length = 0;
+  projects.push(...snapshot);
+}
+
+/**
  * Vrátí id projektu, ze kterého daný `ObjektovyTyp` / `ZaznamObjektu`
  * pochází, nebo `null` (objekt bez zaregistrované provenience).
  */
