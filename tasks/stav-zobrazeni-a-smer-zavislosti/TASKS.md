@@ -59,7 +59,7 @@ moduly dostanou testy stejným způsobem.
     z README (dočasný zakázaný import) skončí chybou lintu; seznam
     ponechaných výjimek `map ↔ viewer3d` je v resume (soubor:řádek).
 
-- [ ] **T6 — Závěrečné ověření** — README Verifikace
+- [x] **T6 — Závěrečné ověření** — README Verifikace
   - Celá e2e sada, ruční průchod.
   - **Závislosti:** T5.
   - **Akceptace:** všechny body „Verifikace" splněné; `git diff --stat`
