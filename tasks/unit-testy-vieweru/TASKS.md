@@ -36,7 +36,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     (klíče s jedním a dvěma projekty, `MAX_PROJECTS`, `appModeFromPath`
     včetně `/jzm`); žádná změna produkčního kódu.
 
-- [ ] **T4 — Testy hotových čistých modulů** — README §C
+- [x] **T4 — Testy hotových čistých modulů** — README §C
   - `measureMath.test.ts`, `text.test.ts` (rozšířit), `zip.test.ts`,
     `analytics.test.ts` (jen `sizeBucket`, `extentProps`,
     `shouldEnableAnalytics`).
