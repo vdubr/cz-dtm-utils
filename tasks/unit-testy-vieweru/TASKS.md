@@ -60,7 +60,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     diakritiky podle dnešní normalizace, úrovně včetně záznamu bez úrovně);
     e2e testy Přehledu prvků zelené.
 
-- [ ] **T7 — Parser changelogu s testy** — README §D3, R4
+- [x] **T7 — Parser changelogu s testy** — README §D3, R4
   - **Závislosti:** T1.
   - **Akceptace:** `parseChangelog` exportovaná a testovaná na vzorovém
     markdownu; test ověří, že skutečný `CHANGELOG.md` z kořene se rozparsuje
