@@ -32,7 +32,8 @@
     "check:generated": "npm run generate:all -w jvf-parser && git diff --exit-code -- ':(glob)jvf_parser/src/*/generated/*.ts' ':(exclude,glob)jvf_parser/src/*/generated/styles.ts'",
     "check:release": "node scripts/check-release.mjs",
     "check:upstream": "python3 scripts/check-upstream-versions.py",
-    "lint": "eslint .",
+    "lint": "eslint . && npm run lint:cycles",
+    "lint:cycles": "madge --circular --no-spinner --extensions ts --exclude '^\\.\\./' jvf_viewer/src",
     "format": "prettier --write ."
   },
   "optionalDependencies": {
@@ -44,6 +45,7 @@
     "eslint": "^10.7.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.7.0",
+    "madge": "^8.0.0",
     "prettier": "^3.9.5",
     "typescript-eslint": "^8.63.0"
   }

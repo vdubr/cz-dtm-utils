@@ -251,6 +251,19 @@ three.js scénu, testuje e2e (`npm run test:e2e -w jvf-viewer`).
 - Test, který zachycuje podivné dnešní chování (nalezenou chybu neopravenou
   v rámci refaktoru), nese komentář `// dnešní chování — viz …`.
 
+**Směr závislostí ve vieweru** (`jvf_viewer/src`). Vrstvy zdola nahoru:
+`util/` → `state/` (smí jen `util/` a `jvf-*`) → `map/`, `viewer3d/` → `ui/`
+→ `main.ts` (nikdo ho neimportuje). `analytics.ts` a `feedbackSurvey.ts` jsou
+průřezové — smí je importovat kdokoli, samy importují jen `state/`. Sdílený
+stav (2D / 3D `state/viewMode`, motiv `state/theme`, katalog překryvů
+`state/overlayCatalog`) patří do `state/`, ne do UI modulů; „nové zobrazení
+je připravené" po přepnutí 2D ↔ 3D se odebírá přes `onViewModeApplied`.
+Hlídá to `npm run lint` (i v CI): `no-restricted-imports` po složkách
+v `eslint.config.mjs` a `lint:cycles` (madge — žádný importní cyklus
+v `jvf_viewer/src`). Vazby `map ↔ viewer3d` jsou zmrazené výjimky
+vyjmenované v `eslint.config.mjs` (`MAP_TO_3D`, `VIEWER3D_TO_MAP`) — nové
+nepřidávat, sdílený kód dát do neutrálního modulu.
+
 ## DTM geometrie — jak to funguje
 
 Parser podporuje všechny 4 typy GML geometrie z DTM:

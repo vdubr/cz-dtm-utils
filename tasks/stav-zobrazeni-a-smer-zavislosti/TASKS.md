@@ -51,7 +51,7 @@ moduly dostanou testy stejným způsobem.
     jvf_viewer/src/map jvf_viewer/src/viewer3d` nic nevrátí; e2e testy
     překryvů, podkladů a parcel zelené.
 
-- [ ] **T5 — Pravidla ESLintu a kontrola cyklů** — README §D, R7–R9
+- [x] **T5 — Pravidla ESLintu a kontrola cyklů** — README §D, R7–R9
   - `no-restricted-imports` po složkách, výjimky R8 jmenovitě,
     `lint:cycles` zapojený do `npm run lint`, odstavec v `CLAUDE.md`.
   - **Závislosti:** T1–T4.
