@@ -40,7 +40,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     kódem 0 a nechá `dist/` sestavený. Po zkouškách obnovit commitnutý stav
     `dist/` (`git status --short` bez smazaných souborů v `dist/`).
 
-- [ ] **T3 — Vyřadit `dist/` z gitu** — README §B, R7
+- [x] **T3 — Vyřadit `dist/` z gitu** — README §B, R7
   - `git rm -r --cached` čtyř složek `dist/`; z `.gitignore` smazat řádky
     s komentářem „Keep workspace package dists…" a čtyřmi výjimkami.
     Samostatný commit jen s tímto.
@@ -50,7 +50,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     soubory na disku zůstaly (`ls jvf_parser/dist/index.js`);
     `git status --short` je po commitu čistý i po `npm run build:libs`.
 
-- [ ] **T4 — Ověření čistým klonem** — README, Verifikace body 1–7 a 9
+- [x] **T4 — Ověření čistým klonem** — README, Verifikace body 1–7 a 9
   - Projít body 1–7 v dočasném klonu mimo repozitář, klon nakonec smazat.
     Najde-li se závada, opravit ji v pracovním stromu, commitnout a klon
     založit znovu.
@@ -59,7 +59,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     v README; do resume zapsat skutečné výstupy klíčových příkazů (počet
     testů, návratové kódy) a čas `npm ci` včetně `prepare`.
 
-- [ ] **T5 — CI a dokumentace** — README §C, §D
+- [x] **T5 — CI a dokumentace** — README §C, §D
   - `.github/workflows/ci.yml`: v jobu `e2e` vypustit samostatný krok
     sestavení knihoven (udělá ho `prepare` a `predev`); job `kontroly`
     beze změny.

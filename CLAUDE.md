@@ -19,7 +19,7 @@ nasazení nové verze — nikdy ne průběžně.
 **CI** (`.github/workflows/ci.yml`) běží na pull requestech, při pushi do
 `develop` a `main` a na tagy `v*`. Job `kontroly`: `npm ci` → `npm run build`
 → `typecheck` → `test` → `lint` (shazují jen chyby, ne varování) →
-`check:generated` → `check:release`. Job `e2e`: sestavení + Playwright
+`check:generated` → `check:release`. Job `e2e`: `npm ci` (knihovny sestaví `prepare`) + Playwright
 (`npm run test:e2e -w jvf-viewer`). Vercel na CI **nečeká** — proto se do
 `main` merguje jen commit, který na `develop` prošel CI (krok 2a níže).
 Verze Node je připnutá v `.nvmrc` a `engines` kořenového `package.json`
@@ -216,6 +216,21 @@ hlídá, že generované typy odpovídají XSD.
 - `jvf-topology` → `jvf-dtm-types` (prod), `jvf-parser` (dev — jen pro fixture testy)
 - `jvf-cad` → `jvf-parser`, `jvf-dtm-types`
 - `jvf-viewer` → `jvf-parser`, `jvf-topology`, `jvf-cad` (líně načítaný export)
+
+**Sestavené knihovny (`dist/`) nejsou v gitu.** Balíčky se navzájem (a viewer
+je) čtou ze složek `dist/`, které vznikají sestavením:
+- `npm ci` / `npm install` je sestaví samy (kořenový skript `prepare`),
+- `npm run typecheck` a `npm test` z kořene je před během sestaví
+  (`pretypecheck`, `pretest`), `npm run dev` ve vieweru také (`predev`),
+- ručně `npm run build:libs` (typy → parser → topologie → CAD; přírůstkově,
+  opakované sestavení beze změn je pár sekund).
+- **Po změně zdroje knihovny za běhu dev serveru** spusť `npm run build:libs`
+  (dev server změny v knihovnách nesleduje). Testy přímo přes `-w` balíčku
+  (`npm run test -w jvf-topology`) knihovny nesestavují.
+- `npm run clean:libs` smaže `dist/` čtyř knihoven (např. když v nich zůstanou
+  soubory, jejichž zdroj už neexistuje — `tsc` staré výstupy nemaže).
+- V nové pracovní kopii / worktree nebo po pullu, který `dist/` z gitu
+  odebral, stačí `npm install` nebo `npm run build:libs`.
 
 ## DTM geometrie — jak to funguje
 

@@ -53,7 +53,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     CLAUDE.md .github -r` nic nenajde; `tasks/rucni-ukoly.md` obsahuje tři
     nové položky s odkazem na `ci-pred-nasazenim`.
 
-- [ ] **T6 — Ověření na GitHubu** — README, Verifikace bod 5
+- [x] **T6 — Ověření na GitHubu** — README, Verifikace bod 5
   - Pushnout větev zadání, otevřít pull request do `develop` (draft stačí)
     a počkat na doběh workflow „CI".
   - **Závislosti:** T1–T5.

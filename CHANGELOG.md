@@ -10,6 +10,8 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 ### Změněno
 - Interní: kontroly v CI na pull requestech a větvi develop (sestavení,
   testy, lint, klikací testy), připnutá verze Node 24.
+- Interní: sestavené knihovny nejsou v repozitáři — vznikají při instalaci
+  a před typecheckem, testy a spuštěním vývojového serveru.
 
 ### Opraveno
 - **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala

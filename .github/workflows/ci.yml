@@ -32,8 +32,8 @@ jobs:
       - name: Instalace
         run: npm ci
 
-      # Nejdřív sestavit — typecheck vieweru i testy topologie a CAD čtou
-      # knihovny ze složek dist/, musí to být aktuální zdroj.
+      # Sestavení celé aplikace včetně vieweru (knihovny už sestavil `prepare`
+      # při npm ci; typecheck a testy si je přes pre* skripty sestaví znovu).
       - name: Sestavení
         run: npm run build
 
@@ -65,11 +65,10 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      # Knihovny sestaví `prepare` při npm ci a `predev` dev serveru, který
+      # si Playwright pouští — samostatný krok sestavení není potřeba.
       - name: Instalace
         run: npm ci
-
-      - name: Sestavení
-        run: npm run build
 
       - name: Prohlížeč pro Playwright
         run: npx playwright install --with-deps chromium
