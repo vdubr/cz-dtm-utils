@@ -29,12 +29,6 @@ export function attachSearchClear(input: HTMLInputElement): void {
   wrap.append(clear);
 }
 
-/** Text pro hledání bez rozlišení velikosti písmen a diakritiky. */
-export function normalizeSearch(s: string): string {
-  return s.toLocaleLowerCase('cs').normalize('NFD').replace(/\p{Diacritic}/gu, '');
-}
-
-/** Obsahuje některý z textů hledaný výraz (`query` už normalizovaný přes `normalizeSearch`)? */
-export function matchesSearch(query: string, ...texts: (string | undefined)[]): boolean {
-  return texts.some((t) => t !== undefined && normalizeSearch(t).includes(query));
-}
+// Normalizace hledání žije v `util/search.ts` (bez DOM); re-export pro
+// stávající importy z UI.
+export { matchesSearch, normalizeSearch } from '../util/search.js';

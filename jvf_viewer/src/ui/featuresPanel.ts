@@ -11,7 +11,8 @@ import { dtmIdOf, findZaznamByRef, resolveZaznamId } from '../state/zaznamId.js'
 import { scrollIntoViewFast } from '../util/scroll.js';
 import { compareContentParts, contentPartTitle } from '../state/contentParts.js';
 import { isLayerVisible, subscribeLayerVisibility, toggleLayerVisible } from '../state/layerVisibility.js';
-import { attachSearchClear, matchesSearch as matchesQuery, normalizeSearch } from './searchField.js';
+import { attachSearchClear, normalizeSearch } from './searchField.js';
+import { collectPresentLevelKeys, extractElevations, searchMatcher } from '../state/featureListLogic.js';
 import { buildLegendSwatchFor } from './symbolSwatch.js';
 import { track } from '../analytics.js';
 import {
@@ -31,7 +32,6 @@ import {
   setLevelVisible,
   setProjectVisible,
   subscribeFeatureFilter,
-  type LevelKey,
 } from '../state/featureFilter.js';
 import {
   getProject,
@@ -98,34 +98,7 @@ function matchesFilter(ot: ObjektovyTyp): boolean {
   return isContentPartVisible(String(ot.obsahovaCast));
 }
 
-/**
- * Predikát fulltextu pro záznamy typu `ot` — dotaz (`currentSearch`) se
- * normalizuje jednou za render a název / element typu jednou za typ, ne
- * pro každý záznam.
- */
-function searchMatcher(ot: ObjektovyTyp, query = normalizeSearch(currentSearch)): (z: ZaznamObjektu) => boolean {
-  if (!query) return () => true;
-  if (matchesQuery(query, ot.nazev, ot.elementName)) return () => true;
-  return (z) => matchesQuery(query, z.commonAttributes?.id);
-}
-
 // ── Filtr úrovní umístění (LEVEL) ─────────────────────────────────────────────
-
-/**
- * Zjistí úrovně umístění přítomné v datech, seřazené vzestupně; skupina
- * „bez úrovně" (`LEVEL_NONE`) je vždy poslední.
- */
-function collectPresentLevelKeys(objekty: ObjektovyTyp[]): LevelKey[] {
-  const present = new Set<LevelKey>();
-  for (const ot of objekty) {
-    for (const z of ot.zaznamy) present.add(resolveLevelKey(z));
-  }
-  const numeric = [...present]
-    .filter((k) => k !== LEVEL_NONE)
-    .sort((a, b) => Number(a) - Number(b));
-  if (present.has(LEVEL_NONE)) numeric.push(LEVEL_NONE);
-  return numeric;
-}
 
 /**
  * Vykreslí chips filtru úrovní umístění podle aktuálních dat. Řádek je
@@ -320,44 +293,6 @@ export function restoreActiveHighlight(): void {
     : null;
   if (feature) highlightFeature(feature);
   else clearHighlight();
-}
-
-/**
- * Vytáhne Z-souřadnice (nadmořské výšky) ze všech geometrií záznamu. Z je
- * 3. složka souřadnic (index i+2) u geometrií s `srsDimension >= 3`. Plochy
- * mají dvojí geometrii (2D Polygon + 3D MultiCurve) — Polygon je obvykle 2D,
- * takže výšky pocházejí hlavně z MultiCurve/linií/bodů. Vrací jen konečné
- * hodnoty (bez NaN/Infinity).
- */
-function extractElevations(z: ZaznamObjektu): number[] {
-  const out: number[] = [];
-  const fromFlat = (coords: number[], srsDim: number): void => {
-    const dim = srsDim > 0 ? srsDim : 2;
-    if (dim < 3) return;
-    for (let i = 0; i < coords.length; i += dim) {
-      const zv = coords[i + 2];
-      if (zv !== undefined && Number.isFinite(zv)) out.push(zv);
-    }
-  };
-  for (const geom of z.geometrie ?? []) {
-    switch (geom.type) {
-      case 'Point': {
-        const zv = geom.data.coordinates[2];
-        if (zv !== undefined && Number.isFinite(zv)) out.push(zv);
-        break;
-      }
-      case 'LineString':
-        fromFlat(geom.data.coordinates, geom.data.srsDimension);
-        break;
-      case 'Polygon':
-        fromFlat(geom.data.exterior, geom.data.srsDimension);
-        break;
-      case 'MultiCurve':
-        for (const c of geom.data.curves) fromFlat(c.coordinates, c.srsDimension);
-        break;
-    }
-  }
-  return out;
 }
 
 /** Formát výšky na 2 desetinná místa, česká desetinná čárka. */
@@ -781,7 +716,7 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
     }
     if (currentSearch) {
       // Zkontroluj, jestli se objekt projde aktuálním filtrem; pokud ne, vyčisti
-      if (!searchMatcher(ot)(z)) {
+      if (!searchMatcher(ot, normalizeSearch(currentSearch))(z)) {
         currentSearch = '';
         searchInput.value = '';
         needsRender = true;

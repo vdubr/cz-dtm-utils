@@ -53,7 +53,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `resolution <= 0`, minimum 1 px / 2 px); e2e testy symbolů a čar
     (`e2e/line-symbols.spec.ts`, legenda) zelené.
 
-- [ ] **T6 — Vytáhnout logiku Přehledu prvků (`state/featureListLogic.ts`)** — README §D2, R4
+- [x] **T6 — Vytáhnout logiku Přehledu prvků (`state/featureListLogic.ts`)** — README §D2, R4
   - **Závislosti:** T1.
   - **Akceptace:** `featuresPanel.ts` funkce importuje; testy zelené
     (výšky z 2D i 3D geometrií, plocha s dvojí geometrií, hledání bez
