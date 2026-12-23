@@ -11,7 +11,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — `build:libs` a rychlé opakované sestavení** — README §A, R2, R5
+- [x] **T1 — `build:libs` a rychlé opakované sestavení** — README §A, R2, R5
   - Kořenový `package.json`: `build:libs` (typy → parser → topologie → CAD),
     `build` přepsat na `npm run build:libs && npm run build -w jvf-viewer`.
   - `tsconfig.json` čtyř knihoven: `"incremental": true`,

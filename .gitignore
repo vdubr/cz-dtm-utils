@@ -31,3 +31,4 @@ __pycache__/
 
 # Pracovní kopie canvasu návrhu (claude.ai Design)
 .design-canvas/
+*.tsbuildinfo
