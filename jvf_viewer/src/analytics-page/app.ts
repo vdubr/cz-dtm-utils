@@ -283,7 +283,7 @@ function describe(v: Visit): Row[] {
       case 'ms': label = 'Zapnuto měření'; small = (a[0] ?? '').toUpperCase(); break;
       case 'kq': label = 'Dotaz do katastru'; small = (a[0] ?? '').toUpperCase(); break;
       case 'mc': label = 'Přepnut nástroj'; small = toolName(a[0], ''); break;
-      case 'fe': label = 'Soubor se nepodařilo načíst'; small = a[1] === 'read' ? 'chyba čtení' : 'chyba zpracování'; break;
+      case 'fe': label = 'Soubor se nepodařilo načíst'; small = a[1] === 'read' ? 'chyba čtení' : a[1] === 'render' ? 'chyba zobrazení' : 'chyba zpracování'; break;
       case 'fr':
         label = 'Soubor odmítnut';
         small = a[0] === 'tool' ? `formát ${toolName(a[1], '')} (nevydaný nástroj)` : `nepodporovaná verze ${a[1] ?? ''}`;

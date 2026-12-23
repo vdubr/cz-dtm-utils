@@ -31,7 +31,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     původní projekt; `grep -n clearProjects jvf_viewer/src/ui/fileUpload.ts`
     nic nevrátí.
 
-- [ ] **T3 — Analytika: `stage: 'render'` a chyby ukázek** — README §C, R6
+- [x] **T3 — Analytika: `stage: 'render'` a chyby ukázek** — README §C, R6
   - Rozšířit typ `file_error`, posílat událost i z `loadSample`
     (`size: 'sample'`), popisek v `analytics-page/app.ts:286`.
   - **Závislosti:** T1.
