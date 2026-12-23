@@ -28,7 +28,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `reset*` má aspoň jeden test stavu **a** jeden test oznámení posluchačům;
     žádná změna v `src/state/*.ts` mimo testy.
 
-- [ ] **T3 — Testy projektů, klíčů záznamů a režimů aplikace** — README §B (povinné případy)
+- [x] **T3 — Testy projektů, klíčů záznamů a režimů aplikace** — README §B (povinné případy)
   - `projects.test.ts`, `zaznamId.test.ts`, `attributeIndex.test.ts`,
     `contentParts.test.ts`, `appModeIds.test.ts`, `appMode.test.ts`.
   - **Závislosti:** T1.
