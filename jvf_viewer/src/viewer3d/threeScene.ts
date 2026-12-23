@@ -2107,6 +2107,16 @@ export function getScene3dStats(): {
   return { objects, drawCalls: state.renderer.info.render.calls, sprites, spritesLoaded, spritesVisible, dotsVisible, maxSpritePx };
 }
 
+/** Počet zvýrazňovacích objektů ve 3D scéně (pro e2e přes `__jvfDebug`); `null` bez scény. */
+export function getThreeHighlightCount(): number | null {
+  if (!state) return null;
+  let n = 0;
+  state.scene.traverse((obj) => {
+    if (obj.userData[HIGHLIGHT_TAG] === true) n++;
+  });
+  return n;
+}
+
 /**
  * Viditelné záznamy ve 3D scéně: klíč `vrstva::id` → atributy záznamu
  * (pro e2e kontrolu filtrů přes `__jvfDebug`). `null` bez scény.

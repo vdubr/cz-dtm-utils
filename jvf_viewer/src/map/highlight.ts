@@ -60,6 +60,11 @@ export function clearHighlight(): void {
   highlightSource.clear();
 }
 
+/** Počet zvýrazněných prvků ve 2D (pro e2e přes `__jvfDebug`). */
+export function getHighlightCount(): number {
+  return highlightSource.getFeatures().length;
+}
+
 /**
  * Zoom map to a feature. For Point geometries uses animate (no zero-extent fit).
  */

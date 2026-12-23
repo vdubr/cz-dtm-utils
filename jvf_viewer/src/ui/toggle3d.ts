@@ -32,8 +32,6 @@ import { showConfirm } from './confirmModal.js';
 import { escapeHtml } from '../util/text.js';
 import { getOverlayStates, subscribeOverlays } from '../state/overlays.js';
 import { clearHighlight } from '../map/highlight.js';
-import { reapplyActiveHighlight } from './errorPanel.js';
-import { reapplyActiveFeatureHighlight } from './featuresPanel.js';
 import {
   getBasemapChoice,
   getBasemapChoiceOpacity,
@@ -125,41 +123,6 @@ async function apply3dOverlays(): Promise<void> {
 let currentObjekty: ObjektovyTyp[] = [];
 
 let resizeObserver: ResizeObserver | null = null;
-
-/**
- * Vynutí resize 3D canvasu na aktuální velikost `#map-area`.
- *
- * Volá se z míst, kde se layout změní v synchronní cestě (např. otevření /
- * zavření postranního error panelu), protože `ResizeObserver` u některých
- * prohlížečů nestřílí spolehlivě, když se sourozenecký flex element
- * skryje/zobrazí přes `display: none`. No-op když 3D není aktivní.
- *
- * Double-rAF: první rAF nás dostane za style/layout fázi, druhý za paint —
- * teprve potom má `clientWidth` opravdu nové rozměry. Single rAF občas
- * vrací staré hodnoty (Chrome batchuje reflow).
- *
- * Canvas má v CSS `width/height: 100%` a `renderer.setSize(.., .., false)`
- * (ne-style mode), takže prohlížeč mu po reflowu sám přidělí cílovou
- * velikost. Atribut canvas.width/.height jen synchronizuje framebuffer
- * s display velikostí.
- */
-export function notifyMapAreaResized(): void {
-  if (!getIs3dActive()) return;
-  const canvas = document.getElementById('three-canvas') as HTMLCanvasElement | null;
-  const mapArea = document.getElementById('map-area');
-  if (!canvas || !mapArea) return;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (!getIs3dActive()) return;
-      const w = mapArea.clientWidth;
-      const h = mapArea.clientHeight;
-      if (w === 0 || h === 0) return;
-      canvas.width = w;
-      canvas.height = h;
-      resizeThreeScene(canvas);
-    });
-  });
-}
 
 /**
  * Reload 3D scene with new data. Called after JVF upload while the user is
@@ -566,10 +529,8 @@ function switchTo3d(
   });
   resizeObserver.observe(mapArea);
 
-  // Přenést výběr z 2D → 3D (highlight + zoom na objekt)
-  reapplyActiveHighlight();
-  reapplyActiveFeatureHighlight();
-  // Okamžik „nové zobrazení je připravené" (3D scéna postavená).
+  // Okamžik „nové zobrazení je připravené" (3D scéna postavená) — panely
+  // chyb a prvků přenesou výběr z 2D → 3D (highlight + zoom na objekt).
   notifyViewModeApplied();
 
   // Promítnout volbu podkladu z levého panelu do 3D (textura na terénu) —
@@ -609,12 +570,10 @@ function switchTo2d(
   mapContainer.style.display = 'block';
 
   // Trigger OL map to update its size, then reapply selection (3D → 2D).
-  // OL vyžaduje platnou velikost viewportu, jinak by zoom/fit selhal.
+  // OL vyžaduje platnou velikost viewportu, jinak by zoom/fit selhal —
+  // okamžik „nové zobrazení je připravené" proto až po updateSize.
   setTimeout(() => {
     olMap.updateSize();
-    reapplyActiveHighlight();
-    reapplyActiveFeatureHighlight();
-    // Okamžik „nové zobrazení je připravené" (2D mapa má platnou velikost).
     notifyViewModeApplied();
   }, 50);
 }

@@ -98,6 +98,8 @@ export function tiffF32(width = 16, height = 16): Buffer {
 /** Dev háček `window.__jvfDebug` (jen vývojový server) — typ pro `page.evaluate`. */
 export interface JvfDebug {
   scene3dStats: () => ({ objects: number } & Record<string, unknown>) | null;
+  highlight2d: () => number;
+  highlight3d: () => number | null;
   getVisibleTerrainCount: () => number;
   failNextRebuild: () => void;
   loseContext3d: () => boolean;

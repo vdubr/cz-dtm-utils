@@ -4,8 +4,8 @@ import type { JvfVectorLayer } from '../map/jvfLayers.js';
 import { findFeature } from '../map/jvfLayers.js';
 import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
 import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature } from '../viewer3d/threeScene.js';
-import { notifyMapAreaResized } from './toggle3d.js';
-import { getIs3dActive } from '../state/viewMode.js';
+import { notifyMapAreaResized } from '../viewer3d/canvasResize.js';
+import { getIs3dActive, onViewModeApplied } from '../state/viewMode.js';
 import { plural } from '../util/text.js';
 
 type FilterType = 'all' | 'error' | 'warning';
@@ -109,7 +109,7 @@ function applyHighlight(err: TopologyError): void {
  * Re-apply highlight + zoom for the currently selected error in the active view.
  * Called after switching 2D ↔ 3D so selection persists across view modes.
  */
-export function reapplyActiveHighlight(): void {
+function reapplyActiveHighlight(): void {
   if (!activeError) return;
   applyHighlight(activeError);
 }
@@ -252,6 +252,11 @@ export function initErrorPanel(
   olMap = map;
   getJvfLayers = getLayers;
   onHideCallback = opts.onHide ?? null;
+
+  // Po přepnutí 2D ↔ 3D (nové zobrazení připravené) obnovit výběr chyby.
+  // Pořadí obnovení „chyby → prvky" dává pořadí init v main.ts
+  // (initErrorPanel před initFeaturesPanel) = pořadí přihlášení.
+  onViewModeApplied(reapplyActiveHighlight);
 
   // Escape key
   document.addEventListener('keydown', (e) => {

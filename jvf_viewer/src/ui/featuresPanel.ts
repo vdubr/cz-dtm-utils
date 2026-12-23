@@ -6,8 +6,8 @@ import type { JvfVectorLayer } from '../map/jvfLayers.js';
 import { findFeature } from '../map/jvfLayers.js';
 import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
 import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature, applyFeatureFilter } from '../viewer3d/threeScene.js';
-import { notifyMapAreaResized } from './toggle3d.js';
-import { getIs3dActive } from '../state/viewMode.js';
+import { notifyMapAreaResized } from '../viewer3d/canvasResize.js';
+import { getIs3dActive, onViewModeApplied } from '../state/viewMode.js';
 import { dtmIdOf, findZaznamByRef, resolveZaznamId } from '../state/zaznamId.js';
 import { scrollIntoViewFast } from '../util/scroll.js';
 import { compareContentParts, contentPartTitle } from '../state/contentParts.js';
@@ -273,7 +273,7 @@ function applyHighlight(elementName: string, objectId: string): void {
  * Re-apply highlight + zoom for the currently selected feature in the active view.
  * Volá se po přepnutí 2D ↔ 3D, aby výběr přežil změnu pohledu.
  */
-export function reapplyActiveFeatureHighlight(): void {
+function reapplyActiveFeatureHighlight(): void {
   if (!activeTarget) return;
   applyHighlight(activeTarget.elementName, activeTarget.objectId);
 }
@@ -782,6 +782,11 @@ export function initFeaturesPanel(
   olMap = map;
   getJvfLayers = getLayers;
   onHideCallback = opts.onHide ?? null;
+
+  // Po přepnutí 2D ↔ 3D (nové zobrazení připravené) obnovit výběr prvku —
+  // až po chybách (initErrorPanel se v main.ts volá dřív).
+  onViewModeApplied(reapplyActiveFeatureHighlight);
+
   initAttributeFilter(map, getLayers);
 
   // Escape — zavřít

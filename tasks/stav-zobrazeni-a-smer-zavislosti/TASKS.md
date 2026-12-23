@@ -22,7 +22,7 @@ moduly dostanou testy stejným způsobem.
     `map/parcelQuery.ts` neimportují z `ui/`; typecheck, lint, `npm test`
     zelené; e2e testy přepnutí 2D ↔ 3D, měření a parcel zelené.
 
-- [ ] **T2 — Zrušit cykly `toggle3d` ↔ panely** — README §A3–A4, R2/R3
+- [x] **T2 — Zrušit cykly `toggle3d` ↔ panely** — README §A3–A4, R2/R3
   - Panely odebírají `onViewModeApplied`; `notifyMapAreaResized` →
     `viewer3d/canvasResize.ts`; `toggle3d.ts:29-30` smazat.
   - **Závislosti:** T1.

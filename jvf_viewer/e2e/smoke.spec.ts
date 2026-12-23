@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { loadSample, fixturePath, openDtmCard, openKnCard, openTool, switchMode } from './helpers';
+import { loadSample, fixturePath, openDtmCard, openKnCard, openTool, switchMode, type JvfDebug } from './helpers';
 
 /**
  * Kolik prvků 2D mapy style funkce vrstev opravdu kreslí, seskupeno podle
@@ -834,6 +834,86 @@ test.describe('Přepínání 2D / 3D', () => {
     await expect(page.locator('#map-container')).toBeVisible();
     await expect(page.locator('#btn-view-2d')).toHaveClass(/active/);
     await expect(page.locator('#btn-terrain')).toBeHidden();
+  });
+
+  // Výběr přežije přepnutí 2D → 3D → 2D: zvýraznění ve 3D a po návratu do 2D
+  // znovu zvýraznění i přiblížení (mapa odsunutá pryč se vrátí na výběr).
+  for (const kind of ['prvek', 'chyba'] as const) {
+    test(`vybraný ${kind === 'prvek' ? 'prvek' : 'nález kontroly'} se přenese do 3D a zpět do 2D`, async ({ page }) => {
+      await loadSample(page);
+      if (kind === 'prvek') {
+        await page.locator('#btn-features').click();
+        await page.locator('.feature-row').first().click();
+        await expect(page.locator('.feature-row.active')).toHaveCount(1);
+      } else {
+        await page.locator('#btn-validate').click();
+        await expect(page.locator('#error-panel')).toBeVisible();
+        // Skupiny nálezů jsou sbalené — rozbalit všechny a vybrat první nález s cílem.
+        for (const h of await page.locator('.error-group-header').all()) await h.click();
+        await page.locator('.error-row.has-target').first().click();
+        await expect(page.locator('.error-row.active')).toHaveCount(1);
+      }
+      await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.highlight2d())).toBeGreaterThan(0);
+      const centerOf = () => page.evaluate(() => {
+        const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
+        return d.olMap.getView().getCenter()!;
+      });
+      // Počkat na doběhnutí animace přiblížení na výběr, pak mapu odsunout.
+      await expect.poll(async () => {
+        const a = await centerOf();
+        await page.waitForTimeout(150);
+        const b = await centerOf();
+        return Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
+      }).toBeLessThan(0.01);
+      const selected = await centerOf();
+      await page.evaluate(() => {
+        const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
+        const v = d.olMap.getView();
+        v.setCenter([v.getCenter()![0]! + 5000, v.getCenter()![1]!]);
+      });
+
+      await page.locator('#btn-3d').click();
+      await expect(page.locator('#three-canvas')).toBeVisible();
+      await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.highlight3d())).toBeGreaterThan(0);
+
+      await page.locator('#btn-view-2d').click();
+      await expect(page.locator('#map-container')).toBeVisible();
+      await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.highlight2d())).toBeGreaterThan(0);
+      await expect.poll(async () => {
+        const c = await centerOf();
+        return Math.hypot(c[0]! - selected[0]!, c[1]! - selected[1]!);
+      }).toBeLessThan(1);
+    });
+  }
+
+  test('ve 3D otevření a zavření postranního panelu přepočítá plátno', async ({ page }) => {
+    await loadSample(page);
+    await page.locator('#btn-3d').click();
+    const canvas = page.locator('#three-canvas');
+    await expect(canvas).toBeVisible();
+    const sizes = () => page.evaluate(() => {
+      const c = document.getElementById('three-canvas') as HTMLCanvasElement;
+      const a = document.getElementById('map-area')!;
+      return { canvas: c.width, area: a.clientWidth };
+    });
+    const full = (await sizes()).area;
+
+    await page.locator('#btn-features').click();
+    await expect(page.locator('#features-panel')).toBeVisible();
+    await expect.poll(async () => {
+      const s = await sizes();
+      return s.area < full && s.canvas === s.area;
+    }).toBe(true);
+
+    await page.locator('#btn-features').click();
+    await expect(page.locator('#features-panel')).toBeHidden();
+    await expect.poll(async () => {
+      const s = await sizes();
+      return s.area === full && s.canvas === full;
+    }).toBe(true);
   });
 });
 

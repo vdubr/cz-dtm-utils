@@ -45,7 +45,7 @@ import {
 import { setupHoverStatus, setHoverStatusEnabled, showHoverFeatures } from './ui/hoverStatus.js';
 import { openPickCard, closePickCard, type PickCardItem } from './ui/pickCard.js';
 import { dtmIdOf, featureRefKey, findZaznamByRef, type FeatureRef } from './state/zaznamId.js';
-import { initHighlightLayer, highlightFeature, clearHighlight } from './map/highlight.js';
+import { initHighlightLayer, highlightFeature, clearHighlight, getHighlightCount } from './map/highlight.js';
 import {
   setupMeasure,
   isMeasureActive,
@@ -94,6 +94,7 @@ import {
   projectSceneToClient,
   getLineSymbol3dCount,
   getScene3dStats,
+  getThreeHighlightCount,
   getVisibleTerrainCount,
   loseThreeContextForTest,
   isThreeContextLost,
@@ -152,6 +153,9 @@ if (import.meta.env.DEV) {
     parcel3dRings: () => getParcel3dRingCount(),
     lineSymbols3d: () => getLineSymbol3dCount(),
     scene3dStats: () => getScene3dStats(),
+    // Počet zvýrazněných prvků (výběr chyby / prvku) ve 2D a ve 3D.
+    highlight2d: () => getHighlightCount(),
+    highlight3d: () => getThreeHighlightCount(),
     getVisibleTerrainCount: () => getVisibleTerrainCount(),
     // Ztráta / obnova WebGL kontextu 3D scény (WEBGL_lose_context).
     loseContext3d: () => loseThreeContextForTest(),
@@ -171,6 +175,8 @@ if (import.meta.env.DEV) {
   };
 }
 initHighlightLayer(olMap);
+// Pořadí init určuje pořadí obnovení výběru po přepnutí 2D ↔ 3D
+// (`onViewModeApplied`): nejdřív chyby, pak prvky.
 initErrorPanel(olMap, () => currentJvfLayers, {
   onHide: () => btnValidate.classList.remove('active'),
 });
