@@ -7,8 +7,9 @@ Vzhled se volí podle verze souboru (`dtm.verze`) a odpovídá vieweru:
 čisté JVF DTM → Katalog kartografických symbolů DTM ČR (ČÚZK; bloky
 `DTM_<soubor SVG>` ze značek kartografického balíčku, plochy vyplněné
 barvou Katalogu), UDM → vzhled UDM z knihovny ČKZ (bloky `UDM_<kód>`),
-ŽXML → znaky SŽ vektorizované z fotokatalogu MOZeK (bloky `SZ_<id>`,
-natočení podle atributu `Natoceni`). Jinou tabulku vzhledu lze předat
+ŽXML → znaky SŽ podle oficiálních stylů SLD z exportu datového modelu
+DTMŽ (bloky `SZ_<id>`, natočení podle atributu `Natoceni`; objekty JVF
+v ŽXML podle Katalogu DTM ČR). Jinou tabulku vzhledu lze předat
 volbou `styles`, výplně ploch vypnout volbou `fillAreas: false`.
 
 ```ts
