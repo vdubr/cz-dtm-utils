@@ -82,7 +82,7 @@
         }
       ],
       "destination": "/udm",
-      "statusCode": 301
+      "permanent": true
     },
     {
       "source": "/jvf_viewer/",
@@ -94,7 +94,7 @@
         }
       ],
       "destination": "/udm",
-      "statusCode": 301
+      "permanent": true
     },
     {
       "source": "/jvf_viewer",
@@ -106,7 +106,7 @@
         }
       ],
       "destination": "/zxml",
-      "statusCode": 301
+      "permanent": true
     },
     {
       "source": "/jvf_viewer/",
@@ -118,32 +118,32 @@
         }
       ],
       "destination": "/zxml",
-      "statusCode": 301
+      "permanent": true
     },
     {
       "source": "/jzm",
       "destination": "/zxml",
-      "statusCode": 301
+      "permanent": true
     },
     {
       "source": "/jzm/",
       "destination": "/zxml",
-      "statusCode": 301
+      "permanent": true
     },
     {
       "source": "/jvf_viewer",
       "destination": "/",
-      "statusCode": 301
+      "permanent": true
     },
     {
       "source": "/jvf_viewer/",
       "destination": "/",
-      "statusCode": 301
+      "permanent": true
     },
     {
       "source": "/jvf_viewer/:path+",
       "destination": "/:path+",
-      "statusCode": 301
+      "permanent": true
     }
   ],
   "rewrites": [

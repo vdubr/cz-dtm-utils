@@ -30,11 +30,13 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `cz-dtm-utils-git-feat-dtmz-vdubrs-projects.vercel.app`.
   - **Podmínka:** dělat **jen**, pokud je pod tímto úkolem řádek
     „POVOLENO uživatelem <datum>". Jinak přeskočit a nechat `[ ]`.
+  - **Stav 2026-12-24:** přeskočeno — čeká na pokyn uživatele (povolení
+    chybí, pravidla ve `vercel.json` zůstávají).
   - **Závislosti:** žádné.
   - **Akceptace:** `grep -c "feat-dtmz" vercel.json` → 0; `CLAUDE.md` ani
     paměť projektu na přesměrování neodkazují jako na platné.
 
-- [ ] **T4 — Jeden stavový kód trvalých přesměrování** — README §A, R4
+- [x] **T4 — Jeden stavový kód trvalých přesměrování** — README §A, R4
   - `vercel.json`: `"statusCode": 301` → `"permanent": true` u pravidel
     starých cest (`/jvf_viewer…`, `/jzm`).
   - **Závislosti:** žádné (stejný soubor jako T1 a T3 — dělat po nich).
