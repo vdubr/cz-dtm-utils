@@ -33,7 +33,7 @@ Vitest ve vieweru neexistují, zadání **nespouštět** a nahlásit.
     `jvfAttrs`); celá e2e sada zelená (výběr klikem, filtry, export do CAD
     podle filtru, `__jvfDebug`).
 
-- [ ] **T3 — 3D scéna bez kopie skrytých vrstev** — README §B, R5
+- [x] **T3 — 3D scéna bez kopie skrytých vrstev** — README §B, R5
   - Odstranit `hiddenLayers`, číst `isLayerVisible`; jedna
     `refreshThreeVisibility(scope?)` místo tří funkcí; zrušit
     `resetThreeLayerVisibility`.

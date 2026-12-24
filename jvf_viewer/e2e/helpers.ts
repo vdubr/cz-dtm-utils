@@ -107,4 +107,6 @@ export interface JvfDebug {
   isContextLost3d: () => boolean;
   pick3d: (x: number, y: number) => unknown;
   project3d: (x: number, y: number, z: number) => { x: number; y: number } | null;
+  /** Klíče `vrstva::id` záznamů viditelných ve 3D; `null` bez scény. */
+  visibleRecordKeys3d: () => string[] | null;
 }

@@ -9,7 +9,7 @@ import {
   type ChangesetZapisType,
 } from '../state/changesetToggle.js';
 import { ZAPIS_HIGHLIGHT_COLORS, type JvfVectorLayer } from '../map/jvfLayers.js';
-import { applyChangesetHighlight } from '../viewer3d/threeScene.js';
+import { refreshThreeVisibility } from '../viewer3d/threeScene.js';
 import { closeMapCard, setupMapCard } from './mapCard.js';
 
 /**
@@ -28,7 +28,7 @@ import { closeMapCard, setupMapCard } from './mapCard.js';
  * Při změně flagů modul:
  *   1. zavolá `layer.changed()` na všech 2D OL vrstvách → style fn se
  *      přepočítá a záznamy daného typu se skryjí / zobrazí, lem se přidá / zmizí,
- *   2. zavolá `applyChangesetHighlight()` na 3D scéně.
+ *   2. zavolá `refreshThreeVisibility()` na 3D scéně.
  *
  * Default: po nahrání souboru jsou všechny přítomné typy **zobrazené** —
  * uživatel typicky chce hned vidět, co dávka do DTM přidá / změní / odebere.
@@ -97,7 +97,7 @@ export function setupChangesetToggle(getLayers: () => JvfVectorLayer[]): void {
   unsubscribe = subscribeChangesetToggle(() => {
     syncUi();
     refreshAllLayers();
-    applyChangesetHighlight();
+    refreshThreeVisibility();
   });
   syncUi();
 }

@@ -71,7 +71,7 @@ const ZAPIS_HIGHLIGHT_HEX = Object.fromEntries(
  * (jako v legendě) a pod ním se kreslí průsvitný lem v barvě typu změny —
  * u linií a obrysů tlustá čára (Line2), u bodů kruh. Lem je potomkem
  * objektu (dědí viditelnost), nereaguje na raycast (výběr, měření)
- * a zapíná / vypíná se v `applyChangesetHighlight`.
+ * a zapíná / vypíná se v `refreshThreeVisibility`.
  */
 const ZAPIS_HALO_TAG = 'jvfZapisHalo';
 const ZAPIS_HALO_WIDTH_PX = 6;
@@ -323,29 +323,20 @@ export function onTerrainLoadFailed(listener: (err: unknown) => void): () => voi
 }
 
 /**
- * Přetrvávající stav viditelnosti vrstev napříč inicializacemi 3D scény.
- * Uživatel může skrýt vrstvu v 2D, přepnout na 3D a očekává, že vrstva
- * zůstane skrytá. `state` je `null` mimo 3D režim, takže stav viditelnosti
- * musíme držet mimo něj.
- */
-const hiddenLayers = new Set<string>();
-
-/**
  * Cílová viditelnost datového objektu scény — tenká obálka nad
  * `isRecordVisible` (`state/recordVisibility.ts`): viditelnost vrstvy
- * (`hiddenLayers`; klíč vrstvy je při více projektech kvalifikovaný
+ * (`state/layerVisibility.ts` — scéna nemá vlastní kopii, stav přežije
+ * zánik scény i přestavbu; klíč vrstvy je při více projektech kvalifikovaný
  * projektem — viz `resolveLayerKey`), typy změn a filtr prvků jako průnik.
  *
- * Používají ji build scény, `setThreeLayerVisible`, `applyChangesetHighlight`
- * i `applyFeatureFilter`, takže žádný přepínač nemůže omylem „od-skrýt"
+ * Používají ji build scény, `updateSpriteVisibility` a
+ * `refreshThreeVisibility`, takže žádný přepínač nemůže omylem „od-skrýt"
  * objekt skrytý jiným.
  * Pozn.: SVG sprity mají navíc pravidlo vzdálenosti kamery
  * (`updateSpriteVisibility`), které se s tímto výsledkem také kombinuje AND.
  */
 function computeObjectVisibility(obj: THREE.Object3D): boolean {
-  const tags = recordTagsOf(obj);
-  if (tags?.layerKey !== undefined && hiddenLayers.has(tags.layerKey)) return false;
-  return isRecordVisible(tags, { includeLayer: false });
+  return isRecordVisible(recordTagsOf(obj), { includeLayer: true });
 }
 
 /** Značky záznamu datového objektu scény (`undefined` u nedatových objektů). */
@@ -1252,82 +1243,32 @@ export function rebuildSceneGeometry(zExaggeration: number): void {
   }
 }
 
-// Show/hide all 3D objects belonging to a layer. Vždy aktualizuje persistentní
-// `hiddenLayers` — tak zůstane viditelnost konzistentní i přes re-init scény
-// (přepnutí 2D ↔ 3D).
-//
-// `layerKey` = klíč vrstvy z `resolveLayerKey` (elementName, při více
-// projektech kvalifikovaný `{projectId}:`) — skrytí vrstvy jednoho projektu
-// neskryje stejný objektový typ v ostatních projektech.
-export function setThreeLayerVisible(layerKey: string, visible: boolean): void {
-  if (visible) hiddenLayers.delete(layerKey);
-  else hiddenLayers.add(layerKey);
+/**
+ * Promítne do 3D scény aktuální stav viditelnosti — vrstvy
+ * (`state/layerVisibility.ts`), typy změn z karty „Změny" a filtr prvků —
+ * **jedním průchodem scénou**: každému datovému objektu přepočítá
+ * `visible` (`computeObjectVisibility` AND úroveň detailu bodů) a lemům
+ * změn (`ZAPIS_HALO_TAG`) zapne / vypne viditelnost podle „Obarvit změny".
+ *
+ * `scope.layerKey` omezí přepočet viditelnosti objektů na jednu vrstvu
+ * (klíč z `resolveLayerKey`); lemy změn se přepočítají vždy.
+ *
+ * No-op bez 3D scény — stav je globální a uplatní se při příštím buildu.
+ */
+export function refreshThreeVisibility(scope?: { layerKey?: string }): void {
   if (!state) return;
+  const onlyLayer = scope?.layerKey;
   state.scene.traverse((obj) => {
-    if (recordTagsOf(obj)?.layerKey === layerKey) {
-      // AND s changeset přepínači a filtrem prvků — zobrazení vrstvy nesmí
-      // od-skrýt objekt skrytý jiným přepínačem.
-      obj.visible =
-        computeObjectVisibility(obj) &&
-        lodVisible(obj);
+    const tags = recordTagsOf(obj);
+    if (!tags) return;
+    if (onlyLayer === undefined || tags.layerKey === onlyLayer) {
+      obj.visible = computeObjectVisibility(obj) && lodVisible(obj);
     }
-  });
-}
-
-/**
- * Vymazat persistentní mapu skrytých vrstev. Volat při nahrání nového JVF,
- * aby se nezachovaly skrývací rozhodnutí z předchozích dat.
- */
-export function resetThreeLayerVisibility(): void {
-  hiddenLayers.clear();
-}
-
-/**
- * Aplikovat na 3D scénu aktuální stav changeset přepínačů (nové / editované /
- * mazané). Pro každý objekt se značkou `zapis` ∈ {i, u, d}
- * nastaví viditelnost a barvu podle `isShowZapis(typ)`:
- *
- *   flag = true  → obj.visible = layerVisible, lem v barvě typu změny zapnutý
- *   flag = false → obj.visible = false (skryje), lem vypnutý
- *
- * Funkce respektuje per-vrstvu skrytí (`hiddenLayers`) — když uživatel
- * skrývá celou vrstvu, changeset objekt z ní zůstává skrytý i když je
- * jeho flag zapnutý.
- *
- * No-op když 3D scéna není inicializovaná.
- */
-export function applyChangesetHighlight(): void {
-  if (!state) return;
-  state.scene.traverse((obj) => {
-    const zapis = recordTagsOf(obj)?.zapis;
-    if (!isChangesetZapis(zapis)) return;
-    const show = shouldHighlightZapis(zapis);
-    // Viditelnost = AND všech přepínačů (vrstvy / changeset / filtr prvků)
-    obj.visible =
-      computeObjectVisibility(obj) &&
-      lodVisible(obj);
+    if (!isChangesetZapis(tags.zapis)) return;
+    const show = shouldHighlightZapis(tags.zapis);
     for (const child of obj.children) {
       if (child.userData[ZAPIS_HALO_TAG] === true) child.visible = show;
     }
-  });
-}
-
-/**
- * Aplikovat na 3D scénu aktuální stav filtru prvků (`state/featureFilter.ts`,
- * dimenze úroveň umístění). Pro každý datový objekt přepočítá viditelnost
- * jako AND všech přepínačů (`computeObjectVisibility`) — filtr tedy
- * respektuje skryté vrstvy i changeset flagy a naopak.
- *
- * No-op když 3D scéna není inicializovaná (stav filtru je globální —
- * uplatní se při příštím buildu scény).
- */
-export function applyFeatureFilter(): void {
-  if (!state) return;
-  state.scene.traverse((obj) => {
-    if (obj.userData[DATA_TAG] === undefined) return;
-    obj.visible =
-      computeObjectVisibility(obj) &&
-      lodVisible(obj);
   });
 }
 

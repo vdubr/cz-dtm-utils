@@ -5,7 +5,7 @@ import type OlMap from 'ol/Map.js';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
 import { findFeature } from '../map/jvfLayers.js';
 import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
-import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature, applyFeatureFilter } from '../viewer3d/threeScene.js';
+import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature, refreshThreeVisibility } from '../viewer3d/threeScene.js';
 import { notifyMapAreaResized } from '../viewer3d/canvasResize.js';
 import { getIs3dActive, onViewModeApplied } from '../state/viewMode.js';
 import { dtmIdOf, findZaznamByRef, resolveZaznamId } from '../state/zaznamId.js';
@@ -826,7 +826,7 @@ export function initFeaturesPanel(
     if (getJvfLayers) {
       for (const { olLayer } of getJvfLayers()) olLayer.changed();
     }
-    applyFeatureFilter();
+    refreshThreeVisibility();
   });
 
   // Klik na row detail vnitřek by neměl zavírat

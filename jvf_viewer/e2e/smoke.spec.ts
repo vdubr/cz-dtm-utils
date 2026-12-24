@@ -893,6 +893,55 @@ test.describe('Přepínání 2D / 3D', () => {
     });
   }
 
+  test('vrstva skrytá ve 2D zůstane skrytá ve 3D i po přestavbě scény; nová data ji zobrazí', async ({ page }) => {
+    await loadSample(page, 'ukazka_DI.xml');
+    const item = page.locator('#jvf-layers-list .layer-item').first();
+    const key = (await item.getAttribute('data-layer-key'))!;
+    const keys3d = () => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.visibleRecordKeys3d());
+    /** Počet záznamů vrstvy `layer` viditelných ve 3D (vrstva = elementName). */
+    const shown3d = async (layer: string) =>
+      ((await keys3d()) ?? []).filter((k) => k.startsWith(`${layer}::`)).length;
+    const drawn2d = async () => (await drawnBy(page, 'jvfElementName'))[key] ?? 0;
+    expect(await drawn2d()).toBeGreaterThan(0);
+
+    // Skrýt vrstvu v panelu vrstev ve 2D.
+    await item.click();
+    await expect(item).toHaveClass(/inactive/);
+    expect(await drawn2d()).toBe(0);
+
+    // 3D: vrstva skrytá, ostatní vidět.
+    await page.locator('#btn-3d').click();
+    await expect.poll(async () => ((await keys3d()) ?? []).length).toBeGreaterThan(0);
+    expect(await shown3d(key)).toBe(0);
+
+    // Přestavba scény (převýšení 2×) — vrstva dál skrytá.
+    await page.locator('.btn-z-exag[data-exag="2"]').click();
+    await expect(page.locator('.btn-z-exag[data-exag="2"]')).toHaveClass(/active/);
+    await expect.poll(async () => ((await keys3d()) ?? []).length).toBeGreaterThan(0);
+    expect(await shown3d(key)).toBe(0);
+
+    // Zobrazit ve 3D a znovu skrýt — scéna sleduje panel vrstev.
+    await item.click();
+    await expect.poll(() => shown3d(key)).toBeGreaterThan(0);
+    await item.click();
+    await expect.poll(() => shown3d(key)).toBe(0);
+
+    // Zpět do 2D: pořád skrytá.
+    await page.locator('#btn-view-2d').click();
+    await expect(page.locator('#map-container')).toBeVisible();
+    expect(await drawn2d()).toBe(0);
+
+    // Nová data (přidaný projekt) → všechny vrstvy zase vidět, i ve 3D.
+    await page.setInputFiles('#file-input', fixturePath('ukazka_ZPS.xml'));
+    await page.locator('#confirm-modal-footer button', { hasText: 'Přidat' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(2);
+    await expect(page.locator('#jvf-layers-list .layer-item.inactive')).toHaveCount(0);
+    expect(await drawn2d()).toBeGreaterThan(0);
+    await page.locator('#btn-3d').click();
+    await expect.poll(() => shown3d(key)).toBeGreaterThan(0);
+  });
+
   test('ve 3D otevření a zavření postranního panelu přepočítá plátno', async ({ page }) => {
     await loadSample(page);
     await page.locator('#btn-3d').click();

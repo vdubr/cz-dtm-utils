@@ -152,7 +152,7 @@ export function getProjectPrefix(x: ObjektovyTyp | ZaznamObjektu): string {
 }
 
 /**
- * Klíč vrstvy pro viditelnost ve 3D scéně (`hiddenLayers`): `elementName`
+ * Klíč vrstvy pro viditelnost (`state/layerVisibility.ts`): `elementName`
  * kvalifikovaný projektem. Při jednom projektu = čistý `elementName`
  * (beze změny chování), při více projektech `P2:BudovaPlocha` — skrytí
  * vrstvy jednoho projektu neskryje stejný typ v ostatních.

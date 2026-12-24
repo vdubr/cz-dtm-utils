@@ -84,8 +84,7 @@ import {
   restoreProjects,
 } from './state/projects.js';
 import {
-  setThreeLayerVisible,
-  resetThreeLayerVisibility,
+  refreshThreeVisibility,
   clearThreeHighlight,
   highlightThreeFeature,
   pickFeatureFromClient,
@@ -169,6 +168,11 @@ if (import.meta.env.DEV) {
       const m = getVisibleRecords3d();
       return m ? [...m.values()].map((a) => (a ? String(a[attr] ?? '') : '')) : null;
     },
+    // Klíče `vrstva::id` záznamů viditelných ve 3D (kontrola viditelnosti vrstev).
+    visibleRecordKeys3d: () => {
+      const m = getVisibleRecords3d();
+      return m ? [...m.keys()] : null;
+    },
     project3d: (x: number, y: number, z: number) => {
       const v = sjtskToScene(x, y, z);
       return v ? projectSceneToClient(v) : null;
@@ -189,12 +193,17 @@ initFeaturesPanel(olMap, () => currentJvfLayers, {
 // 2D vrstvy a 3D scéna. Klíč vrstvy je při více projektech kvalifikovaný
 // projektem, takže skrytí typu v jednom projektu neskryje ostatní.
 subscribeLayerVisibility(() => {
+  const changed: string[] = [];
   for (const layer of currentJvfLayers) {
     const key = resolveLayerKey(layer.objektovyTyp);
     const visible = isLayerVisible(key);
-    if (layer.olLayer.getVisible() !== visible) layer.olLayer.setVisible(visible);
-    setThreeLayerVisible(key, visible);
+    if (layer.olLayer.getVisible() !== visible) {
+      layer.olLayer.setVisible(visible);
+      changed.push(key);
+    }
   }
+  // 3D jedním průchodem; změna jedné vrstvy jen její objekty.
+  refreshThreeVisibility(changed.length === 1 ? { layerKey: changed[0] } : undefined);
   refreshMeasureSnap(); // přichytávat jen k viditelným vrstvám
 });
 
@@ -419,7 +428,6 @@ function rebuildAll(opts: { fitView?: boolean } = {}): void {
   removeJvfLayersFromMap(olMap, currentJvfLayers);
   clearHighlight();
   clearThreeHighlight();
-  resetThreeLayerVisibility();
   // Viditelnost vrstev (panel vrstev / oko v Přehledu prvků) — nová data
   // začínají se všemi vrstvami viditelnými.
   resetLayerVisibility();
