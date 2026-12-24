@@ -37,7 +37,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
     stejně (e2e testy změnových vět a značek zelené, ručně `zxml_nadrazi.xml`
     ve 3D se zapnutými SVG symboly).
 
-- [ ] **T3 — `viewer3d/visibility3d.ts`** — R6
+- [x] **T3 — `viewer3d/visibility3d.ts`** — R6
   - Přesunout to, co po #22 z viditelnosti ve `threeScene.ts` zbylo.
   - **Závislosti:** T1, T2.
   - **Akceptace:** společná; e2e testy filtrů (kontrola přes

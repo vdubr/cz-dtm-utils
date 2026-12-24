@@ -9,11 +9,10 @@ import {
 } from '../style/resolveStyle.js';
 import { addLineSymbols3d, addRepeatSymbols3d, countLineSymbols3d, lineSymbolDash3d } from './lineSymbols3d.js';
 import {
-  shouldHighlightZapis,
   isChangesetZapis,
 } from '../state/changesetToggle.js';
 import { dtmIdOf, featureRefKey, resolveZaznamId, type FeatureRef } from '../state/zaznamId.js';
-import { buildRecordTags, isRecordVisible, RECORD_TAGS_PROP, type RecordTags } from '../state/recordVisibility.js';
+import { buildRecordTags, RECORD_TAGS_PROP, type RecordTags } from '../state/recordVisibility.js';
 import { getProjects } from '../state/projects.js';
 import {
   loadTerrainMesh,
@@ -42,6 +41,10 @@ import { SVG_BASE } from '../util/symbols.js';
 import { timed } from '../util/perf.js';
 import { requestThreeRender, takeThreeRenderRequest } from './renderRequest.js';
 import { ZAPIS_HALO_TAG, addZapisHalo, updateZapisHaloResolution } from './zapisHalo3d.js';
+import { computeObjectVisibility, lodVisible, recordTagsOf } from './visibility3d.js';
+
+// Viditelnost objektů scény — viewer3d/visibility3d.ts (R3).
+export { refreshThreeVisibility } from './visibility3d.js';
 import {
   DATA_TAG,
   HIGHLIGHT_TAG,
@@ -173,28 +176,6 @@ const terrainLoadFailedListeners = new Set<(err: unknown) => void>();
 export function onTerrainLoadFailed(listener: (err: unknown) => void): () => void {
   terrainLoadFailedListeners.add(listener);
   return () => terrainLoadFailedListeners.delete(listener);
-}
-
-/**
- * Cílová viditelnost datového objektu scény — tenká obálka nad
- * `isRecordVisible` (`state/recordVisibility.ts`): viditelnost vrstvy
- * (`state/layerVisibility.ts` — scéna nemá vlastní kopii, stav přežije
- * zánik scény i přestavbu; klíč vrstvy je při více projektech kvalifikovaný
- * projektem — viz `resolveLayerKey`), typy změn a filtr prvků jako průnik.
- *
- * Používají ji build scény, `updateSpriteVisibility` a
- * `refreshThreeVisibility`, takže žádný přepínač nemůže omylem „od-skrýt"
- * objekt skrytý jiným.
- * Pozn.: SVG sprity mají navíc pravidlo vzdálenosti kamery
- * (`updateSpriteVisibility`), které se s tímto výsledkem také kombinuje AND.
- */
-function computeObjectVisibility(obj: THREE.Object3D): boolean {
-  return isRecordVisible(recordTagsOf(obj), { includeLayer: true });
-}
-
-/** Značky záznamu datového objektu scény (`undefined` u nedatových objektů). */
-function recordTagsOf(obj: THREE.Object3D): RecordTags | undefined {
-  return obj.userData[RECORD_TAGS_PROP] as RecordTags | undefined;
 }
 
 /** Čítač requestů podkladu — zahazuje zastaralé asynchronní výsledky
@@ -393,13 +374,6 @@ function updateSpriteVisibility(spriteObjects: THREE.Object3D[], camera: THREE.P
     const dot = obj.userData['jvfDot'] as THREE.Object3D | undefined;
     if (dot) dot.visible = visible && !big;
   }
-}
-
-/** Úroveň detailu bodu se SVG ikonou: ikona jen dost velká, puntík jen místo malé ikony. */
-function lodVisible(obj: THREE.Object3D): boolean {
-  if (obj.userData['jvfSprite'] === true) return obj.userData['jvfSpriteBig'] !== false;
-  const sprite = obj.userData['jvfDotFor'] as THREE.Object3D | undefined;
-  return sprite ? sprite.userData['jvfSpriteBig'] === false : true;
 }
 
 function createPivotMarker(): THREE.Object3D {
@@ -1083,37 +1057,6 @@ export function rebuildSceneGeometry(zExaggeration: number): void {
   for (const mesh of state.terrainMeshes) {
     updateTerrainZExaggeration(mesh, zExaggeration);
   }
-  requestThreeRender();
-}
-
-/**
- * Promítne do 3D scény aktuální stav viditelnosti — vrstvy
- * (`state/layerVisibility.ts`), typy změn z karty „Změny" a filtr prvků —
- * **jedním průchodem scénou**: každému datovému objektu přepočítá
- * `visible` (`computeObjectVisibility` AND úroveň detailu bodů) a lemům
- * změn (`ZAPIS_HALO_TAG`) zapne / vypne viditelnost podle „Obarvit změny".
- *
- * `scope.layerKey` omezí přepočet viditelnosti objektů na jednu vrstvu
- * (klíč z `resolveLayerKey`); lemy změn se přepočítají vždy.
- *
- * No-op bez 3D scény — stav je globální a uplatní se při příštím buildu.
- */
-export function refreshThreeVisibility(scope?: { layerKey?: string }): void {
-  const state = getSceneState();
-  if (!state) return;
-  const onlyLayer = scope?.layerKey;
-  state.scene.traverse((obj) => {
-    const tags = recordTagsOf(obj);
-    if (!tags) return;
-    if (onlyLayer === undefined || tags.layerKey === onlyLayer) {
-      obj.visible = computeObjectVisibility(obj) && lodVisible(obj);
-    }
-    if (!isChangesetZapis(tags.zapis)) return;
-    const show = shouldHighlightZapis(tags.zapis);
-    for (const child of obj.children) {
-      if (child.userData[ZAPIS_HALO_TAG] === true) child.visible = show;
-    }
-  });
   requestThreeRender();
 }
 
