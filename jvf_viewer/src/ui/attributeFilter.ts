@@ -199,6 +199,7 @@ function buildValuesBox(attr: AttributeInfo): HTMLElement {
   search.type = 'search';
   search.className = 'features-search attr-filter-search';
   search.placeholder = `Hledat v hodnotách (${attr.values.length})…`;
+  search.setAttribute('aria-label', `Hledat v hodnotách atributu ${attr.name}`);
   search.value = valueQuery;
 
   const actions = document.createElement('div');

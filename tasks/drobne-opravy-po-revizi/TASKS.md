@@ -64,7 +64,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     místě"), resume `tasks/finished/pristupnost-panelu/T1.md`.
   - **Akceptace:** e2e test v `e2e/keyboard.spec.ts`; ovládání myší beze změny.
 
-- [ ] **T11 — Přístupný název polí hledání** — zjištění z #28
+- [x] **T11 — Přístupný název polí hledání** — zjištění z #28
   - Pole hledání v Přehledu prvků a v Legendě mají jen zástupný text →
     `aria-label` (česky, např. „Hledat v Přehledu prvků", „Hledat v legendě").
     Zkontrolovat i ostatní pole hledání (panel vrstev).

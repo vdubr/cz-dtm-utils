@@ -103,6 +103,8 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   obsah je dosažitelný tabulátorem; Esc kartu zavře a vrátí fokus na
   tlačítko. Dřív fokus zůstal na tlačítku a další Tab kartu přeskočil.
   Otevření myší beze změny.
+- Pole hledání v Přehledu prvků, v hodnotách filtru atributu a v Legendě
+  mají přístupný název pro čtečky obrazovky (dřív jen zástupný text).
 - Interní: přehled `/analytics` u neúspěšného načtení souboru rozlišuje
   „chybu stažení dat verze" (dřív „chyba zpracování").
 

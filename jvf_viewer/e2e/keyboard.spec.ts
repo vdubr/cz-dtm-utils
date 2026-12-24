@@ -468,6 +468,26 @@ test.describe('Modální okna — fokus', () => {
   });
 });
 
+test.describe('Pole hledání — přístupný název', () => {
+  test('hledání v panelu vrstev, Přehledu prvků, filtru atributu a Legendě má název (nejen zástupný text)', async ({ page }) => {
+    await loadSample(page);
+    await expect(page.getByRole('textbox', { name: 'Hledat vrstvu', exact: true })).toBeVisible();
+
+    await page.locator('#btn-features').click();
+    await expect(page.getByRole('textbox', { name: 'Hledat v Přehledu prvků', exact: true })).toBeVisible();
+    const select = page.locator('#features-attr-filter .attr-filter-select');
+    await select.focus();
+    await expect.poll(() => select.locator('option').count()).toBeGreaterThan(1);
+    const attr = await select.locator('option').nth(1).getAttribute('value');
+    await select.selectOption({ index: 1 });
+    await expect(page.getByRole('searchbox', { name: `Hledat v hodnotách atributu ${attr}`, exact: true })).toBeVisible();
+
+    await page.locator('#btn-legend').click();
+    await expect(page.locator('#legend-modal')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Hledat v legendě', exact: true })).toBeVisible();
+  });
+});
+
 test.describe('Karty nad mapou — klávesnice', () => {
   test('Podkladová mapa: Enter přesune fokus do karty (vybraný podklad), Tab v kartě, Esc vrátí fokus na tlačítko', async ({ page }) => {
     await loadSample(page);

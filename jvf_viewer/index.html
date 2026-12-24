@@ -406,7 +406,7 @@
           <div id="features-level-filter" class="features-level-filter" style="display:none"></div>
           <!-- Filtr podle hodnoty atributu (ui/attributeFilter.ts) -->
           <div id="features-attr-filter" class="features-level-filter features-attr-filter" style="display:none"></div>
-          <input id="features-search" class="features-search" type="text" placeholder="Filtrovat podle názvu nebo ID…" />
+          <input id="features-search" class="features-search" type="text" placeholder="Filtrovat podle názvu nebo ID…" aria-label="Hledat v Přehledu prvků" />
         </div>
         <div id="features-list" class="features-list"></div>
       </aside>
@@ -427,7 +427,7 @@
     <div class="modal-dialog modal-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="legend-modal-title">
       <div class="modal-header">
         <h2 id="legend-modal-title">Legenda DTM</h2>
-        <input type="text" id="legend-modal-search" class="legend-search" placeholder="Hledat (název, kód, kategorie, hodnota)…" />
+        <input type="text" id="legend-modal-search" class="legend-search" placeholder="Hledat (název, kód, kategorie, hodnota)…" aria-label="Hledat v legendě" />
         <button id="legend-download-svg" class="btn btn-secondary" hidden title="Stáhnout znaky datového modelu jako SVG soubory v balíku ZIP (se seznamem znaky.csv)">Stáhnout SVG (ZIP)</button>
         <button type="button" id="legend-modal-close" class="modal-close" title="Zavřít" aria-label="Zavřít">
           <span class="material-symbols-outlined" aria-hidden="true">close</span>
