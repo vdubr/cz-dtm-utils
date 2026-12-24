@@ -4,8 +4,25 @@ import {
   DEFBOD_PLOCHA_PAIRS_1501,
   OSA_OBVOD_PAIRS,
   OSA_OBVOD_PAIRS_1501,
+  TOPOLOGY_PAIRS_BY_VERSION,
 } from '../../../src/1.4.3/index.js';
+import { DIALECTS, JVF_VERSIONS } from 'jvf-dtm-types';
 import { ENTITY_CATALOG, getEntityCatalog, loadVersionData, type EntityCatalog } from 'jvf-parser';
+
+describe('popis verzí pro topologii (R7)', () => {
+  it('páry pro každou verzi JVF: 1.4.3 vlastní, 1.5.0.x sdílí tabulky 1.5.0.1', () => {
+    expect(Object.keys(TOPOLOGY_PAIRS_BY_VERSION)).toEqual([...JVF_VERSIONS]);
+    expect(TOPOLOGY_PAIRS_BY_VERSION['1.4.3']).toEqual({ defbodPlocha: DEFBOD_PLOCHA_PAIRS, osaObvod: OSA_OBVOD_PAIRS });
+    for (const v of ['1.5.0.1', '1.5.0.2'] as const) {
+      expect(TOPOLOGY_PAIRS_BY_VERSION[v].defbodPlocha).toBe(DEFBOD_PLOCHA_PAIRS_1501);
+      expect(TOPOLOGY_PAIRS_BY_VERSION[v].osaObvod).toBe(OSA_OBVOD_PAIRS_1501);
+    }
+  });
+
+  it('meziobjektové kontroly dialektu řídí příznak crossObjectTopology (UDM ne, ŽXML ano)', () => {
+    expect(Object.fromEntries(DIALECTS.map((d) => [d.id, d.crossObjectTopology]))).toEqual({ udm: false, zxml: true });
+  });
+});
 
 /**
  * Regresní test: všechny elementName v DEFBOD_PLOCHA_PAIRS a OSA_OBVOD_PAIRS

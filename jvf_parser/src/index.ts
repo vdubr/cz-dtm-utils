@@ -24,6 +24,9 @@ export type { EntityCatalog, EntityMeta as CatalogEntityMeta, GeomKind } from '.
 // `loadVersionData` (čtenáři výše jsou synchronní a čtou mezipaměť).
 export { loadVersionData, isVersionDataLoaded } from './versionData.js';
 export type { VersionData } from './versionData.js';
+// Popis verzí (struktura XSD → jádro parseru, načítač dat) — R7.
+export { VERSION_DESCRIPTORS } from './versionDescriptors.js';
+export type { VersionDescriptor } from './versionDescriptors.js';
 
 // Registr dialektů (UDM, ŽXML) — detekce a parsování.
 export { PARSER_DIALECTS, getParserDialect } from './dialects/registry.js';

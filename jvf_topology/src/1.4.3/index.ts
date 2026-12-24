@@ -15,12 +15,14 @@ import {
   TYP_DATOVE_SADY_VYDEJ_PSPI,
   baseJvfVersionOf,
   dialectOf,
+  type JvfBaseVersion,
   type JvfDtm,
 } from 'jvf-dtm-types';
 import type { TopologyCheck, TopologyError } from './types.js';
 import {
   DEFBOD_PLOCHA_PAIRS,
   DEFBOD_PLOCHA_PAIRS_1501,
+  OSA_OBVOD_PAIRS,
   OSA_OBVOD_PAIRS_1501,
 } from './constants.js';
 
@@ -123,6 +125,30 @@ export interface RunAllChecksOptions {
   version?: string;
 }
 
+/** Páry objektových typů pro meziobjektové kontroly jedné verze JVF. */
+export interface TopologyPairs {
+  /** Definiční bod ↔ plocha (Vrstva 3A, kontrola DEL oblastí). */
+  defbodPlocha: ReadonlyArray<{ defbod: string; plocha: string }>;
+  /** Osa ↔ obvod pozemní komunikace (Vrstva 3B). */
+  osaObvod: ReadonlyArray<{ osa: string; obvod: string }>;
+}
+
+/**
+ * Páry podle základní verze JVF DTM (#24 R7) — každá verze musí mít záznam
+ * (úplnost hlídá kompilátor). Dialekty berou páry své základní verze.
+ */
+export const TOPOLOGY_PAIRS_BY_VERSION: Readonly<Record<JvfBaseVersion, TopologyPairs>> = {
+  '1.4.3': { defbodPlocha: DEFBOD_PLOCHA_PAIRS, osaObvod: OSA_OBVOD_PAIRS },
+  '1.5.0.1': { defbodPlocha: DEFBOD_PLOCHA_PAIRS_1501, osaObvod: OSA_OBVOD_PAIRS_1501 },
+  '1.5.0.2': { defbodPlocha: DEFBOD_PLOCHA_PAIRS_1501, osaObvod: OSA_OBVOD_PAIRS_1501 },
+};
+
+/** Páry pro verzi souboru podle její základní verze JVF; neznámá verze → `undefined`. */
+function pairsForVersion(version: string): TopologyPairs | undefined {
+  const base = baseJvfVersionOf(version);
+  return base ? TOPOLOGY_PAIRS_BY_VERSION[base] : undefined;
+}
+
 /**
  * Tabulka párů DefBod ↔ Plocha pro verzi souboru — jediné místo výběru,
  * sdílené meziobjektovou kontrolou (Vrstva 3A) i kontrolou DEL oblastí.
@@ -135,8 +161,7 @@ export interface RunAllChecksOptions {
 export function defBodPlochaPairsForVersion(
   version: string | undefined
 ): ReadonlyArray<{ defbod: string; plocha: string }> {
-  const base = version ? baseJvfVersionOf(version) : undefined;
-  return base === '1.5.0.1' || base === '1.5.0.2' ? DEFBOD_PLOCHA_PAIRS_1501 : DEFBOD_PLOCHA_PAIRS;
+  return (version ? pairsForVersion(version) : undefined)?.defbodPlocha ?? DEFBOD_PLOCHA_PAIRS;
 }
 
 /**
@@ -147,23 +172,19 @@ export function defBodPlochaPairsForVersion(
 function crossObjectChecksForVersion(version: string | undefined): TopologyCheck[] {
   // Prázdná/chybějící verze → DEFAULT_VERSION (1.4.3) — zpětná kompatibilita.
   if (!version) return CROSS_OBJECT_CHECKS;
-  // UDM (Univerzální datový model ČKZ) záměrně bez meziobjektových kontrol:
-  // UDM nepracuje s plošnou mapou ani nevyhodnocuje vazbu def. bod ↔ plocha
-  // (Popis struktury UDM 2.1.1, kap. 5.2) — DTM páry by dávaly false positives.
-  if (dialectOf(version)?.id === 'udm') return [];
-  // JVF DTM a ŽXML (objekty SŽ do párů nevstupují) podle základní verze JVF.
-  const base = baseJvfVersionOf(version);
-  if (base === '1.4.3') return CROSS_OBJECT_CHECKS;
-  if (base === '1.5.0.1' || base === '1.5.0.2') {
-    const defBodPairs = defBodPlochaPairsForVersion(version);
-    return [
-      (dtm) => checkDefBodInPlocha(dtm, defBodPairs),
-      (dtm) => checkOsaInObvod(dtm, OSA_OBVOD_PAIRS_1501),
-      checkDanglingEnds,
-    ];
-  }
+  // Dialekt bez meziobjektových kontrol (UDM: nepracuje s plošnou mapou —
+  // páry DTM by dávaly false positives); rozhoduje příznak v registru dialektů.
+  if (dialectOf(version)?.crossObjectTopology === false) return [];
+  // JVF DTM a dialekty s kontrolami (ŽXML: objekty SŽ do párů nevstupují)
+  // podle páru tabulek základní verze JVF.
+  const pairs = pairsForVersion(version);
   // Neznámá (nepodporovaná) verze (např. „9.9.9") — jen generické checky (R7).
-  return [];
+  if (!pairs) return [];
+  return [
+    (dtm) => checkDefBodInPlocha(dtm, pairs.defbodPlocha),
+    (dtm) => checkOsaInObvod(dtm, pairs.osaObvod),
+    checkDanglingEnds,
+  ];
 }
 
 /**

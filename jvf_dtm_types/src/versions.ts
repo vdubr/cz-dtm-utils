@@ -20,6 +20,20 @@ import {
 export const JVF_VERSIONS = ['1.4.3', '1.5.0.1', '1.5.0.2'] as const;
 export type JvfBaseVersion = (typeof JVF_VERSIONS)[number];
 
+/**
+ * Struktura XSD verze JVF DTM: `1.4` = jeden element `ZaznamObjektu`
+ * s `ZapisObjektu`, `1.5` = abstraktní záznam s druhy `ZaznamObjektuIns /
+ * Upd / Del / RefV / RefN / Pe…`. Podle struktury se vybírá jádro parseru.
+ */
+export type JvfStructure = '1.4' | '1.5';
+
+/** Struktura XSD každé verze JVF DTM (úplnost hlídá kompilátor). */
+export const JVF_VERSION_STRUCTURE: Readonly<Record<JvfBaseVersion, JvfStructure>> = {
+  '1.4.3': '1.4',
+  '1.5.0.1': '1.5',
+  '1.5.0.2': '1.5',
+};
+
 /** Id datového modelu, se kterým umí monorepo pracovat (JVF DTM nebo dialekt). */
 export type JvfVersion = JvfBaseVersion | DialectVersion;
 
@@ -57,6 +71,15 @@ export function baseJvfVersionOf(v: string): JvfBaseVersion | undefined {
   if (isJvfBaseVersion(v)) return v;
   const d = dialectOf(v);
   return d?.baseJvfVersion[v as DialectVersion];
+}
+
+/**
+ * Struktura XSD id (JVF i dialekt — podle základní verze JVF), neznámé id
+ * → `undefined`.
+ */
+export function structureOf(v: string): JvfStructure | undefined {
+  const base = baseJvfVersionOf(v);
+  return base ? JVF_VERSION_STRUCTURE[base] : undefined;
 }
 
 /**

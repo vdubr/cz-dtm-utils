@@ -22,7 +22,7 @@ import {
   resolveLook,
   usesDialectStyle,
 } from '../src/index.js';
-import { VERSION_DATA_LOADERS, type VersionData } from '../src/versionData.js';
+import { VERSION_DESCRIPTORS, type VersionDescriptor } from '../src/index.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const sample = (v: string, name: string): string => readFileSync(resolve(ROOT, `samples/${v}`, name), 'utf-8');
@@ -90,15 +90,15 @@ describe('data verzí — líné načítání', () => {
   });
 
   it('selhání načtení (síť): Promise se odmítne, verze zůstane nenačtená a další volání to zkusí znovu', async () => {
-    const loaders = VERSION_DATA_LOADERS as Record<string, () => Promise<VersionData>>;
-    const original = loaders['1.5.0.1']!;
-    loaders['1.5.0.1'] = () => Promise.reject(new Error('Failed to fetch dynamically imported module'));
+    const descriptor = VERSION_DESCRIPTORS['1.5.0.1'] as VersionDescriptor;
+    const original = descriptor.load;
+    descriptor.load = () => Promise.reject(new Error('Failed to fetch dynamically imported module'));
     try {
       await expect(loadVersionData('1.5.0.1')).rejects.toThrow('Failed to fetch');
       expect(isVersionDataLoaded('1.5.0.1')).toBe(false);
       expect(() => getEntityCatalog('1.5.0.1')).toThrow(ERR('1.5.0.1'));
     } finally {
-      loaders['1.5.0.1'] = original;
+      descriptor.load = original;
     }
     await loadVersionData('1.5.0.1');
     expect(Object.keys(getEntityCatalog('1.5.0.1'))).toHaveLength(393);

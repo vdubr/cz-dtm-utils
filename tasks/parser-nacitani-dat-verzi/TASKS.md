@@ -59,7 +59,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     a `zxml_vzornik.xml` má stejný otisk SHA-256 jako před úpravou;
     `measure-bundle` ukáže rozdělený soubor jvf-cad.
 
-- [ ] **T6 — Jeden popis verze místo podmínek natvrdo** — README §D, R7/R8
+- [x] **T6 — Jeden popis verze místo podmínek natvrdo** — README §D, R7/R8
   - `structure` u základních verzí JVF a `crossObjectTopology` u dialektů
     v `jvf-dtm-types`; `VERSION_DESCRIPTORS` v parseru; router, `dialects/zxml.ts`
     a `jvf_topology/src/1.4.3/index.ts` čtou popis.

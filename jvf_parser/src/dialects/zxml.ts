@@ -12,7 +12,6 @@
  *   zploští, `cmn:StaniceniData` → `ext.staniceni`).
  */
 import {
-  baseJvfVersionOf,
   getDialect,
   rawDialectVersion,
   type JvfDtm,
@@ -22,6 +21,7 @@ import { parseJvfDtm as parseJvfDtm143 } from '../1.4.3/parser.js';
 import { parseJvfDtm1501 } from '../1.5.0.1/parser.js';
 import { parseGeometrieObjektu1501 } from '../1.5.0.1/geometry.js';
 import { asObjectArray, extractText } from '../1.4.3/xml-helpers.js';
+import { descriptorOf } from '../versionDescriptors.js';
 import { detectHeaderElement, type ParserDialect } from './types.js';
 
 const DEF = getDialect('zxml');
@@ -68,9 +68,9 @@ export const ZXML_DIALECT: ParserDialect = {
   def: DEF,
   detect: (xml) => detectHeaderElement(xml, DEF.headerElement),
   parse(xml, version): JvfDtm {
-    const base = baseJvfVersionOf(version);
+    // Jádro parseru podle struktury XSD základní verze JVF (popis verze).
     const dtm =
-      base === '1.4.3'
+      descriptorOf(version)?.structure === '1.4'
         ? parseJvfDtm143(xml, { warnUnsupportedVersion: false })
         : parseJvfDtm1501(xml, {
             warnUnsupportedVersion: false,
