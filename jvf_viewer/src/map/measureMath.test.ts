@@ -106,9 +106,10 @@ describe('formátování (cs-CZ)', () => {
     expect(formatLength(1234567)).toBe(`1${NBSP}234,567 km`);
   });
 
-  it('formatLength: hranice 1 km se rozhoduje před zaokrouhlením', () => {
-    // dnešní chování — viz resume T4: 999,999 m se zaokrouhlí na „1 000,00 m"
-    expect(formatLength(999.999)).toBe(`1${NBSP}000,00 m`);
+  it('formatLength: hranice 1 km se rozhoduje po zaokrouhlení na cm', () => {
+    expect(formatLength(999.994)).toBe('999,99 m');
+    expect(formatLength(999.996)).toBe('1,000 km');
+    expect(formatLength(999.999)).toBe('1,000 km');
   });
 
   it('formatHeightDelta: znaménko + / − (minus), pod 5 mm bez znaménka', () => {

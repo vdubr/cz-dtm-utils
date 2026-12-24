@@ -17,7 +17,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - Přesné znění z `jvf_dtm_types` / XSD 1.5.0.1; `contentPartTitle('PSPI')`.
   - **Akceptace:** test upravený; `CHANGELOG` → Opraveno.
 
-- [ ] **T3 — Jednotka délky po zaokrouhlení** — položka 3
+- [x] **T3 — Jednotka délky po zaokrouhlení** — položka 3
   - `formatLength(999.999)` → „1,000 km"; hranice 999,994 m zůstane v metrech.
   - **Akceptace:** testy hranice obě strany; `CHANGELOG` → Opraveno.
 

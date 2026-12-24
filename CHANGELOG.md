@@ -86,6 +86,8 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   minus („−1") místo spojovníku.
 - Obsahová část PSPI má v legendě, panelu vrstev a filtru Přehledu prvků
   český název „Plánované stavební práce infrastruktury" (dřív jen kód).
+- Měření délky těsně pod 1 km (např. 999,999 m) ukáže „1,000 km" místo
+  „1 000,00 m" — jednotka se volí až po zaokrouhlení.
 
 ### Nevydané — UDM
 > Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý
