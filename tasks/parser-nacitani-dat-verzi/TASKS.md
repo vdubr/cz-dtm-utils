@@ -70,7 +70,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     změny očekávání; nový test projde routerem se smyšlenou verzí přidanou
     jen do popisu.
 
-- [ ] **T7 — Testy integrity katalogu pro 1.5.0.2 a obě verze ŽXML** — README §E
+- [x] **T7 — Testy integrity katalogu pro 1.5.0.2 a obě verze ŽXML** — README §E
   - Parametrizovaný test katalog × XSD pro `1.5.0.1`, `1.5.0.2`,
     `zxml-1.4.2.1`, `zxml-1.5.1.6`.
   - **Závislosti:** žádné (při hotovém T3 s `loadVersionData` v `beforeAll`).
