@@ -8,7 +8,7 @@ import {
   subscribeChangesetToggle,
   type ChangesetZapisType,
 } from '../state/changesetToggle.js';
-import { ZAPIS_HIGHLIGHT_COLORS } from '../map/jvfLayers.js';
+import { ZAPIS_HIGHLIGHT_COLORS } from '../style/resolveStyle.js';
 import { closeMapCard, setupMapCard } from './mapCard.js';
 
 /**

@@ -21,7 +21,7 @@
 import type OlMap from 'ol/Map.js';
 import { refreshMeasureSnap } from '../map/measure.js';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
-import { refreshThreeVisibility } from '../viewer3d/threeScene.js';
+import { refreshThreeVisibility } from '../viewer3d/visibility3d.js';
 import { subscribeChangesetToggle } from '../state/changesetToggle.js';
 import { subscribeFeatureFilter } from '../state/featureFilter.js';
 import { isLayerVisible, subscribeLayerVisibility } from '../state/layerVisibility.js';

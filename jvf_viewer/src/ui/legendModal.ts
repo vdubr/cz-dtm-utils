@@ -11,13 +11,13 @@ import { getActiveVersion, onActiveVersionChange } from '../state/activeVersion.
 import { ensureVersionData, isVersionDataLoaded } from '../state/versionData.js';
 import { showConfirm } from './confirmModal.js';
 import { escapeHtml } from '../util/text.js';
+import { LAYER_COLORS } from '../map/jvfLayers.js';
 import {
-  LAYER_COLORS,
   resolveRepresentativeStyle,
   resolveVariantStyles,
   type ResolvedStyle,
   type VariantStyle,
-} from '../map/jvfLayers.js';
+} from '../style/resolveStyle.js';
 import { markDialectObjekty } from '../style/dialectStyle.js';
 import { compareContentParts, contentPartTitle } from '../state/contentParts.js';
 import { attachSearchClear, matchesSearch, normalizeSearch } from './searchField.js';

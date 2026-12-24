@@ -55,7 +55,7 @@ const MSG_3D_MAP = 'Nová vazba viewer3d → map není povolená (R8); sdílený
  */
 const MAP_TO_3D = {
   'map/measure.ts': ['measure3d'],
-  'map/parcelQuery.ts': ['quickClick', 'threeScene', 'parcel3d'],
+  'map/parcelQuery.ts': ['quickClick', 'picking3d', 'sceneProjection', 'parcel3d'],
 };
 const VIEWER3D_TO_MAP = {
   'viewer3d/basemapTexture.ts': ['cuzk'],

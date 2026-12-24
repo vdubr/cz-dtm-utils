@@ -12,7 +12,7 @@ import { isJvfHaloLayer } from '../map/jvfLayers.js';
 import { isMeasureActive } from '../map/measure.js';
 import { isParcelQueryActive } from '../map/parcelQuery.js';
 import { installQuickClick, isQuickClick } from '../viewer3d/quickClick.js';
-import { pickFeaturesFromClient } from '../viewer3d/threeScene.js';
+import { pickFeaturesFromClient } from '../viewer3d/picking3d.js';
 import { highlightRef } from '../view/highlight.js';
 import { getIs3dActive, onViewModeChange } from '../state/viewMode.js';
 import { dtmIdOf, featureRefKey, findZaznamByRef, type FeatureRef } from '../state/zaznamId.js';

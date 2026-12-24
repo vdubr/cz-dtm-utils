@@ -110,7 +110,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
     karta s více prvky a výběr ve 2D i 3D fungují; `main.ts` má pod
     300 řádků.
 
-- [ ] **T14 — (volitelné) Přepnout importy na nové moduly** — R3
+- [x] **T14 — (volitelné) Přepnout importy na nové moduly** — R3
   - Nahradit importy přes původní vstupní body přímými importy z nových
     modulů a odstranit zpětné vývozy, kde už je nikdo nepoužívá. Lze
     přeskočit.

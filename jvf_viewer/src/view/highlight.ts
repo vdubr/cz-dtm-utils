@@ -16,7 +16,7 @@ import {
   highlightThreeFeature,
   zoomToThreeExtent,
   zoomToThreeFeature,
-} from '../viewer3d/threeScene.js';
+} from '../viewer3d/highlight3d.js';
 import { getIs3dActive } from '../state/viewMode.js';
 import type { FeatureRef } from '../state/zaznamId.js';
 

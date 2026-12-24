@@ -7,27 +7,23 @@ import {
   disposeThreeScene,
   resizeThreeScene,
   rebuildSceneGeometry,
-  walk3d,
-  zoom3d,
-  rotate3d,
-  resetThreeCamera,
-  setPivot,
-  pickPointFromClient,
   setThreeBackground,
   setUseSvgSymbols,
-  getUseSvgSymbols,
-  setTerrainVisible,
-  isTerrainVisible,
-  invalidateTerrainCache,
-  setBasemap,
-  getBasemap,
-  setBasemapOpacity,
-  refreshTerrainTexture,
   onTerrainLoadFailed,
   onContextLost,
   onContextRestored,
   requestThreeContextRestore,
 } from '../viewer3d/threeScene.js';
+import { walk3d, zoom3d, rotate3d, resetThreeCamera, setPivot } from '../viewer3d/camera3d.js';
+import { pickPointFromClient } from '../viewer3d/picking3d.js';
+import { getUseSvgSymbols, isTerrainVisible, getBasemap } from '../viewer3d/sceneState.js';
+import {
+  setTerrainVisible,
+  invalidateTerrainCache,
+  setBasemap,
+  setBasemapOpacity,
+  refreshTerrainTexture,
+} from '../viewer3d/terrainController.js';
 import { showConfirm } from './confirmModal.js';
 import { escapeHtml } from '../util/text.js';
 import { getOverlayStates, subscribeOverlays } from '../state/overlays.js';

@@ -8,15 +8,9 @@ import * as THREE from 'three';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import {
-  addSceneOverlay,
-  drapeOnTerrain,
-  getThreeCanvasSize,
-  getVisibleTerrainCount,
-  getZExaggeration,
-  isThreeSceneReady,
-  removeSceneOverlay,
-} from './threeScene.js';
+import { addSceneOverlay, drapeOnTerrain, removeSceneOverlay } from './sceneProjection.js';
+import { getThreeCanvasSize, getZExaggeration, isThreeSceneReady } from './sceneState.js';
+import { getVisibleTerrainCount } from './terrainController.js';
 import { requestThreeRender, setLineResolution } from './renderRequest.js';
 
 const COLOR = 0xd81b60;

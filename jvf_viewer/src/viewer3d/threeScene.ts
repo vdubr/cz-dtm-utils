@@ -5,8 +5,8 @@
  * v samostatných modulech (stav `sceneState`, stavba `sceneBuilder`,
  * viditelnost `visibility3d`, kamera `camera3d`, terén `terrainController`,
  * výběr `picking3d`, zvýraznění `highlight3d`, souřadnice `sceneProjection`,
- * značky `sprites3d`, lemy změn `zapisHalo3d`); jejich veřejné funkce tento
- * modul dál vyváží.
+ * značky `sprites3d`, lemy změn `zapisHalo3d`), ostatní části aplikace
+ * importují jejich funkce přímo z nich.
  */
 import * as THREE from 'three';
 import type { ObjektovyTyp } from 'jvf-parser';
@@ -56,51 +56,6 @@ import {
 } from './terrainController.js';
 import { attachOrbitControls, createPivotMarker, updateCamera } from './camera3d.js';
 import { clearThreeHighlight } from './highlight3d.js';
-
-// Veřejné funkce přesunutých částí scény — threeScene.ts zůstává vstupním
-// bodem (R3 zadání rozdeleni-velkych-modulu).
-export {
-  getUseSvgSymbols,
-  isTerrainVisible,
-  getBasemap,
-  getZExaggeration,
-  isThreeSceneReady,
-  getThreeCanvasSize,
-} from './sceneState.js';
-export { refreshThreeVisibility } from './visibility3d.js';
-export {
-  sceneToSjtsk,
-  sjtskToScene,
-  projectSceneToClient,
-  addSceneOverlay,
-  removeSceneOverlay,
-  drapeOnTerrain,
-} from './sceneProjection.js';
-export {
-  setTerrainVisible,
-  setBasemap,
-  refreshTerrainTexture,
-  setBasemapOpacity,
-  invalidateTerrainCache,
-  getVisibleTerrainCount,
-} from './terrainController.js';
-export { walk3d, setPivot, zoom3d, rotate3d, resetThreeCamera } from './camera3d.js';
-export {
-  pickPointFromClient,
-  pickFeatureFromClient,
-  pickFeaturesFromClient,
-  raycastForMeasure,
-  rayPlaneFromClient,
-  type MeasureHit,
-} from './picking3d.js';
-export {
-  clearThreeHighlight,
-  highlightThreeFeature,
-  zoomToThreeExtent,
-  zoomToThreeFeature,
-  getThreeHighlightedRef,
-  getThreeHighlightCount,
-} from './highlight3d.js';
 
 /**
  * Rozšíření `WEBGL_lose_context` plátna — získává se při vzniku scény, dokud

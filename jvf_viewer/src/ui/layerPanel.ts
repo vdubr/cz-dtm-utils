@@ -1,5 +1,7 @@
-import type { DataStyle, JvfVectorLayer } from '../map/jvfLayers.js';
-import { LAYER_COLORS, resolveDataStyle } from '../map/jvfLayers.js';
+import type { DataStyle } from '../style/resolveStyle.js';
+import type { JvfVectorLayer } from '../map/jvfLayers.js';
+import { LAYER_COLORS } from '../map/jvfLayers.js';
+import { resolveDataStyle } from '../style/resolveStyle.js';
 import { resolveLayerKey } from '../state/projects.js';
 import {
   isLayerVisible,

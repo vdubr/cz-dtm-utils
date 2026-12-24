@@ -36,21 +36,18 @@ import { setLevelVisible } from './state/featureFilter.js';
 import type { RecordTags } from './state/recordVisibility.js';
 import { initViewSync } from './view/viewSync.js';
 import { clearProjects } from './state/projects.js';
+import { pickFeatureFromClient, pickFeaturesFromClient } from './viewer3d/picking3d.js';
+import { sjtskToScene, projectSceneToClient } from './viewer3d/sceneProjection.js';
 import {
-  pickFeatureFromClient,
-  pickFeaturesFromClient,
-  sjtskToScene,
-  projectSceneToClient,
   getLineSymbol3dCount,
   getScene3dStats,
-  getThreeHighlightCount,
-  getThreeHighlightedRef,
-  getVisibleTerrainCount,
   loseThreeContextForTest,
   isThreeContextLost,
   requestThreeContextRestore,
   getVisibleRecords3d,
 } from './viewer3d/threeScene.js';
+import { getThreeHighlightCount, getThreeHighlightedRef } from './viewer3d/highlight3d.js';
+import { getVisibleTerrainCount } from './viewer3d/terrainController.js';
 import {
   failNextRebuildOnce,
   getCurrentJvfLayers,

@@ -27,22 +27,6 @@ import { createStyleForGeom, createZapisHaloStyle } from './olStyles.js';
 
 // Barvy obsahových částí (náhradní barva objektů mimo Katalog)
 export { KATALOG_FALLBACK_COLORS as LAYER_COLORS } from 'jvf-parser';
-// Vzhled prvku nezávislý na vykreslování — style/resolveStyle.ts (R5, R3).
-export {
-  MAX_SYMBOL_PX,
-  ZAPIS_HIGHLIGHT_COLORS,
-  resolveStyle,
-  resolveRepresentativeStyle,
-  resolveVariantStyles,
-  resolveDataStyle,
-  resolveStyleForZaznam,
-  type ResolvedStyle,
-  type ResolvedLineStroke,
-  type VariantStyle,
-  type DataStyle,
-} from '../style/resolveStyle.js';
-// Stavba stylů OpenLayers — map/olStyles.ts (R3).
-export { tickWidthPx } from './olStyles.js';
 
 function buildPolygonRings(poly: GmlPolygon): number[][][] {
   const dim = poly.srsDimension > 0 ? poly.srsDimension : 2;
