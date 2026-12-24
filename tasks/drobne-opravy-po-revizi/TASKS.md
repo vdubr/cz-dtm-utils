@@ -21,7 +21,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - `formatLength(999.999)` → „1,000 km"; hranice 999,994 m zůstane v metrech.
   - **Akceptace:** testy hranice obě strany; `CHANGELOG` → Opraveno.
 
-- [ ] **T4 — Parser changelogu: citace, vnoření, kód** — položka 4, R3
+- [x] **T4 — Parser changelogu: citace, vnoření, kód** — položka 4, R3
   - `>` → `<blockquote>` (víceřádková citace = jeden blok), jedna úroveň
     vnořených odrážek → vnořený `<ul>`, uvnitř `` `kódu` `` se `**` nepřevádí.
   - Ověřit vzhled citace a vnořeného seznamu v O aplikaci (dev server, sekce

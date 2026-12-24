@@ -1792,6 +1792,29 @@ html, body {
   color: var(--md-sys-color-on-surface);
 }
 
+.changelog li > ul {
+  margin: 2px 0 4px;
+}
+
+.changelog blockquote {
+  margin: 6px 0 4px;
+  padding: 6px 12px;
+  border-left: 3px solid var(--md-sys-color-outline-variant);
+  border-radius: 0 6px 6px 0;
+  background: var(--md-sys-color-surface-container);
+}
+
+.changelog blockquote p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.changelog blockquote p + p {
+  margin-top: 4px;
+}
+
 .changelog-older {
   margin-top: 16px;
 }

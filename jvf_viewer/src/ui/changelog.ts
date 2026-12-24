@@ -1,6 +1,7 @@
 // Sekce „Historie verzí" z CHANGELOG.md (importovaného při buildu přes `?raw`).
 // Markdown → HTML převádí jednoduchý parser bez závislostí v
-// `util/changelogParse.ts` (nadpisy, odrážky, tučné, kód, odkazy).
+// `util/changelogParse.ts` (nadpisy, odrážky i vnořené, citace, tučné, kód,
+// odkazy).
 //
 // Výstup je vložen do info modalu jako sekce „Historie verzí". Prvních N
 // verzí (default 3) se vykreslí rozbalených, zbytek pod expand toggle.

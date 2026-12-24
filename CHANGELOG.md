@@ -88,6 +88,9 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   český název „Plánované stavební práce infrastruktury" (dřív jen kód).
 - Měření délky těsně pod 1 km (např. 999,999 m) ukáže „1,000 km" místo
   „1 000,00 m" — jednotka se volí až po zaokrouhlení.
+- Historie verzí v O aplikaci: vnořené odrážky se zobrazí jako vnořený
+  seznam (dřív splynuly s nadřazenými), poznámky jako odsazený blok bez
+  znaku „>" a text v `kódu` se už neformátuje.
 
 ### Nevydané — UDM
 > Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý

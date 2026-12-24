@@ -33,22 +33,52 @@ describe('parseChangelog — vzorový markdown', () => {
     expect(versions.some((v) => v.bodyHtml.includes('Úvodní text'))).toBe(false);
   });
 
-  it('sekce ### → <h4>, odrážky → <ul><li>, tučné a kód', () => {
+  it('sekce ### → <h4>, odrážky → <ul><li>, tučné a kód, vnořená odrážka', () => {
     expect(versions[0]!.bodyHtml).toBe(
       [
         '<h4>Přidáno</h4>',
         '<ul>',
         '<li><strong>Nová funkce</strong> s <code>kódem</code></li>',
-        '<li>Pokračování odrážky na dalším řádku</li>',
+        '<li>Pokračování odrážky na dalším řádku',
+        '<ul>',
         '<li>vnořená odrážka</li>',
+        '</ul>',
+        '</li>',
         '</ul>',
       ].join('\n'),
     );
   });
 
-  it('vnořená odrážka se zploští do stejného seznamu', () => {
-    // dnešní chování — viz resume T7: parser vnoření nezná, `  - …` je další <li>
-    expect(versions[0]!.bodyHtml.match(/<ul>/g)).toHaveLength(1);
+  it('vnořená odrážka (jedna úroveň) → vnořený <ul> uvnitř nadřazené <li>', () => {
+    const [v] = parseChangelog(
+      [
+        '## [X]',
+        '- Nadřazená',
+        '  pokračování nadřazené',
+        '  - první vnořená',
+        '    pokračování vnořené',
+        '  - druhá vnořená',
+        '- Další bez vnoření',
+      ].join('\n'),
+    );
+    expect(v!.bodyHtml).toBe(
+      [
+        '<ul>',
+        '<li>Nadřazená pokračování nadřazené',
+        '<ul>',
+        '<li>první vnořená pokračování vnořené</li>',
+        '<li>druhá vnořená</li>',
+        '</ul>',
+        '</li>',
+        '<li>Další bez vnoření</li>',
+        '</ul>',
+      ].join('\n'),
+    );
+  });
+
+  it('odsazená odrážka bez nadřazené položky začne běžný seznam', () => {
+    const [v] = parseChangelog('## [X]\n  - jen odsazená');
+    expect(v!.bodyHtml).toBe('<ul>\n<li>jen odsazená</li>\n</ul>');
   });
 
   it('escapování HTML v textu odrážky; odstavec z více řádků', () => {
@@ -72,10 +102,22 @@ describe('parseChangelog — vzorový markdown', () => {
     expect(parseChangelog('# Changelog\n\njen úvod')).toEqual([]);
   });
 
-  it('citace (>) se vypíše jako odstavec s escapovaným znakem', () => {
-    // dnešní chování — viz resume T7: blockquote parser nezná
-    const [v] = parseChangelog('## [X]\n> Poznámka **UDM**\n> druhý řádek');
-    expect(v!.bodyHtml).toBe('<p>&gt; Poznámka <strong>UDM</strong> &gt; druhý řádek</p>');
+  it('citace (>) z více řádků → jeden <blockquote>, formátování uvnitř', () => {
+    const [v] = parseChangelog('## [X]\n> Poznámka **UDM**\n> druhý `řádek`');
+    expect(v!.bodyHtml).toBe('<blockquote><p>Poznámka <strong>UDM</strong> druhý <code>řádek</code></p></blockquote>');
+  });
+
+  it('prázdný řádek citace (>) dělí odstavce; citace ukončí seznam i odstavec', () => {
+    const [v] = parseChangelog('## [X]\n- bod\n> první\n>\n> druhý\n\nza citací');
+    expect(v!.bodyHtml).toBe(
+      [
+        '<ul>',
+        '<li>bod</li>',
+        '</ul>',
+        '<blockquote><p>první</p><p>druhý</p></blockquote>',
+        '<p>za citací</p>',
+      ].join('\n'),
+    );
   });
 });
 
@@ -87,9 +129,14 @@ describe('formatInline', () => {
     expect(formatInline('**a** a `b`')).toBe('<strong>a</strong> a <code>b</code>');
   });
 
-  it('tučné uvnitř kódu se také převede (pořadí náhrad)', () => {
-    // dnešní chování — viz resume T7
-    expect(formatInline('`**x**`')).toBe('<code><strong>x</strong></code>');
+  it('uvnitř kódu se tučné ani odkaz nepřevádí', () => {
+    expect(formatInline('`**x**`')).toBe('<code>**x**</code>');
+    expect(formatInline('`[a](b)`')).toBe('<code>[a](b)</code>');
+  });
+
+  it('kód uvnitř tučného a odkazu zůstane kódem', () => {
+    expect(formatInline('**Parser (`jvf-parser`) nově**')).toBe('<strong>Parser (<code>jvf-parser</code>) nově</strong>');
+    expect(formatInline('[`a`](u)')).toBe('<a href="u" target="_blank" rel="noopener noreferrer"><code>a</code></a>');
   });
 
   it('uvozovky v URL odkazu se escapují', () => {
@@ -107,6 +154,11 @@ describe('skutečný CHANGELOG.md', () => {
   it('první vydaná verze má tvar [YYYY.M.D] - YYYY-MM-DD', () => {
     const released = versions.find((v) => !/unreleased/i.test(v.heading));
     expect(released?.heading).toMatch(/^\[\d{4}\.[1-9]\d?\.[1-9]\d?(?:-\d+)?\] - \d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('citace se nevypíše jako text se znakem „>"; vnořené odrážky jsou vnořený seznam', () => {
+    for (const v of versions) expect(v.bodyHtml, v.heading).not.toMatch(/<(p|li)>&gt;/);
+    expect(versions.some((v) => /<li>[^\n]*\n<ul>\n/.test(v.bodyHtml))).toBe(true);
   });
 
   it('každá vydaná verze má obsah', () => {
