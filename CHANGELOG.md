@@ -14,6 +14,17 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   aplikace je o 47 % menší (2,98 → 1,58 MB), stahuje se o 18 % méně dat
   (komprimovaně 523 → 427 kB). Když se data verze nepodaří stáhnout,
   aplikace to ohlásí místo prázdné nebo zaseknuté obrazovky.
+- **Rychlejší práce s velkými soubory** (změřeno na ukázce ŽXML s 9 915
+  záznamy) — 3D scéna se kreslí jen po změně (pohyb kamery, filtr,
+  zvýraznění, terén…), v klidu nezatěžuje grafiku ani procesor (dřív se
+  kreslila s každým snímkem obrazovky i bez pohybu) a otáčení je plynulejší (nejpomalejší
+  snímky 25 → 17 ms). Přehled prvků rozbalí skupinu s 5 000 řádky za
+  0,13 s místo 0,4 s (atributy záznamu se sestaví až při jeho rozbalení)
+  a hledání nebrzdí psaní — seznam se zúží po krátké pauze (stisk klávesy
+  0,36 s → 0,01 s). Přidání dalšího projektu nepřestavuje mapové vrstvy už
+  načtených projektů (třetí projekt 0,16 → 0,07 s).
+- Interní: značky výkonu `jvf:*` (`performance.measure`) a měřicí test
+  `e2e/perf.spec.ts` (`PERF=1`, build `VITE_PERF=1`).
 - Interní: kontroly v CI na pull requestech a větvi develop (sestavení,
   testy, lint, klikací testy), připnutá verze Node 24.
 - Interní: sestavené knihovny nejsou v repozitáři — vznikají při instalaci

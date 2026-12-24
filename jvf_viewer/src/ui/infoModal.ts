@@ -356,7 +356,8 @@ ${when(DIALECTS, `
       (JVF: ZPS / TI / DI / GAD / OPL${when(UDM, ', UDM navíc ZPSUDM / DIUDM / OST')}${when(ZXML_ON, `,
       ŽXML ZDT / ZDD / H3D / ODSZ / SKLEP`)}); lze jich zaškrtnout více
       (klik část přidá / odebere, „Vše" výběr zruší), souhrn pak ukazuje
-      vybrané části a počty ve filtru — a hledat v názvu, <code>elementName</code> nebo ID. Řádek
+      vybrané části a počty ve filtru — a hledat v názvu, <code>elementName</code> nebo ID
+      (seznam se zúží po krátké pauze v psaní). Řádek
       <em>Úroveň</em> ukazuje <em>úrovně umístění</em> přítomné v datech
       (LEVEL −3 až +3 z atributů <code>UrovenUmisteniObjektu*</code>, případně
       „bez úrovně") s přepínatelnými chipy — odškrtnuté úrovně se skryjí.

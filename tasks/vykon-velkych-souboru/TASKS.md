@@ -104,7 +104,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     (čas ≤ 1,2× načtení jednoho projektu); odebrání projektu, zoom na
     projekt, filtr podle projektu a kontrola topologie fungují; e2e zelené.
 
-- [ ] **T10 — CHANGELOG a O aplikaci** — README §C (pravidlo `CLAUDE.md`)
+- [x] **T10 — CHANGELOG a O aplikaci** — README §C (pravidlo `CLAUDE.md`)
   - `CHANGELOG.md` `[Unreleased]` → `Změněno`: zrychlení s čísly z měření.
   - `jvf_viewer/src/ui/infoModal.ts`: ověřit a případně upravit texty.
   - **Závislosti:** poslední provedený z T2–T9.
