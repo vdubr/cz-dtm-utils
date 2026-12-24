@@ -79,7 +79,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
   - **Akceptace:** společná; `grep -rn "map/jvfLayers" jvf_viewer/src/viewer3d`
     nevrátí nic; `style/resolveStyle.ts` neimportuje nic z `ol`.
 
-- [ ] **T9 — `map/olStyles.ts`** — R6
+- [x] **T9 — `map/olStyles.ts`** — R6
   - Stavba stylů OpenLayers ven z `jvfLayers.ts`.
   - **Závislosti:** T8.
   - **Akceptace:** společná; `npx playwright test e2e/line-symbols.spec.ts`

@@ -2,7 +2,7 @@
  * Výpočty stylů 2D mapy — převody velikostí z Katalogu (mm na papíře při
  * referenčním měřítku) na metry v terénu a pixely obrazovky, měřítko bodových
  * SVG značek. Čistá aritmetika bez OpenLayers a DOM (unit testy v
- * `styleMath.test.ts`); používá `jvfLayers.ts`.
+ * `styleMath.test.ts`); používají `olStyles.ts` a `jvfLayers.ts`.
  */
 
 /**
