@@ -280,6 +280,14 @@ projekt 1,1×.
 - Stisk klávesy se měří s rozbalenou největší skupinou a znakem z jejího
   názvu (skupina zůstane celá) — nejhorší běžný případ.
 
+**Před / po (R7, stejná metodika, medián ze tří):**
+
+| Úkol | Hodnota | Před | Po | Zlepšení |
+|---|---|---|---|---|
+| T5 | 3D v klidu, snímky za 5 s | 224 | **0** (0 / 0 / 0) | 100 % |
+| T5 | (vedlejší) p95 snímku při otáčení | 25,4 ms | 17,1 ms | 33 % |
+| T6 | brána po T5: draw calls / p95 otáčení | — | 10 196 / **17,1 ms** | práh 33 ms nepřekročen → T6 přeskočen |
+
 **Rozhodnutí:** dělat T5, T7, T9; T6 se po T5 změří znovu (R6), T2, T3,
 T4 a T8 se přeskakují. Prahy nejsou zjevně mimo — aplikace se na tomto
 stroji chová plynule, měření potvrzuje jen to, co je zbytečná práce

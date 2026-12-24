@@ -59,7 +59,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     a celá sada zelené; ručně: zoom plynule mění velikost značek
     a čárkování jako dřív.
 
-- [ ] **T5 — 3D vykreslovat jen při změně** — README §B, práh R6 ř. 4
+- [x] **T5 — 3D vykreslovat jen při změně** — README §B, práh R6 ř. 4
   - `requestRender()` + příznak ve smyčce (`threeScene.ts:1083-1086`);
     volat ze všech míst, která mění scénu nebo kameru.
   - **Závislosti:** T1 (práh překročen).
@@ -67,7 +67,9 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     posun, zoom, animace přiblížení, zvýraznění, zapnutí terénu a podkladu,
     měření ve 3D i dotaz na parcelu se překreslují hned (ručně + e2e zelené).
 
-- [ ] **T6 — Slučování 3D geometrie po vrstvách** — README §B, práh R6 ř. 5
+- [-] **T6 — Slučování 3D geometrie po vrstvách** — README §B, práh R6 ř. 5
+  - **Přeskočeno (měření po T5):** draw calls 10 196 (> 3 000), ale p95 snímku
+    při otáčení 17,1 ms (práh > 33 ms) — obě podmínky musí platit zároveň.
   - **Závislosti:** T1 a T5; měřit znovu po T5 — dělat jen pokud práh trvá.
   - **Akceptace:** draw calls na snímek klesnou aspoň 5×; výběr prvku,
     zvýraznění, filtry, viditelnost vrstev, změnové věty a měření ve 3D

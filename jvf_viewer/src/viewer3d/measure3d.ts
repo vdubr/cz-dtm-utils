@@ -30,6 +30,7 @@ import {
   sjtskToScene,
 } from './threeScene.js';
 import { isQuickClick } from './quickClick.js';
+import { requestThreeRender, setLineResolution } from './renderRequest.js';
 import {
   dedupeConsecutive,
   isClosedRing,
@@ -247,6 +248,7 @@ function liveCoords(): Coord[] {
 function rebuild(): void {
   if (!group) return;
   disposeGroup();
+  requestThreeRender();
   textures();
   labelSpecs = [];
   const coords = liveCoords();
@@ -366,7 +368,7 @@ function frame(): void {
     positionLabels();
   }
   const size = getThreeCanvasSize();
-  if (size) for (const m of lineMaterials) m.resolution.set(size.width, size.height);
+  if (size) setLineResolution(lineMaterials, size);
 }
 
 // ── Vstup ─────────────────────────────────────────────────────────────────────

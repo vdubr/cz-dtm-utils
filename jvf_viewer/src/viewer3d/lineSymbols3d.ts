@@ -16,6 +16,7 @@ import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import type { ResolvedStyle } from '../map/jvfLayers.js';
 import { LINE_SYMBOLS, type LineSymbolMetrics } from '../map/lineSymbols.generated.js';
 import { fetchSymbolSvg } from '../util/symbols.js';
+import { requestThreeRender } from './renderRequest.js';
 
 /** Metry terénu na 1 mm papíru (1 : 500). */
 const MM_TO_M = 0.5;
@@ -183,6 +184,7 @@ export function addRepeatSymbols3d(line: THREE.Object3D, s: ResolvedStyle, pts: 
       g.scale.setScalar(tpl.scale);
       g.add(tpl.group.clone());
     }
+    requestThreeRender();
   });
 }
 
@@ -247,5 +249,6 @@ export function addLineSymbols3d(line: THREE.Object3D, s: ResolvedStyle, pts: nu
   void loadTemplate(file, m).then((template) => {
     if (!template) return;
     for (const g of groups) g.add(template.clone());
+    requestThreeRender();
   });
 }

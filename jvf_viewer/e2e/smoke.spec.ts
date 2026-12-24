@@ -968,6 +968,32 @@ test.describe('Přepínání 2D / 3D', () => {
       return s.area === full && s.canvas === full;
     }).toBe(true);
   });
+
+  test('3D se kreslí jen po změně: v klidu stojí, pohyb kamery i skrytí vrstvy překreslí', async ({ page }) => {
+    await loadSample(page);
+    await page.locator('#btn-3d').click();
+    await expect(page.locator('#three-canvas')).toBeVisible();
+    const frames = () => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: { scene3dStats: () => { frames: number } | null } }).__jvfDebug.scene3dStats()?.frames ?? -1);
+    await expect.poll(frames).toBeGreaterThan(0);
+    await page.waitForTimeout(800); // dojedou načítané textury a značky
+
+    // V klidu (bez vstupu) se nekreslí — dřív každý snímek (~60 / s).
+    const idle = await frames();
+    await page.waitForTimeout(1000);
+    expect(await frames()).toBe(idle);
+
+    // Pohyb kamery (zoom tlačítkem) → aspoň jeden nový snímek.
+    await page.locator('[data-nav="zoom-in"]').click();
+    await expect.poll(frames).toBeGreaterThan(idle);
+
+    // Skrytí vrstvy v panelu vrstev → překreslení.
+    const afterZoom = await frames();
+    const item = page.locator('#jvf-layers-list .layer-item').first();
+    await item.click();
+    await expect(item).toHaveClass(/inactive/);
+    await expect.poll(frames).toBeGreaterThan(afterZoom);
+  });
 });
 
 test.describe('Modály a ovládání', () => {

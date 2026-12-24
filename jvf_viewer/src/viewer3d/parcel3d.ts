@@ -17,6 +17,7 @@ import {
   isThreeSceneReady,
   removeSceneOverlay,
 } from './threeScene.js';
+import { requestThreeRender, setLineResolution } from './renderRequest.js';
 
 const COLOR = 0xd81b60;
 /** Krok zjemnění hran (m) a strop počtu bodů obrysu. */
@@ -75,6 +76,7 @@ function terrainKey(): string {
 function build(): void {
   if (!group) return;
   disposeGroup();
+  requestThreeRender();
   const step = Math.max(STEP_M, rings.reduce((s, r) => s + perimeter(r), 0) / MAX_POINTS);
   for (const ring of rings) {
     const pts = drapeOnTerrain(densify(ring, step), fallbackZ);
@@ -98,7 +100,7 @@ function frame(): void {
   addSceneOverlay(group); // po znovunačtení scény do nové
   if (getZExaggeration() !== builtExag || terrainKey() !== builtTerrainKey) build();
   const size = getThreeCanvasSize();
-  if (size) for (const m of materials) m.resolution.set(size.width, size.height);
+  if (size) setLineResolution(materials, size);
 }
 
 /**

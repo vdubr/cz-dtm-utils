@@ -45,6 +45,7 @@ import { getOverlayStates } from '../state/overlays.js';
 import { trackMapMove } from '../analytics.js';
 import { SVG_BASE } from '../util/symbols.js';
 import { timed } from '../util/perf.js';
+import { requestThreeRender, takeThreeRenderRequest } from './renderRequest.js';
 
 // Tag for scene objects that can be rebuilt/toggled (excludes lights, grid, etc.)
 const DATA_TAG = 'jvfData';
@@ -131,6 +132,7 @@ function zapisHaloPointMaterial(zapis: ChangesetZapisType): THREE.PointsMaterial
 /** Tloušťka lemu v px závisí na velikosti plátna — po změně velikosti. */
 function updateZapisHaloResolution(width: number, height: number): void {
   for (const m of zapisHaloLineMaterials.values()) m.resolution.set(width, height);
+  requestThreeRender();
 }
 
 /** Přidá objektu (linie, obrys, bod, symbol) lem v barvě typu změny. */
@@ -442,6 +444,7 @@ function getSvgTexture(svgFile: string): THREE.Texture {
     }
     // Strop velikosti na obrazovce i bez pohybu kamery.
     if (state) updateSpriteVisibility(state.spriteObjects, state.camera, state.renderer.domElement.clientHeight);
+    requestThreeRender(); // načtená textura značky
   };
   img.src = SVG_BASE + svgFile;
   svgTextureCache.set(svgFile, tex);
@@ -481,6 +484,7 @@ export function setThreeBackground(color: string): void {
     (state.grid.material as THREE.Material).dispose();
     state.grid = createGrid(color);
     state.scene.add(state.grid);
+    requestThreeRender();
     // Překryvy: pozadí motivu pod nimi (bez podkladu) a varianty vrstev
     // pro tmavý motiv (bílý katastr) → přeskládat texturu.
     if (overlayTextureLayers().length > 0) {
@@ -522,6 +526,8 @@ function updateCamera(camera: THREE.PerspectiveCamera, orbit: OrbitState): void 
     spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
   camera.position.set(x, y, z);
   camera.lookAt(center);
+  // Každý pohyb kamery (otáčení, posun, zoom, animace přiblížení) projde tudy.
+  requestThreeRender();
   // Sync pivot marker
   if (state) {
     state.pivotMarker.position.copy(center);
@@ -1140,11 +1146,14 @@ export function initThreeScene(
 
   let animFrameId: number | null = null;
 
+  // Kreslí se jen po změně (`requestThreeRender`, viewer3d/renderRequest.ts) —
+  // v klidu scéna nezatěžuje GPU ani CPU; smyčka jen zkontroluje příznak.
   function animate(): void {
     animFrameId = requestAnimationFrame(animate);
-    renderer.render(scene, camera);
+    if (takeThreeRenderRequest()) renderer.render(scene, camera);
   }
 
+  requestThreeRender();
   animate();
 
   // Ztráta WebGL kontextu (R9): `preventDefault` je nutný, jinak ho prohlížeč
@@ -1162,6 +1171,7 @@ export function initThreeScene(
   }, { signal: controlsAbort.signal });
   canvas.addEventListener('webglcontextrestored', () => {
     if (state) state.contextLost = false;
+    requestThreeRender();
     if (animFrameId === null) animate();
     for (const listener of contextRestoredListeners) listener();
   }, { signal: controlsAbort.signal });
@@ -1242,6 +1252,7 @@ export function rebuildSceneGeometry(zExaggeration: number): void {
   for (const mesh of state.terrainMeshes) {
     updateTerrainZExaggeration(mesh, zExaggeration);
   }
+  requestThreeRender();
 }
 
 /**
@@ -1271,6 +1282,7 @@ export function refreshThreeVisibility(scope?: { layerKey?: string }): void {
       if (child.userData[ZAPIS_HALO_TAG] === true) child.visible = show;
     }
   });
+  requestThreeRender();
 }
 
 export function disposeThreeScene(): void {
@@ -1316,6 +1328,7 @@ export async function setTerrainVisible(visible: boolean): Promise<void> {
     await ensureTerrainLoaded();
   } else {
     for (const mesh of state.terrainMeshes) mesh.visible = false;
+    requestThreeRender();
   }
 }
 
@@ -1329,6 +1342,7 @@ function ensureTerrainLoaded(): Promise<void> {
   if (!state || state.terrainBboxes.length === 0) return Promise.resolve();
   if (state.terrainMeshes.length > 0) {
     for (const mesh of state.terrainMeshes) mesh.visible = true;
+    requestThreeRender();
     return Promise.resolve();
   }
   const gen = sceneGeneration;
@@ -1376,6 +1390,7 @@ async function loadTerrainForScene(gen: number): Promise<void> {
     }
   }
   state.terrainMeshes = meshes;
+  requestThreeRender();
   // Selhaly-li VŠECHNY dlaždice, propaguj chybu — toggle3d ukáže alert a
   // odškrtne checkbox. Uspěla-li aspoň jedna, jen zaloguj ty neúspěšné.
   if (meshes.length === 0) {
@@ -1426,6 +1441,7 @@ async function applyCurrentBasemap(): Promise<void> {
       removeBasemapFromTerrain(mesh); // odebere i podrobný výřez
       detailKeys.delete(mesh);
     }
+    requestThreeRender();
     return;
   }
   const request = {
@@ -1447,6 +1463,7 @@ async function applyCurrentBasemap(): Promise<void> {
         return;
       }
       applyBasemapToTerrain(mesh, texture, opacity);
+      requestThreeRender();
     })
   );
   // Podrobný výřez kolem pohledu podle nového podkladu / překryvů.
@@ -1501,6 +1518,7 @@ function clearTerrainDetail(mesh: THREE.Group): void {
   if (detailKeys.has(mesh)) {
     setTerrainDetail(mesh, null, null, 1);
     detailKeys.delete(mesh);
+    requestThreeRender();
   }
 }
 
@@ -1554,6 +1572,7 @@ async function updateTerrainDetail(): Promise<void> {
     }
     setTerrainDetail(mesh, texture, patch, opacity);
     detailKeys.set(mesh, key);
+    requestThreeRender();
   }));
 }
 
@@ -1572,6 +1591,7 @@ export function setBasemapOpacity(value: number): void {
   for (const mesh of state.terrainMeshes) {
     setBasemapOpacityOnTerrain(mesh, basemapOpacity);
   }
+  requestThreeRender();
 }
 
 /**
@@ -1587,6 +1607,7 @@ export function invalidateTerrainCache(): void {
     disposeTerrainMesh(mesh);
   }
   state.terrainMeshes = [];
+  requestThreeRender();
 }
 
 // Walk-through: posune orbit.center (a tedy i kameru) podél horizontálního
@@ -1639,6 +1660,7 @@ export function setPivot(worldX: number, worldY: number, worldZ: number): void {
   state.pivotMarker.position.copy(orbit.center);
   const s = orbit.spherical.radius * 0.015;
   state.pivotMarker.scale.setScalar(s);
+  requestThreeRender();
 }
 
 /**
@@ -1848,6 +1870,7 @@ export function clearThreeHighlight(): void {
     if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
     else mat?.dispose();
   }
+  if (toRemove.length > 0) requestThreeRender();
 }
 
 /**
@@ -1927,6 +1950,7 @@ export function highlightThreeFeature(elementName: string, objectId: string): vo
     marker.renderOrder = 10000;
     state.scene.add(marker);
   }
+  requestThreeRender();
 }
 
 /**
@@ -2176,10 +2200,15 @@ export function rayPlaneFromClient(clientX: number, clientY: number, sceneY: num
 
 /** Přidá / odebere pomocný objekt (měření) do aktuální scény. */
 export function addSceneOverlay(obj: THREE.Object3D): void {
-  if (state && obj.parent !== state.scene) state.scene.add(obj);
+  if (state && obj.parent !== state.scene) {
+    state.scene.add(obj);
+    requestThreeRender();
+  }
 }
 export function removeSceneOverlay(obj: THREE.Object3D): void {
-  obj.parent?.remove(obj);
+  if (!obj.parent) return;
+  obj.parent.remove(obj);
+  requestThreeRender();
 }
 
 /**
