@@ -118,7 +118,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
   - **Akceptace:** společná; `threeScene.ts`, `jvfLayers.ts`
     a `featuresPanel.ts` nevyvážejí nic, co samy nedefinují.
 
-- [ ] **T15 — Dokumentace struktury** — R9
+- [x] **T15 — Dokumentace struktury** — R9
   - Aktualizovat strom `jvf_viewer/` v `CLAUDE.md`.
   - **Závislosti:** poslední provedený z T7–T14.
   - **Akceptace:** `CLAUDE.md` uvádí nové složky `style/` a `app/` a nové

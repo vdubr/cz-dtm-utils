@@ -171,7 +171,34 @@ cz-dtm-utils/              # npm workspaces monorepo
 │       ├── dxf/document.ts      # zápis DXF nad šablonou (handly, tabulky, bloky)
 │       └── generated/           # templates.ts (ezdxf), symbols.ts (knihovna ČKZ)
 └── jvf_viewer/          # Vite/OpenLayers viewer (jvf-viewer)
-    ├── src/map/jvfLayers.ts   # Renderování geometrií do OL vrstev
+    ├── src/main.ts            # vstupní bod: mapa, propojení modulů, ladicí __jvfDebug
+    ├── src/app/               # propojení aplikace (importuje jen main.ts)
+    │   ├── projectsController.ts  # projekty → 2D vrstvy, panely, 3D (rebuildAll, onJvfLoaded)
+    │   ├── pickInteraction.ts     # najetí a klik na prvky ve 2D i 3D, karta prvků
+    │   └── headerActions.ts       # tlačítka hlavičky (kontrola, Přehled prvků, export CAD)
+    ├── src/state/             # sdílený stav (projekty, filtry, viditelnost, výběr, režim)
+    ├── src/style/             # vzhled prvku nezávislý na vykreslování (2D i 3D)
+    │   ├── resolveStyle.ts        # ResolvedStyle, MAX_SYMBOL_PX, barvy změn
+    │   ├── dialectStyle.ts        # vzhled dialektu / Katalogu z resolveLook (jvf-parser)
+    │   └── lineSymbols.generated.ts  # metriky značek v linii (scripts/viewer)
+    ├── src/map/               # 2D (OpenLayers)
+    │   ├── jvfLayers.ts           # vrstvy a prvky JVF, findFeature
+    │   └── olStyles.ts            # styly OL (značky, čárkování, příčky, lemy změn)
+    ├── src/viewer3d/          # 3D (three.js)
+    │   ├── threeScene.ts          # životní cyklus scény, pozadí, ladicí statistiky
+    │   ├── sceneState.ts          # stav scény a předvolby (getSceneState)
+    │   ├── sceneBuilder.ts        # stavba objektů scény z dat
+    │   ├── visibility3d.ts        # viditelnost objektů (refreshThreeVisibility)
+    │   ├── camera3d.ts            # kamera, ovládání, navigace, animace
+    │   ├── terrainController.ts   # terén, podklad, podrobná textura
+    │   ├── picking3d.ts           # výběr paprskem, paprsky pro měření
+    │   ├── highlight3d.ts         # zvýraznění a přiblížení na prvek
+    │   ├── sceneProjection.ts     # S-JTSK ↔ scéna, promítnutí, přehoz na terén
+    │   ├── sprites3d.ts           # SVG značky bodů (sprity)
+    │   └── zapisHalo3d.ts         # lemy změnových vět
+    ├── src/view/              # propisování stavu do 2D i 3D (viewSync, highlight)
+    ├── src/ui/                # panely a ovládání (Přehled prvků: featuresPanel,
+    │                          #   featureList, featureFilterChips, featureRecordDetail)
     ├── src/**/*.test.ts       # unit testy čisté logiky (Vitest, vedle kódu)
     ├── src/testing/dtm.ts     # pomocníci testů (záznam, typ, soubor bez parseru)
     └── e2e/                   # Playwright (klikací testy)
@@ -265,8 +292,8 @@ sekund; potřebuje sestavené knihovny). `jvf_viewer/vitest.config.ts` má
 Stavové moduly jsou singletony → každý test začíná `reset*()` /
 `clearProjects()` v `beforeEach`. Co potřebuje DOM, OpenLayers mapu nebo
 three.js scénu, testuje e2e (`npm run test:e2e -w jvf-viewer`).
-- **Novou čistou logiku psát mimo moduly s DOM** (`ui/*`, `jvfLayers.ts`,
-  `threeScene.ts` sahají na DOM / scénu) — do `state/`, `util/` nebo
+- **Novou čistou logiku psát mimo moduly s DOM** (`ui/*`, `app/*`, `map/*`,
+  `viewer3d/*` sahají na DOM / mapu / scénu) — do `state/`, `util/` nebo
   samostatného modulu bez vedlejších efektů při načtení (vzor
   `map/styleMath.ts`, `state/featureListLogic.ts`, `viewer3d/sceneCoords.ts`,
   `util/changelogParse.ts`) — a přidat k ní `*.test.ts`.
