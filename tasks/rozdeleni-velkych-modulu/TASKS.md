@@ -43,7 +43,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
   - **Akceptace:** společná; e2e testy filtrů (kontrola přes
     `__jvfDebug.visibleRecords3d`) zelené.
 
-- [ ] **T4 — `viewer3d/sceneBuilder.ts`** — R6
+- [x] **T4 — `viewer3d/sceneBuilder.ts`** — R6
   - `buildSceneObjects` s pomocnými funkcemi, `clearSceneObjects`,
     `collectGeomCoords`, `computeObjektyBbox`.
   - **Závislosti:** T2, T3.
