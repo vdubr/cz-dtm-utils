@@ -1,5 +1,7 @@
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aboutPage } from './aboutPage';
 import { APP_MODE_IDS, normalizeAppModeId, type AppModeId } from './src/state/appModeIds';
@@ -17,6 +19,47 @@ const analyticsPage: Plugin = {
   name: 'analytics-page-rewrite',
   configureServer: (server) => void server.middlewares.use(analyticsRewrite),
   configurePreviewServer: (server) => void server.middlewares.use(analyticsRewrite),
+};
+
+/**
+ * Ukázkové soubory nabízené ve vieweru (`/fixtures/<název>`) mají jediný
+ * zdroj v `jvf_parser/samples/<verze>/` — čtou je testy parseru a zapisuje do
+ * nich generátor `scripts/zxml/samplegen.py`. Do `public/fixtures/` se
+ * kopírují při startu dev serveru i při buildu (jen chybějící nebo změněné)
+ * a v gitu tam nejsou (`.gitignore`). Hook `configResolved`, ne `buildStart`:
+ * dev server si seznam souborů v `public/` načte dřív, než zavolá
+ * `buildStart`, a později přidané soubory by neservíroval. Ostatní soubory
+ * v `public/fixtures/` (`test_*.xml` pro testy, `zxml_ukazkova_data.xml`)
+ * jinde nejsou a zůstávají trackované. Změna ukázky v `samples/` se ve
+ * vieweru projeví po restartu dev serveru.
+ */
+const SAMPLES_DIR = fileURLToPath(new URL('../jvf_parser/samples/', import.meta.url));
+const FIXTURES_DIR = fileURLToPath(new URL('./public/fixtures/', import.meta.url));
+/** Název souboru → složka verze v `jvf_parser/samples/`. */
+const SAMPLE_FIXTURES: Record<string, string> = {
+  'ukazka_ZPS.xml': '1.4.3',
+  'ukazka_DI.xml': '1.4.3',
+  'ukazka_KI.xml': '1.4.3',
+  'ukazka_OPL.xml': '1.4.3',
+  'UDM_ukazka-1.xml': 'udm-2.1.1',
+  'udm_minimal.xml': 'udm-2.1.1',
+  'udm_pontonovy_most.xml': 'udm-2.1.1',
+  'zxml_minimal.xml': 'zxml-1.5.1.6',
+  'zxml_nadrazi.xml': 'zxml-1.5.1.6',
+  'zxml_vzornik.xml': 'zxml-1.5.1.6',
+  'zxml-prvky-sz.xml': 'zxml-1.4.2.1',
+};
+const copySamples: Plugin = {
+  name: 'copy-samples',
+  configResolved() {
+    mkdirSync(FIXTURES_DIR, { recursive: true });
+    for (const [name, version] of Object.entries(SAMPLE_FIXTURES)) {
+      const data = readFileSync(join(SAMPLES_DIR, version, name));
+      const target = join(FIXTURES_DIR, name);
+      if (existsSync(target) && readFileSync(target).equals(data)) continue;
+      writeFileSync(target, data);
+    }
+  },
 };
 
 const commitHash = execSync('git rev-parse --short HEAD').toString().trim();
@@ -67,7 +110,7 @@ export default defineConfig({
     include: ['ol', 'proj4', 'three'],
     exclude: ['jvf-parser', 'jvf-cad', 'geotiff'],
   },
-  plugins: [analyticsPage, aboutPage(define)],
+  plugins: [copySamples, analyticsPage, aboutPage(define)],
   build: {
     target: 'es2022',
     sourcemap: true,

@@ -82,7 +82,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `npm run check:generated` a `npm run build:app-themes` dávají stejný
     výstup jako předtím.
 
-- [ ] **T8 — Ukázkové soubory jen jednou** — README §E, R7
+- [x] **T8 — Ukázkové soubory jen jednou** — README §E, R7
   - Plugin `copySamples` ve `jvf_viewer/vite.config.ts`, odstranění 11
     zdvojených souborů z gitu (`git rm --cached`), `.gitignore`.
   - **Závislosti:** žádné (stejný soubor `vite.config.ts` jako T5 — dělat po něm).
