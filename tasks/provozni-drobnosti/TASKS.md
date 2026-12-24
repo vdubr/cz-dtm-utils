@@ -18,7 +18,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `curl` (README, Verifikace bod 3) zapsaná v resume jako „ověřit po
     nasazení" včetně přesných příkazů.
 
-- [ ] **T2 — Proxy terénu bez `Access-Control-Allow-Origin: *`** — README §B, R2
+- [x] **T2 — Proxy terénu bez `Access-Control-Allow-Origin: *`** — README §B, R2
   - `api/dmr5g.ts`: odstranit pět hlaviček CORS, opravit úvodní komentář.
   - **Závislosti:** žádné.
   - **Akceptace:** `grep -c "Access-Control" api/dmr5g.ts` → 0; ve vieweru

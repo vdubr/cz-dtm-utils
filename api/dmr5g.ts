@@ -1,8 +1,12 @@
 /**
- * Vercel serverless proxy pro ČÚZK DMR5G (Digitální model reliéfu 5. generace).
+ * Vercel edge proxy pro ČÚZK DMR5G (Digitální model reliéfu 5. generace).
  *
- * Prohlížeč nemůže přímo volat ags.cuzk.cz kvůli CORS. Tento edge endpoint
- * přeposílá požadavek a přidá `Access-Control-Allow-Origin: *`.
+ * Prohlížeč nemůže číst odpověď ags.cuzk.cz přímo (CORS). Viewer proto volá
+ * tento endpoint na vlastním původu (relativní `/api/dmr5g`, viz
+ * `jvf_viewer/src/viewer3d/terrain.ts`) a ten požadavek přepošle ČÚZK.
+ * Hlavičky CORS (povolení cizích původů) záměrně nevrací — cizí weby nemají
+ * proxy z prohlížeče používat. Při `vite dev` obsluhuje stejnou cestu proxy ve
+ * `jvf_viewer/vite.config.ts`.
  *
  * Query parametry:
  *   - bbox:  "minX,minY,maxX,maxY" v EPSG:5514 (S-JTSK Křovák EastNorth)
@@ -18,10 +22,7 @@ export default async function handler(req: Request): Promise<Response> {
   const size = url.searchParams.get('size');
 
   if (!bbox || !size) {
-    return new Response('Missing bbox/size query params', {
-      status: 400,
-      headers: { 'Access-Control-Allow-Origin': '*' },
-    });
+    return new Response('Missing bbox/size query params', { status: 400 });
   }
 
   // Základní validace formátu (4 čísla oddělené čárkou)
@@ -31,10 +32,7 @@ export default async function handler(req: Request): Promise<Response> {
     bboxParts.length !== 4 || bboxParts.some((n) => !Number.isFinite(n)) ||
     sizeParts.length !== 2 || sizeParts.some((n) => !Number.isFinite(n) || n <= 0 || n > 2048)
   ) {
-    return new Response('Invalid bbox or size', {
-      status: 400,
-      headers: { 'Access-Control-Allow-Origin': '*' },
-    });
+    return new Response('Invalid bbox or size', { status: 400 });
   }
 
   const params = new URLSearchParams({
@@ -53,23 +51,16 @@ export default async function handler(req: Request): Promise<Response> {
   try {
     const resp = await fetch(upstream);
     if (!resp.ok) {
-      return new Response(`Upstream error: ${resp.status}`, {
-        status: 502,
-        headers: { 'Access-Control-Allow-Origin': '*' },
-      });
+      return new Response(`Upstream error: ${resp.status}`, { status: 502 });
     }
     return new Response(resp.body, {
       status: 200,
       headers: {
         'Content-Type': 'image/tiff',
         'Cache-Control': 'public, max-age=86400, s-maxage=604800',
-        'Access-Control-Allow-Origin': '*',
       },
     });
   } catch (err) {
-    return new Response(`Fetch failed: ${(err as Error).message}`, {
-      status: 502,
-      headers: { 'Access-Control-Allow-Origin': '*' },
-    });
+    return new Response(`Fetch failed: ${(err as Error).message}`, { status: 502 });
   }
 }
