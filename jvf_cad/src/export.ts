@@ -17,7 +17,6 @@
  */
 import {
   endConnectors,
-  getStyleTable,
   katalogLookToAppearance,
   offsetPolyline,
   pointsAlongLine,
@@ -29,7 +28,15 @@ import {
   type ResolvedLook,
   type StyleTable,
 } from 'jvf-parser';
-import type { Geometry, GmlPolygon, JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
+import {
+  dialectOf,
+  type DialectId,
+  type Geometry,
+  type GmlPolygon,
+  type JvfDtm,
+  type ObjektovyTyp,
+  type ZaznamObjektu,
+} from 'jvf-dtm-types';
 import { DxfDocument, type DxfVersion, type EntityStyle, type Vertex2 } from './dxf/document.js';
 import { CAD_SYMBOLS, blockNameFor, symbolColorFor, type CadSymbolPrimitive } from './symbols.js';
 import { textHeightFor, isTextObject } from './text.js';
@@ -76,7 +83,10 @@ function lineweight(widthMm: number | undefined): number {
   return LINEWEIGHTS.reduce((best, v) => (Math.abs(v - target) < Math.abs(best - target) ? v : best), 25);
 }
 
-/** Název typu čáry z čárkování (mm papíru), např. `UDM_3-0p5-0p2-0p5` (Katalog DTM ČR `DTM_…`). */
+/** Prefix názvu typu čáry podle dialektu souboru (čisté JVF = Katalog DTM ČR). */
+const LINETYPE_PREFIX: Record<DialectId | 'jvf', string> = { udm: 'UDM_', zxml: 'ZXML_', jvf: 'DTM_' };
+
+/** Název typu čáry z čárkování (mm papíru), např. `UDM_3-0p5-0p2-0p5` (ŽXML `ZXML_…`, čisté JVF `DTM_…`). */
 function linetypeName(dashMm: readonly number[], prefix: string): string {
   return prefix + dashMm.map((d) => String(d).replace('.', 'p')).join('-');
 }
@@ -152,14 +162,14 @@ export function exportDxf(dtm: JvfDtm, options: ExportDxfOptions = {}): ExportDx
     toAppearance(resolveRepresentativeLook(dtm.verze, ot, lookOpts));
   const appearance = (ot: ObjektovyTyp, zaznam: ZaznamObjektu): Appearance | undefined =>
     toAppearance(resolveLook(dtm.verze, ot, zaznam, lookOpts));
-  // Prefix typu čáry: soubor s tabulkou stylů (dialekt / zadaná) `UDM_`, jinak `DTM_`.
-  const styles = options.styles ?? getStyleTable(dtm.verze);
+  // Prefix typu čáry podle dialektu souboru: UDM `UDM_`, ŽXML `ZXML_`, čisté JVF `DTM_`.
+  const linetypePrefix = LINETYPE_PREFIX[dialectOf(dtm.verze)?.id ?? 'jvf'];
   let entities = 0;
   let skipped = 0;
 
   const ensureLinetype = (dashMm: readonly number[] | undefined): string | undefined => {
     if (!dashMm?.length) return undefined;
-    const name = linetypeName(dashMm, styles ? 'UDM_' : 'DTM_');
+    const name = linetypeName(dashMm, linetypePrefix);
     if (!doc.hasLinetype(name)) {
       doc.addLinetype(name, `${dashMm.join(' ')} mm (1:500)`, dashMm.map((d) => d * MM_TO_M));
     }

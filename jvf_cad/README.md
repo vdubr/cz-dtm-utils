@@ -25,6 +25,9 @@ const { dxf } = exportDxf(await parseJvfDtmWithData(xml), { version: 'R2013' });
 - **Hladiny** podle objektových typů (`ZPS_HraniceBudovy`, `ZPSUDM_Strom`, …;
   mazané záznamy `…_DEL` jen s `includeDeleted`), barva / tloušťka / typ čáry
   hladiny dle vzhledu objektu; vzhled podle hodnot číselníků jako přepis entity.
+- **Typy čar** z čárkování (mm papíru při 1:500) s prefixem podle dialektu
+  souboru: `DTM_…` čisté JVF, `UDM_…` UDM, `ZXML_…` ŽXML (např.
+  `ZXML_10-3-1-3`; desetinná tečka jako `p`).
 - **Linie** → LWPOLYLINE (konstantní výška) nebo 3D POLYLINE, **plochy** →
   uzavřené obvody; plochy Katalogu DTM ČR navíc plná výplň (HATCH pod obrysy,
   bílá výplň = papír se vynechá; UDM a ŽXML plochy nevyplňují), **body** →

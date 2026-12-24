@@ -51,7 +51,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** `--repeat-each=20` pro oba případy (prvek, nález) 40/40;
     test nijak neoslaben.
 
-- [ ] **T9 — Prefix typů čar v DXF podle dialektu** — položka 10, R4
+- [x] **T9 — Prefix typů čar v DXF podle dialektu** — položka 10, R4
   - `ZXML_` / `UDM_` / `DTM_`; otisky DXF před/po (UDM a JVF shodné).
   - **Akceptace:** test v `jvf_cad/tests`; `CHANGELOG` → Opraveno.
 
