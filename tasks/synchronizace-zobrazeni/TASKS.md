@@ -43,7 +43,7 @@ Vitest ve vieweru neexistují, zadání **nespouštět** a nahlásit.
     skrytá ve 2D zůstane skrytá po přepnutí do 3D a po přestavbě scény
     (změna převýšení); po načtení nového souboru jsou všechny vrstvy vidět.
 
-- [ ] **T4 — `view/viewSync.ts`: jediný odběr kvůli zobrazení** — README §C, R1/R2/R9
+- [x] **T4 — `view/viewSync.ts`: jediný odběr kvůli zobrazení** — README §C, R1/R2/R9
   - Přesun odběrů z `main.ts`, `featuresPanel.ts`, `changesetToggle.ts`;
     přichytávání měření; pravidlo ESLintu pro `view/**`.
   - **Závislosti:** T3.

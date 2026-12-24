@@ -2025,15 +2025,15 @@ export function getThreeHighlightCount(): number | null {
 }
 
 /**
- * Viditelné záznamy ve 3D scéně: klíč `vrstva::id` → atributy záznamu
+ * Viditelné záznamy ve 3D scéně: klíč `vrstva::id` → značky záznamu
  * (pro e2e kontrolu filtrů přes `__jvfDebug`). `null` bez scény.
  */
-export function getVisibleRecords3d(): Map<string, Record<string, unknown> | undefined> | null {
+export function getVisibleRecords3d(): Map<string, RecordTags | undefined> | null {
   if (!state) return null;
-  const out = new Map<string, Record<string, unknown> | undefined>();
+  const out = new Map<string, RecordTags | undefined>();
   state.scene.traverse((o) => {
     if (o.userData[DATA_TAG] === undefined || !o.visible) return;
-    out.set(`${o.userData[DATA_TAG]}::${o.userData['jvfObjectId']}`, recordTagsOf(o)?.attrs as Record<string, unknown> | undefined);
+    out.set(`${o.userData[DATA_TAG]}::${o.userData['jvfObjectId']}`, recordTagsOf(o));
   });
   return out;
 }

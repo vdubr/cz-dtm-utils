@@ -5,7 +5,7 @@ import type OlMap from 'ol/Map.js';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
 import { findFeature } from '../map/jvfLayers.js';
 import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
-import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature, refreshThreeVisibility } from '../viewer3d/threeScene.js';
+import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature } from '../viewer3d/threeScene.js';
 import { notifyMapAreaResized } from '../viewer3d/canvasResize.js';
 import { getIs3dActive, onViewModeApplied } from '../state/viewMode.js';
 import { dtmIdOf, findZaznamByRef, resolveZaznamId } from '../state/zaznamId.js';
@@ -106,8 +106,8 @@ function matchesFilter(ot: ObjektovyTyp): boolean {
  * vidět vždy, když jsou data (i s jedinou úrovní — jednotné ovládání ve
  * všech režimech, uživatel vidí, na jaké úrovni data jsou). Aktivní chip =
  * úroveň viditelná; klik přepíná.
- * Filtr se promítá do tabulky, 2D mapy i 3D scény (viz subscribe
- * v `initFeaturesPanel`).
+ * Filtr se promítá do tabulky (odběr v `initFeaturesPanel`), 2D mapy
+ * i 3D scény (`view/viewSync.ts`).
  */
 function renderLevelChips(): void {
   const keys = collectPresentLevelKeys(currentObjekty);
@@ -801,18 +801,15 @@ export function initFeaturesPanel(
     renderRows();
   });
 
-  // Filtr prvků (obsahová část, úroveň umístění, projekt, atribut) — při každé
-  // změně promítnout do:
-  //   1. chips UI (sync active tříd),
-  //   2. tabulky Přehledu prvků,
-  //   3. 2D mapy (`layer.changed()` → style fn se přepočítá, vzor
-  //      changesetToggle),
-  //   4. 3D scény (přepočet visibility per objekt).
+  // Panel překresluje jen sám sebe — do 2D mapy a 3D scény stav propisuje
+  // view/viewSync.ts.
   // Viditelnost vrstev (panel vrstev / oko u kategorie) → hlavičky a řádky.
   subscribeLayerVisibility(() => {
     if (isFeaturesPanelVisible()) renderRows();
   });
 
+  // Filtr prvků (obsahová část, úroveň umístění, projekt, atribut) → čipy,
+  // souhrn a tabulka.
   subscribeFeatureFilter(() => {
     // Odznak na tlačítku „Přehled prvků“ — filtr je aktivní, i když je panel zavřený.
     const active = isFeatureFilterActive();
@@ -823,10 +820,6 @@ export function initFeaturesPanel(
     renderProjectChips();
     renderAttributeFilter();
     renderRows();
-    if (getJvfLayers) {
-      for (const { olLayer } of getJvfLayers()) olLayer.changed();
-    }
-    refreshThreeVisibility();
   });
 
   // Klik na row detail vnitřek by neměl zavírat

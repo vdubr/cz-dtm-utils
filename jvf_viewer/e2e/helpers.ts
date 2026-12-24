@@ -109,4 +109,8 @@ export interface JvfDebug {
   project3d: (x: number, y: number, z: number) => { x: number; y: number } | null;
   /** Klíče `vrstva::id` záznamů viditelných ve 3D; `null` bez scény. */
   visibleRecordKeys3d: () => string[] | null;
+  /** Hodnota značky (`level`, `part`, `zapis`, …) u záznamů viditelných ve 3D. */
+  visibleRecordTags3d: (tag: string) => string[] | null;
+  /** Filtr úrovní umístění přímo ve stavu (bez Přehledu prvků). */
+  setLevelVisible: (key: string, visible: boolean) => void;
 }

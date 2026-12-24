@@ -1281,6 +1281,43 @@ test.describe('Modály a ovládání', () => {
     expect(await drawnBy(page, 'tags.level')).toEqual(all);
   });
 
+  test('filtr se propíše do 2D i 3D i bez otevření Přehledu prvků', async ({ page }) => {
+    // Ukázka KI: úrovně 0 a -1 (podzemí). Panel Přehled prvků zůstane zavřený.
+    await loadSample(page, 'ukazka_KI.xml');
+    await expect(page.locator('#features-panel')).toBeHidden();
+    const setLevel = (key: string, visible: boolean) => page.evaluate(([k, v]) =>
+      (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.setLevelVisible(k as string, v as boolean), [key, visible]);
+    const levels3d = () => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.visibleRecordTags3d('level'));
+    const all = await drawnBy(page, 'tags.level');
+    expect(all['-1']).toBeGreaterThan(0);
+    expect(all['0']).toBeGreaterThan(0);
+
+    // 2D: skrýt úroveň -1 → zmizí z mapy; odznak filtru na tlačítku panelu.
+    await setLevel('-1', false);
+    const filtered = await drawnBy(page, 'tags.level');
+    expect(filtered['-1']).toBeUndefined();
+    expect(filtered['0']).toBe(all['0']);
+    await expect(page.locator('#features-filter-badge')).toBeVisible();
+    await expect(page.locator('#features-panel')).toBeHidden();
+
+    // 3D: scéna postavená s filtrem; změna filtru ve 3D se promítne hned.
+    await page.locator('#btn-3d').click();
+    await expect.poll(async () => ((await levels3d()) ?? []).length).toBeGreaterThan(0);
+    expect(new Set(await levels3d())).toEqual(new Set(['0']));
+    await setLevel('-1', true);
+    await expect.poll(async () => new Set(await levels3d())).toEqual(new Set(['-1', '0']));
+    await setLevel('0', false);
+    await expect.poll(async () => new Set(await levels3d())).toEqual(new Set(['-1']));
+
+    // Zpět do 2D: mapa odpovídá filtru.
+    await page.locator('#btn-view-2d').click();
+    await expect(page.locator('#map-container')).toBeVisible();
+    const back = await drawnBy(page, 'tags.level');
+    expect(back['0']).toBeUndefined();
+    expect(back['-1']).toBe(all['-1']);
+  });
+
   test('oko u kategorie a panel vrstev sdílejí viditelnost (tabulka ↔ panel ↔ mapa)', async ({ page }) => {
     await loadSample(page, 'ukazka_DI.xml');
     await page.locator('#btn-features').click();

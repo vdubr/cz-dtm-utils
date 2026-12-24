@@ -8,8 +8,7 @@ import {
   subscribeChangesetToggle,
   type ChangesetZapisType,
 } from '../state/changesetToggle.js';
-import { ZAPIS_HIGHLIGHT_COLORS, type JvfVectorLayer } from '../map/jvfLayers.js';
-import { refreshThreeVisibility } from '../viewer3d/threeScene.js';
+import { ZAPIS_HIGHLIGHT_COLORS } from '../map/jvfLayers.js';
 import { closeMapCard, setupMapCard } from './mapCard.js';
 
 /**
@@ -25,10 +24,8 @@ import { closeMapCard, setupMapCard } from './mapCard.js';
  * `i` záznamy bez DTM ID). Zaškrtávátko je pro každý typ, který se v datech
  * vyskytuje — i když je jediný (např. vše editované).
  *
- * Při změně flagů modul:
- *   1. zavolá `layer.changed()` na všech 2D OL vrstvách → style fn se
- *      přepočítá a záznamy daného typu se skryjí / zobrazí, lem se přidá / zmizí,
- *   2. zavolá `refreshThreeVisibility()` na 3D scéně.
+ * Při změně flagů modul jen promítne stav do karty a tlačítka (`syncUi`);
+ * do 2D mapy a 3D scény ho propisuje `view/viewSync.ts`.
  *
  * Default: po nahrání souboru jsou všechny přítomné typy **zobrazené** —
  * uživatel typicky chce hned vidět, co dávka do DTM přidá / změní / odebere.
@@ -43,7 +40,6 @@ const ONLY_LABEL: Record<ChangesetZapisType, string> = {
   d: 'mazané',
 };
 
-let layersGetter: () => JvfVectorLayer[] = () => [];
 let unsubscribe: (() => void) | null = null;
 
 /** Řádek typu v kartě (`data-zapis`) a jeho zaškrtávátko. */
@@ -79,8 +75,7 @@ function syncUi(): void {
 /**
  * Inicializace UI a wiring na state. Volat jednou při startu aplikace.
  */
-export function setupChangesetToggle(getLayers: () => JvfVectorLayer[]): void {
-  layersGetter = getLayers;
+export function setupChangesetToggle(): void {
   setupMapCard('btn-changes-menu', 'changes-card');
 
   for (const type of CHANGESET_TYPES) {
@@ -92,13 +87,9 @@ export function setupChangesetToggle(getLayers: () => JvfVectorLayer[]): void {
   const highlightCheckbox = getHighlightCheckbox();
   highlightCheckbox?.addEventListener('change', () => setHighlightZapis(highlightCheckbox.checked));
 
-  // Listener: UI + refresh 2D + 3D při každé změně flagů
+  // Karta a tlačítko při každé změně flagů (2D / 3D řeší view/viewSync.ts).
   if (unsubscribe) unsubscribe();
-  unsubscribe = subscribeChangesetToggle(() => {
-    syncUi();
-    refreshAllLayers();
-    refreshThreeVisibility();
-  });
+  unsubscribe = subscribeChangesetToggle(syncUi);
   syncUi();
 }
 
@@ -169,15 +160,4 @@ export function updateChangesetToggleVisibility(dtms: readonly JvfDtm[]): void {
     show: { i: counts.i > 0, u: counts.u > 0, d: counts.d > 0 },
   });
   syncUi();
-}
-
-/**
- * Donutit OL přepočítat styly na všech aktuálně nahraných JVF vrstvách.
- * `olLayer.changed()` triggeruje re-render, style function se zavolá znovu
- * a v ní se uplatní nový stav `isShowZapis()`.
- */
-function refreshAllLayers(): void {
-  for (const { olLayer } of layersGetter()) {
-    olLayer.changed();
-  }
 }

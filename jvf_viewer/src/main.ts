@@ -65,13 +65,10 @@ import {
   setupChangesetToggle,
   updateChangesetToggleVisibility,
 } from './ui/changesetToggle.js';
-import { resetFeatureFilter, subscribeFeatureFilter } from './state/featureFilter.js';
-import { subscribeChangesetToggle } from './state/changesetToggle.js';
-import {
-  isLayerVisible,
-  resetLayerVisibility,
-  subscribeLayerVisibility,
-} from './state/layerVisibility.js';
+import { resetFeatureFilter, setLevelVisible } from './state/featureFilter.js';
+import type { RecordTags } from './state/recordVisibility.js';
+import { resetLayerVisibility } from './state/layerVisibility.js';
+import { initViewSync } from './view/viewSync.js';
 import {
   addProject,
   clearProjects,
@@ -80,11 +77,9 @@ import {
   isMultiProject,
   MAX_PROJECTS,
   removeProject,
-  resolveLayerKey,
   restoreProjects,
 } from './state/projects.js';
 import {
-  refreshThreeVisibility,
   clearThreeHighlight,
   highlightThreeFeature,
   pickFeatureFromClient,
@@ -166,8 +161,15 @@ if (import.meta.env.DEV) {
     // Hodnoty atributu `attr` u záznamů viditelných ve 3D (kontrola filtrů).
     visibleRecords3d: (attr: string) => {
       const m = getVisibleRecords3d();
-      return m ? [...m.values()].map((a) => (a ? String(a[attr] ?? '') : '')) : null;
+      return m ? [...m.values()].map((t) => String(t?.attrs?.[attr] ?? '')) : null;
     },
+    // Hodnota značky záznamu (`level`, `part`, `zapis`, …) u záznamů viditelných ve 3D.
+    visibleRecordTags3d: (tag: keyof RecordTags) => {
+      const m = getVisibleRecords3d();
+      return m ? [...m.values()].map((t) => String(t?.[tag] ?? '')) : null;
+    },
+    // Filtr úrovní bez Přehledu prvků (e2e: stav se propíše i bez panelu).
+    setLevelVisible: (key: string, visible: boolean) => setLevelVisible(key, visible),
     // Klíče `vrstva::id` záznamů viditelných ve 3D (kontrola viditelnosti vrstev).
     visibleRecordKeys3d: () => {
       const m = getVisibleRecords3d();
@@ -180,6 +182,9 @@ if (import.meta.env.DEV) {
   };
 }
 initHighlightLayer(olMap);
+// Stav → zobrazení: viditelnost vrstev, filtr prvků a typy změn se odsud
+// propisují do 2D mapy, 3D scény a přichytávání měření (view/viewSync.ts).
+initViewSync({ getLayers: () => currentJvfLayers });
 // Pořadí init určuje pořadí obnovení výběru po přepnutí 2D ↔ 3D
 // (`onViewModeApplied`): nejdřív chyby, pak prvky.
 initErrorPanel(olMap, () => currentJvfLayers, {
@@ -189,27 +194,9 @@ initFeaturesPanel(olMap, () => currentJvfLayers, {
   onHide: () => btnFeatures.classList.remove('active'),
 });
 
-// Viditelnost vrstev (panel vrstev, oko u kategorie v Přehledu prvků) →
-// 2D vrstvy a 3D scéna. Klíč vrstvy je při více projektech kvalifikovaný
-// projektem, takže skrytí typu v jednom projektu neskryje ostatní.
-subscribeLayerVisibility(() => {
-  const changed: string[] = [];
-  for (const layer of currentJvfLayers) {
-    const key = resolveLayerKey(layer.objektovyTyp);
-    const visible = isLayerVisible(key);
-    if (layer.olLayer.getVisible() !== visible) {
-      layer.olLayer.setVisible(visible);
-      changed.push(key);
-    }
-  }
-  // 3D jedním průchodem; změna jedné vrstvy jen její objekty.
-  refreshThreeVisibility(changed.length === 1 ? { layerKey: changed[0] } : undefined);
-  refreshMeasureSnap(); // přichytávat jen k viditelným vrstvám
-});
-
 // Měření vzdálenosti a plochy (tlačítko s pravítkem v mapě). Body se
 // přichytávají k právě kresleným prvkům JVF (viditelná vrstva + filtr prvků
-// + changeset přepínače) — po každé změně těchto stavů se obnoví.
+// + changeset přepínače) — po každé změně těchto stavů je obnoví viewSync.
 setupMeasure(
   olMap,
   () => displayedJvfFeatures(currentJvfLayers),
@@ -217,8 +204,6 @@ setupMeasure(
 );
 // Dotaz na vlastníka parcely (tlačítko jen se zapnutým katastrem).
 setupParcelQuery(olMap);
-subscribeFeatureFilter(refreshMeasureSnap);
-subscribeChangesetToggle(refreshMeasureSnap);
 
 // Add CUZK base layers
 const zmLayer = createZmLayer();
@@ -289,7 +274,7 @@ setupM3Sliders();
 // Tlačítko „Změny" nad mapou (obarvení + filtr Nové / Editované / Mazané) — zobrazí se
 // jen pro JVF obsahující záznamy se `ZapisObjektu` ∈ {i, u, d} (changeset
 // nebo nově vytvořený soubor).
-setupChangesetToggle(() => currentJvfLayers);
+setupChangesetToggle();
 
 // Režim aplikace (JVF / UDM / ŽXML): verze pro legendu a číselníky podle
 // režimu; přepnutí režimu zavře načtené projekty (potvrzení řeší appModeSwitch).
