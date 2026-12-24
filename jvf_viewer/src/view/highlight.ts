@@ -72,11 +72,15 @@ export function restoreSelectionHighlight(): void {
 /**
  * Přiblíží aktivní zobrazení na rozsah v S-JTSK (`[minX, minY, maxX, maxY]`).
  * Ve 2D s okrajem 40 px a animací; `maxZoom` omezuje přiblížení mapy.
+ * Běžící animace pohledu (např. úvodní přiblížení na data) se zruší, aby
+ * přiblížení, o které uživatel požádal, nepřebila.
  */
 export function zoomToExtentInView(extent: Extent, opts: { maxZoom: number }): void {
   if (getIs3dActive()) {
     zoomToThreeExtent(extent[0]!, extent[1]!, extent[2]!, extent[3]!);
     return;
   }
-  olMap?.getView().fit(extent, { padding: [40, 40, 40, 40], maxZoom: opts.maxZoom, duration: 600 });
+  const view = olMap?.getView();
+  view?.cancelAnimations();
+  view?.fit(extent, { padding: [40, 40, 40, 40], maxZoom: opts.maxZoom, duration: 600 });
 }

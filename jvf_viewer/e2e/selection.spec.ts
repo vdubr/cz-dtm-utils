@@ -338,4 +338,32 @@ test.describe('Výběr prvku a zvýraznění (2D / 3D)', () => {
     await expect.poll(() => debug(page, (d) => d.highlightedRef3d())).toEqual(finding);
     await expect(page.locator('.error-row.active')).toHaveCount(1);
   });
+
+  test('2D: přiblížení na vybraný řádek přebije běžící animaci pohledu (úvodní přiblížení na data)', async ({ page }) => {
+    // 4 budovy 20 m vedle sebe; řádky jsou v panelu rovnou vidět.
+    await page.setInputFiles('#file-input', fixturePath('test_klik_bez_id.xml'));
+    await expect(page.locator('#btn-features')).toBeEnabled();
+    await page.locator('#btn-features').click();
+    const rows = page.locator('.feature-row');
+    await expect(rows).toHaveCount(4);
+    await settle2d(page);
+
+    // Výchozí: kam vede klik na 2. řádek bez souběžné animace.
+    await rows.nth(1).click();
+    await settle2d(page);
+    const target = (await view2d(page)).center;
+    await rows.nth(3).click();
+    await settle2d(page);
+
+    // Dlouhá animace jinam (jako úvodní přiblížení na data po načtení souboru)
+    // a během ní klik na řádek — pohled musí skončit na prvku, ne na rozsahu.
+    await page.evaluate(() => {
+      const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
+      d.olMap.getView().fit([-530000, -1170000, -510000, -1150000], { duration: 3000 });
+    });
+    await rows.nth(1).click();
+    await settle2d(page);
+    const end = (await view2d(page)).center;
+    expect(Math.hypot(end[0]! - target[0]!, end[1]! - target[1]!)).toBeLessThan(0.5);
+  });
 });

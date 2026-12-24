@@ -61,6 +61,10 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   závislosti generátorů v Pythonu.
 
 ### Opraveno
+- **Přiblížení na vybraný prvek hned po načtení souboru** — klik na řádek
+  Přehledu prvků během úvodního přiblížení na data (asi 0,6 s po načtení)
+  mohl skončit na celém rozsahu dat místo na prvku; přiblížení na výběr
+  teď běžící animaci pohledu zruší.
 - **Pravdivá hláška při neúspěšném načtení souboru** — aplikace rozlišuje
   neplatný soubor (ukáže i zprávu parseru s řádkem a sloupcem vadného XML)
   od chyby zobrazení, kdy je soubor v pořádku a selhala aplikace. Dřív se

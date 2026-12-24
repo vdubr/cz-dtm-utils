@@ -79,10 +79,14 @@ export function getHighlightCount(): number {
 
 /**
  * Zoom map to a feature. For Point geometries uses animate (no zero-extent fit).
+ * Zruší běžící animace pohledu (např. úvodní přiblížení na data po načtení
+ * souboru) — jinak by OpenLayers obě animace pustil souběžně a výsledný pohled
+ * by určila ta, která skončí později.
  */
 export function zoomToFeature(map: Map, feature: Feature): void {
   const geom = feature.getGeometry();
   if (!geom) return;
+  map.getView().cancelAnimations();
 
   if (geom instanceof OlPoint) {
     map.getView().animate({
