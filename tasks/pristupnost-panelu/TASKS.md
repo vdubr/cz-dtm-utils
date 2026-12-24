@@ -44,7 +44,7 @@ ovládání myší beze změny (R8).
     viewer unit testy (zadání #20), přidat test logiky výběru další /
     předchozí položky.
 
-- [ ] **T4 — Panel vrstev z klávesnice** — README §C, §E, R3, R4, R7
+- [x] **T4 — Panel vrstev z klávesnice** — README §C, §E, R3, R4, R7
   - Položka jako `<button aria-pressed>`, šipky, styl fokusu, vynulování
     vzhledu tlačítka.
   - **Závislosti:** T3.

@@ -45,6 +45,89 @@ async function expectTabTrapped(page: Page, selector: string): Promise<void> {
   }
 }
 
+/**
+ * Počet prvků typu `elementName`, které 2D mapa kreslí (viditelná vrstva,
+ * style funkce vrací styl) — jako `drawnBy` ve smoke.spec.ts.
+ */
+function drawnCount(page: Page, elementName: string): Promise<number> {
+  return page.evaluate((el) => {
+    const d = (window as unknown as { __jvfDebug: {
+      olMap: import('ol/Map').default;
+      getJvfLayers: () => Array<{ olLayer: import('ol/layer/Vector').default }>;
+    } }).__jvfDebug;
+    const res = d.olMap.getView().getResolution() ?? 1;
+    let n = 0;
+    for (const { olLayer } of d.getJvfLayers()) {
+      if (!olLayer.getVisible()) continue;
+      const fn = olLayer.getStyleFunction()!;
+      for (const f of olLayer.getSource()!.getFeatures()) {
+        if (f.get('jvfElementName') !== el) continue;
+        const style = fn(f, res);
+        if (Array.isArray(style) ? style.length > 0 : !!style) n++;
+      }
+    }
+    return n;
+  }, elementName);
+}
+
+test.describe('Panel vrstev — klávesnice', () => {
+  test('jedna zastávka tabulátoru, šipky mezi položkami, mezerník vrstvu skryje a vrátí', async ({ page }) => {
+    await loadSample(page);
+    const items = page.locator('#jvf-layers-list .layer-item');
+    // Položka je přepínací tlačítko; jen jedna je v pořadí tabulátoru.
+    await expect(items.first()).toHaveJSProperty('tagName', 'BUTTON');
+    await expect(page.locator('#jvf-layers-list .layer-item[tabindex="0"]')).toHaveCount(1);
+
+    // Z hledání vrstvy tabulátorem do seznamu (na první položku).
+    await page.focus('#layer-search');
+    await page.keyboard.press('Tab');
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(items.nth(1)).toBeFocused();
+    await expect(items.nth(1)).toHaveAttribute('tabindex', '0');
+    await expect(items.first()).toHaveAttribute('tabindex', '-1');
+    await page.keyboard.press('End');
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+
+    // Mezerník vrstvu skryje (aria-pressed i mapa), druhý ji vrátí.
+    const item = items.nth(1);
+    const element = (await item.getAttribute('data-layer-key'))!;
+    expect(await drawnCount(page, element)).toBeGreaterThan(0);
+    await page.keyboard.press('Space');
+    await expect(item).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => drawnCount(page, element)).toBe(0);
+    await expect(item).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(item).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => drawnCount(page, element)).toBeGreaterThan(0);
+
+    // Tabulátor seznam opustí (žádná další položka vrstvy).
+    await page.keyboard.press('Tab');
+    expect(await focusInside(page, '#jvf-layers-list')).toBe(false);
+  });
+
+  test('hledání vrstvy dál filtruje a šipky přeskočí skryté položky', async ({ page }) => {
+    await loadSample(page);
+    const total = await page.locator('#jvf-layers-list .layer-item').count();
+    await page.focus('#layer-search');
+    await page.keyboard.type('budova');
+    const shown = page.locator('#jvf-layers-list .layer-item:visible');
+    await expect.poll(() => shown.count()).toBeLessThan(total);
+    expect(await shown.count()).toBeGreaterThan(0);
+    // Zastávka tabulátoru je na viditelné položce (před seznamem je ještě
+    // křížek pro vymazání hledání).
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.search-field:has(#layer-search) .search-clear')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(shown.first()).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(shown.last()).toBeFocused();
+  });
+});
+
 test.describe('Modální okna — fokus', () => {
   test('O aplikaci: fokus v okně, tabulátor nevyjde ven, Esc zavře a vrátí fokus na spouštěč', async ({ page }) => {
     await page.focus('#btn-app-launcher');

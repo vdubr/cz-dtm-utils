@@ -14,6 +14,7 @@ import { appModeDef, getAppMode } from '../state/appMode.js';
 import { attachSearchClear, normalizeSearch } from './searchField.js';
 import { buildStyleSwatch, swatchKindForObjektovyTyp } from './symbolSwatch.js';
 import { track } from '../analytics.js';
+import { attachRovingFocus, type RovingFocus } from './rovingFocus.js';
 
 /** Tooltip s použitými variantami značky („nástěnná konzola 3×, …"). */
 function variantsNote({ variants }: DataStyle): string {
@@ -78,19 +79,33 @@ function applyLayerSearch(): void {
 }
 
 let subscribed = false;
+/**
+ * Pohyb šipkami mezi položkami vrstev (R4): seznam je jedna zastávka
+ * tabulátoru, hledání vrstvy před ním samostatná.
+ */
+let roving: RovingFocus | null = null;
 
 export function renderLayerPanel(layers: JvfVectorLayer[]): void {
+  const container = document.getElementById('jvf-layers-list')!;
   if (!subscribed) {
     subscribed = true;
     subscribeLayerVisibility(syncLayerPanel);
     subscribeFeatureFilter(syncLayerPanel);
+    roving = attachRovingFocus(container, { itemSelector: '.layer-item[data-focus-key]' });
     const input = document.getElementById('layer-search') as HTMLInputElement | null;
     if (input) {
       attachSearchClear(input);
-      input.addEventListener('input', applyLayerSearch);
+      input.addEventListener('input', () => {
+        applyLayerSearch();
+        roving?.sync(); // skrytá aktuální položka → zastávka tabulátoru na předchozí
+      });
     }
   }
-  const container = document.getElementById('jvf-layers-list')!;
+  // Přestavba (načtení / odebrání projektu) fokus v seznamu zachová.
+  roving!.preserve(() => renderLayerPanelContent(container, layers));
+}
+
+function renderLayerPanelContent(container: HTMLElement, layers: JvfVectorLayer[]): void {
   container.innerHTML = '';
   const searchField = document.getElementById('layer-search')?.closest<HTMLElement>('.search-field');
   if (searchField) searchField.hidden = layers.length === 0;
@@ -137,10 +152,15 @@ export function renderLayerPanel(layers: JvfVectorLayer[]): void {
     groupEl.appendChild(groupHeader);
 
     for (const layer of groupLayers) {
-      const item = document.createElement('div');
+      // Přepínací tlačítko (`aria-pressed` srovná syncLayerPanel) — nemá
+      // vnořené ovládací prvky a text se z něj nekopíruje (R3).
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.tabIndex = -1;
       const layerKey = resolveLayerKey(layer.objektovyTyp);
       item.className = 'layer-item active';
       item.dataset['layerKey'] = layerKey;
+      item.dataset['focusKey'] = layerKey;
       const ot = layer.objektovyTyp;
       item.dataset['search'] = normalizeSearch(
         [ot.nazev, ot.elementName, `${ot.codeBase}${ot.codeSuffix}`, ot.skupinaObjektu, ot.kategorieObjektu, obsahovaCast, contentPartTitle(obsahovaCast)].join(' '),

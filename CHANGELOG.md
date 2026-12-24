@@ -8,6 +8,11 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 ## [Unreleased]
 
 ### Přidáno
+- **Seznamy ovladatelné klávesnicí** — seznam je jedna zastávka
+  tabulátoru, šipkami nahoru / dolů (Home / End) se v něm přechází mezi
+  položkami a obrys ukazuje, kde je fokus. Panel vrstev: mezerník nebo
+  Enter vrstvu skryje / zobrazí (čtečka obrazovky ohlásí přepínací
+  tlačítko).
 - **Okna ovladatelná klávesnicí** — O aplikaci, Legenda, potvrzovací
   dialogy, protokol chyb a zpětná vazba po otevření převezmou fokus
   (Legenda do hledání, dialog na hlavní tlačítko), tabulátor zůstává
