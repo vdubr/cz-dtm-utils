@@ -95,7 +95,7 @@ import {
   requestThreeContextRestore,
   getVisibleRecords3d,
 } from './viewer3d/threeScene.js';
-import { isEmpty, extend } from 'ol/extent.js';
+import { isEmpty, extend, type Extent } from 'ol/extent.js';
 import { createEmpty } from 'ol/extent.js';
 import type { Pixel } from 'ol/pixel.js';
 import { projectExtents } from './state/projectExtents.js';  // extenty projektů (zoom, měření)
@@ -108,6 +108,20 @@ let currentJvfLayers: JvfVectorLayer[] = [];
 let currentObjekty: ObjektovyTyp[] = [];
 /** Jen vývojový server (e2e): příští `rebuildAll` jednou vyhodí výjimku. */
 let failNextRebuildForTest = false;
+
+/**
+ * Postavené 2D vrstvy projektu — `rebuildAll` staví znovu jen vrstvy
+ * projektů, které ještě nemá (přidání třetího projektu nepřestaví první
+ * dva). Klíče záznamů a vrstev ve vrstvách nesou prefix projektu jen při
+ * více projektech (`isMultiProject`), proto vrstvy platí jen pro stejný
+ * stav `multi` — přechod 1 ↔ 2 projekty přestaví všechny.
+ */
+interface BuiltProjectLayers {
+  layers: JvfVectorLayer[];
+  extent: Extent;
+  multi: boolean;
+}
+const builtProjectLayers = new Map<string, BuiltProjectLayers>();
 
 /** Přiblíží pohled (2D i 3D podle aktivního zobrazení) na extent projektu. */
 function zoomToProjectExtent(projectId: string): void {
@@ -433,18 +447,29 @@ function rebuildViewer(opts: { fitView?: boolean }): void {
   // ovlivňovat nová data.
   resetFeatureFilter();
 
-  // 2. Postavit vrstvy per projekt; extent = union přes všechny projekty.
+  // 2. Vrstvy per projekt (postavené dřív se jen vrátí do mapy — viz
+  // `builtProjectLayers`); extent = union přes všechny projekty.
   const projects = getProjects();
   const allLayers: JvfVectorLayer[] = [];
   const totalExtent = createEmpty();
   const allObjekty: ObjektovyTyp[] = [];
   projectExtents.clear();
+  // Vrstvy odebraných projektů a vrstvy s klíči pro jiný počet projektů zahodit.
+  const multi = isMultiProject();
+  for (const [id, built] of builtProjectLayers) {
+    if (built.multi !== multi || !projects.some((p) => p.id === id)) builtProjectLayers.delete(id);
+  }
   timed('layers2d', () => {
     for (const project of projects) {
       // Soubor dialektu (UDM, ŽXML) → objekty kreslit symbologií dialektu
       // (2D, 3D, panely) podle verze projektu.
       markDialectObjekty(project.dtm.objekty, project.dtm.verze);
-      const { layers, extent } = buildJvfLayers(project.dtm.objekty);
+      let built = builtProjectLayers.get(project.id);
+      if (!built) {
+        built = { ...buildJvfLayers(project.dtm.objekty), multi };
+        builtProjectLayers.set(project.id, built);
+      }
+      const { layers, extent } = built;
       allLayers.push(...layers);
       if (!isEmpty(extent)) {
         extend(totalExtent, extent);

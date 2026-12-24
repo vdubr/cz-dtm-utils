@@ -291,6 +291,9 @@ projekt 1,1×.
 | T7 (a)+(b)+(c) | rozbalení skupiny | 399 ms | **127 ms** (141 / 127 / 125) | 68 % |
 | T7 | stisk klávesy v hledání (do příštího snímku) | 358 ms | **7,6 ms** (7,1 / 7,6 / 7,8) | 98 % |
 | T7 | (doplňkově) stisk → překreslený seznam, vč. prodlevy 150 ms | 358 ms | 305 ms | překreslení samo ~155 ms, jednou po dopsání |
+| T9 | přidání **třetího** projektu, `jvf:rebuild` | 157,7 ms | **66,4 ms** (66 / 69 / 66) | 58 % |
+| T9 | poměr 3. přestavba / načtení jednoho (akceptace ≤ 1,2×) | 2,3× | **1,0×** | — |
+| T9 | poměr 2. přestavba / 1. (metrika brány R6) | 1,8× | 1,6× | beze změny záměrně — přechod 1 → 2 projekty mění klíče záznamů, první projekt se přestavět musí |
 
 T7 (c) není virtualizace v JS, ale `content-visibility: auto` na řádcích
 (prohlížeč řádky mimo pohled nestyluje ani nerozvrhuje): rozbor ukázal, že

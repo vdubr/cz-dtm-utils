@@ -98,7 +98,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     načítání); filtry a viditelnost vrstev nastavené ve 2D před prvním
     přepnutím platí i ve 3D; e2e zelené.
 
-- [ ] **T9 — Přestavba jen změněného projektu** — README §B, práh R6 ř. 9
+- [x] **T9 — Přestavba jen změněného projektu** — README §B, práh R6 ř. 9
   - **Závislosti:** T1 (práh překročen).
   - **Akceptace:** přidání třetího projektu nepřestavuje vrstvy prvních dvou
     (čas ≤ 1,2× načtení jednoho projektu); odebrání projektu, zoom na

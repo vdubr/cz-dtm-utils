@@ -754,6 +754,58 @@ test.describe('Sekce Projekty', () => {
     await expect.poll(centerInProject, { timeout: 3000 }).toBe(true);
   });
 
+  test('přidání a odebrání projektu nepřestaví vrstvy ostatních (klíče se mění jen při 1 ↔ 2 projektech)', async ({ page }) => {
+    type Layer = { olLayer: import('ol/layer/Vector').default };
+    type Dbg = { getJvfLayers: () => Layer[] };
+    const addProject = async (name: string, count: number): Promise<void> => {
+      await page.setInputFiles('#file-input', fixturePath(name));
+      await page.locator('#confirm-modal-footer button', { hasText: 'Přidat' }).click();
+      await expect(page.locator('.project-item')).toHaveCount(count);
+    };
+    /** Kolik vrstev uložených pod `tag` je pořád v mapě (tentýž objekt) a id prvních prvků. */
+    const kept = (tag: string) => page.evaluate((t) => {
+      const w = window as unknown as Record<string, Layer[]> & { __jvfDebug: Dbg };
+      const now = new Set(w.__jvfDebug.getJvfLayers().map((l) => l.olLayer));
+      return w[t]!.filter((l) => now.has(l.olLayer)).length;
+    }, tag);
+    const remember = (tag: string, from: number, to?: number) => page.evaluate(([t, a, b]) => {
+      const w = window as unknown as Record<string, unknown> & { __jvfDebug: Dbg };
+      w[t] = w.__jvfDebug.getJvfLayers().slice(a, b ?? undefined);
+      return (w[t] as Layer[]).length;
+    }, [tag, from, to] as const);
+    const firstIds = () => page.evaluate(() => {
+      const d = (window as unknown as { __jvfDebug: Dbg }).__jvfDebug;
+      return d.getJvfLayers().map((l) => String(l.olLayer.getSource()!.getFeatures()[0]!.get('jvfObjectId')));
+    });
+
+    await loadSample(page, 'ukazka_DI.xml');
+    expect((await firstIds()).every((id) => !id.startsWith('P'))).toBe(true);
+    await addProject('ukazka_ZPS.xml', 2);
+    // Dva projekty: klíče s prefixem projektu.
+    expect((await firstIds()).every((id) => /^P\d+:/.test(id))).toBe(true);
+    const n2 = await remember('__twoProjects', 0);
+    expect(n2).toBeGreaterThan(0);
+
+    // Třetí projekt: vrstvy prvních dvou zůstanou (tytéž objekty v mapě).
+    await addProject('ukazka_KI.xml', 3);
+    expect(await kept('__twoProjects')).toBe(n2);
+
+    // Odebrání třetího: první dva pořád tytéž vrstvy a kreslí se.
+    await page.locator('.project-remove-btn').nth(2).click();
+    await page.locator('#confirm-modal-footer').getByRole('button', { name: 'Odebrat' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(2);
+    expect(await kept('__twoProjects')).toBe(n2);
+    const drawn = await drawnBy(page, 'jvfElementName');
+    expect(Object.values(drawn).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+
+    // Zpět na jeden projekt: vrstvy se přestaví s klíči bez prefixu.
+    await page.locator('.project-remove-btn').nth(1).click();
+    await page.locator('#confirm-modal-footer').getByRole('button', { name: 'Odebrat' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(1);
+    expect(await kept('__twoProjects')).toBe(0);
+    expect((await firstIds()).every((id) => !id.startsWith('P'))).toBe(true);
+  });
+
   test('sekce Projekty neroztlačuje panel — vrstvy jdou hned pod ni', async ({ page }) => {
     // Okno 900 px: nad Projekty jsou i sbalené sekce překryvů (DTM, katastr).
     await page.setViewportSize({ width: 1280, height: 900 });
