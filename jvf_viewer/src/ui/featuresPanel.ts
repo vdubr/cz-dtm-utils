@@ -8,6 +8,7 @@ import { scrollIntoViewFast } from '../util/scroll.js';
 import { compareContentParts } from '../state/contentParts.js';
 import { subscribeLayerVisibility } from '../state/layerVisibility.js';
 import { attachSearchClear, normalizeSearch } from './searchField.js';
+import { attachPanelResize } from './panelResize.js';
 import { searchMatcher } from '../state/featureListLogic.js';
 import {
   clearAttributeFilter,
@@ -316,22 +317,6 @@ export function initFeaturesPanel(
     }
   });
 
-  // Resize handle — drag levou hranu
-  resizeHandle.addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = panel.offsetWidth;
-
-    function onMove(ev: MouseEvent): void {
-      const delta = startX - ev.clientX;
-      const newWidth = Math.max(280, Math.min(window.innerWidth * 0.6, startWidth + delta));
-      panel.style.width = `${newWidth}px`;
-    }
-    function onUp(): void {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    }
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-  });
+  // Úchyt šířky na levé hraně — myš i šipky (280 px až 60 % okna).
+  attachPanelResize(resizeHandle, panel, { minWidth: 280, label: 'Šířka panelu Přehled prvků' });
 }

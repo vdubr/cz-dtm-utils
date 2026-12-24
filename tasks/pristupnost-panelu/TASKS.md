@@ -70,7 +70,7 @@ ovládání myší beze změny (R8).
     skupiny nálezů rozbalí, Enter na řádku přiblíží na prvek; panel projektů
     podle rozhodnutí z T1.
 
-- [ ] **T7 — (volitelné) Šířka Přehledu prvků z klávesnice** — R9
+- [x] **T7 — (volitelné) Šířka Přehledu prvků z klávesnice** — R9
   - Lze přeskočit.
   - **Závislosti:** T5.
   - **Akceptace:** úchyt má fokus a obrys; šipka vlevo / vpravo změní šířku

@@ -288,6 +288,44 @@ test.describe('Přehled prvků — klávesnice', () => {
     expect(await focusInside(page, '#features-panel')).toBe(false);
   });
 
+  test('úchyt šířky panelu: šipka vlevo / vpravo změní šířku o 24 px v mezích', async ({ page }) => {
+    await loadSample(page);
+    await page.focus('#btn-features');
+    await page.keyboard.press('Enter');
+    const panel = page.locator('#features-panel');
+    const handle = page.locator('#features-panel-resize');
+    await expect(handle).toHaveAttribute('role', 'separator');
+    await expect(handle).toHaveAttribute('aria-orientation', 'vertical');
+    await expect(handle).toHaveAttribute('tabindex', '0');
+    // Úchyt je první zastávkou tabulátoru panelu (před křížkem): z křížku zpět.
+    await page.focus('#features-panel .sheet-close-btn');
+    await page.keyboard.press('Shift+Tab');
+    await expect(handle).toBeFocused();
+    const width = () => panel.evaluate((el) => el.getBoundingClientRect().width);
+    const w0 = await width();
+    await page.keyboard.press('ArrowLeft');
+    expect(await width()).toBeCloseTo(w0 + 24, 0);
+    await expect(handle).toHaveAttribute('aria-valuenow', String(Math.round(w0 + 24)));
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    expect(await width()).toBeCloseTo(w0 - 24, 0);
+    // Meze: nejméně 280 px, nejvýš 60 % okna.
+    for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowRight');
+    expect(await width()).toBeCloseTo(280, 0);
+    for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowLeft');
+    const vw = await page.evaluate(() => window.innerWidth);
+    expect(await width()).toBeCloseTo(vw * 0.6, 0);
+
+    // Myš beze změny: tažením úchytu doprava o 100 px se panel zúží o 100 px.
+    const before = await width();
+    const b = (await handle.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 100, b.y + 200, { steps: 5 });
+    await page.mouse.up();
+    expect(await width()).toBeCloseTo(before - 100, 0);
+  });
+
   test('ID záznamu jde označit myší (řádek není tlačítko)', async ({ page }) => {
     await loadSample(page);
     await page.locator('#btn-features').click();

@@ -4,6 +4,7 @@ import { clearAllHighlights, highlightRef } from '../view/highlight.js';
 import { clearSelection, setSelection } from '../state/selection.js';
 import { plural } from '../util/text.js';
 import { attachRovingFocus, type RovingFocus } from './rovingFocus.js';
+import { attachPanelResize } from './panelResize.js';
 
 type FilterType = 'all' | 'error' | 'warning';
 
@@ -310,24 +311,6 @@ export function initErrorPanel(opts: { onHide?: () => void } = {}): void {
     });
   });
 
-  // Resize handle — drag left edge of panel
-  resizeHandle.addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = panel.offsetWidth;
-
-    function onMove(ev: MouseEvent): void {
-      const delta = startX - ev.clientX;
-      const newWidth = Math.max(240, Math.min(window.innerWidth * 0.6, startWidth + delta));
-      panel.style.width = `${newWidth}px`;
-    }
-
-    function onUp(): void {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    }
-
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-  });
+  // Úchyt šířky na levé hraně — myš i šipky (240 px až 60 % okna).
+  attachPanelResize(resizeHandle, panel, { minWidth: 240, label: 'Šířka panelu kontroly' });
 }

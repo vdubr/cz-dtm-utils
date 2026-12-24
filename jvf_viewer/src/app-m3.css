@@ -917,6 +917,12 @@ button.error-group-header {
 }
 .error-group-header:focus-visible,
 .error-row:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+/* Úchyt šířky panelu s fokusem z klávesnice (šipky vlevo / vpravo). */
+.panel-resize-handle:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 30%, transparent);
+}
 .error-row,
 .feature-row {
   min-height: 40px;
