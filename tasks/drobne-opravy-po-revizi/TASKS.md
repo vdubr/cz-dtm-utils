@@ -70,7 +70,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     Zkontrolovat i ostatní pole hledání (panel vrstev).
   - **Akceptace:** e2e test (`getByRole('searchbox' | 'textbox', { name })`).
 
-- [ ] **T12 — Dokumentace a závěrečné ověření** — README Verifikace
+- [x] **T12 — Dokumentace a závěrečné ověření** — README Verifikace
   - `infoModal.ts` jen pokud se mění popsané chování; `CHANGELOG` zkontrolovat.
   - **Akceptace:** body 1–4 Verifikace.
 
