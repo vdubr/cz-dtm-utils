@@ -8,7 +8,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — Úroveň se znaménkem minus** — README položka 1, R1
+- [x] **T1 — Úroveň se znaménkem minus** — README položka 1, R1
   - `levelKeyLabel('-1')` → „−1" (U+2212); ověřit, kde se popisek zobrazuje
     (čipy úrovní v Přehledu prvků, stavový řádek), že se klíč (`-1`) nemění.
   - **Akceptace:** test bez komentáře „dnešní chování"; e2e zelené.

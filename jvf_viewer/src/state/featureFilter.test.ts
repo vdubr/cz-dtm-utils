@@ -50,8 +50,9 @@ describe('úroveň umístění', () => {
   it('levelKeyLabel', () => {
     expect(levelKeyLabel('1')).toBe('+1');
     expect(levelKeyLabel('0')).toBe('0');
-    // dnešní chování — viz resume T2: komentář slibuje „−1" (minus), vrací se klíč se spojovníkem
-    expect(levelKeyLabel('-1')).toBe('-1');
+    // záporná úroveň s typografickým minus (U+2212), klíč filtru zůstává `-1`
+    expect(levelKeyLabel('-1')).toBe('−1');
+    expect(levelKeyLabel('-3')).toBe('−3');
     expect(levelKeyLabel(LEVEL_NONE)).toBe('bez úrovně');
   });
 

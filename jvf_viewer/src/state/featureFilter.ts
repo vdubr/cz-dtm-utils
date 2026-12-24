@@ -93,6 +93,7 @@ export function levelKeyLabel(key: LevelKey): string {
   if (key === LEVEL_NONE) return 'bez úrovně';
   const n = Number(key);
   if (Number.isFinite(n) && n > 0) return `+${n}`;
+  if (Number.isFinite(n) && n < 0) return `−${-n}`;
   return key;
 }
 

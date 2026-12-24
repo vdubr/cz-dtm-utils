@@ -1348,21 +1348,22 @@ test.describe('Modály a ovládání', () => {
     await loadSample(page, 'ukazka_KI.xml');
     await page.locator('#btn-features').click();
     const chips = page.locator('#features-level-filter .level-chip');
-    await expect(chips).toHaveText(['-1', '0']);
+    // Popisek čipu s typografickým minus (U+2212), klíč úrovně zůstává `-1`.
+    await expect(chips).toHaveText(['−1', '0']);
     const all = await drawnBy(page, 'tags.level');
     expect(all['-1']).toBeGreaterThan(0);
     expect(all['0']).toBeGreaterThan(0);
     const rowsAll = await page.locator('.feature-row').count();
 
     // Skrýt úroveň -1 → zmizí z mapy i z tabulky.
-    await chips.filter({ hasText: '-1' }).click();
-    await expect(chips.filter({ hasText: '-1' })).not.toHaveClass(/active/);
+    await chips.filter({ hasText: '−1' }).click();
+    await expect(chips.filter({ hasText: '−1' })).not.toHaveClass(/active/);
     const filtered = await drawnBy(page, 'tags.level');
     expect(filtered['-1']).toBeUndefined();
     expect(filtered['0']).toBe(all['0']);
     expect(await page.locator('.feature-row').count()).toBeLessThan(rowsAll);
 
-    await chips.filter({ hasText: '-1' }).click();
+    await chips.filter({ hasText: '−1' }).click();
     expect(await drawnBy(page, 'tags.level')).toEqual(all);
   });
 
