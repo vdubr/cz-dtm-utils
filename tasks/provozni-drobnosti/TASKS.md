@@ -94,7 +94,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     a `npm test` zelené; úprava souboru v `jvf_parser/samples/` se po
     restartu dev serveru projeví ve vieweru.
 
-- [ ] **T9 — Smazat mrtvý skript** — README §F, R9
+- [x] **T9 — Smazat mrtvý skript** — README §F, R9
   - `git rm jvf_parser/start-viewer.sh jvf_parser/.claude/launch.json`.
   - **Závislosti:** žádné.
   - **Akceptace:** `grep -rn "start-viewer" . --include='*.json' --include='*.md' --include='*.sh' --exclude-dir=node_modules --exclude-dir=tasks`
