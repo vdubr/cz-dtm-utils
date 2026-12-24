@@ -8,6 +8,12 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 ## [Unreleased]
 
 ### Změněno
+- **Rychlejší načtení aplikace** — katalogy objektů, číselníky a vzhled
+  jednotlivých verzí datového modelu (JVF 1.5.x, ŽXML, UDM) se stahují, až
+  když jsou potřeba (po načtení souboru dané verze, legenda). Hlavní soubor
+  aplikace je o 47 % menší (2,98 → 1,58 MB), stahuje se o 18 % méně dat
+  (komprimovaně 523 → 427 kB). Když se data verze nepodaří stáhnout,
+  aplikace to ohlásí místo prázdné nebo zaseknuté obrazovky.
 - Interní: kontroly v CI na pull requestech a větvi develop (sestavení,
   testy, lint, klikací testy), připnutá verze Node 24.
 - Interní: sestavené knihovny nejsou v repozitáři — vznikají při instalaci

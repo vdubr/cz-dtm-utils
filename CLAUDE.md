@@ -114,7 +114,9 @@ cz-dtm-utils/              # npm workspaces monorepo
 │       ├── dialects.ts          # registr dialektů DIALECTS (UDM, ŽXML), dialectOf, *_VERSIONS
 │       └── 1.4.3/types.ts       # JvfDtm, ObjektovyTyp, ZaznamObjektu, Geometry, GmlPoint/LineString/Polygon/MultiCurve, …
 ├── jvf_parser/          # TypeScript parser JVF DTM souborů (jvf-parser)
-│   ├── src/router.ts    # verzní router: dialekty → JVF → strukturní sniff; katalogy/číselníky per verze
+│   ├── src/router.ts    # verzní router: dialekty → JVF → strukturní sniff; čtenáři dat verze
+│   ├── src/versionDescriptors.ts  # VERSION_DESCRIPTORS: struktura XSD + líné načtení dat verze
+│   ├── src/versionData.ts         # mezipaměť dat verzí, loadVersionData (1.4.3 vždy načtená)
 │   ├── src/catalog.ts   # obecný EntityMeta (origin, objektovyKod, dialectAttrGroup)
 │   ├── src/dialects/    # PARSER_DIALECTS: udm.ts, zxml.ts (detekce + parse nad jádrem JVF)
 │   ├── src/styles/      # obecný model vzhledu dialektu (Appearance, resolveAppearance, getStyleTable);
@@ -194,19 +196,32 @@ v hlavičce (`VerzeJVFUDM`, `VerzeZXML`). Id verze má tvar `<dialekt>-<verze>`
 (surová hlavička je v `verzeJvfDtm`, dialekt v `dialect`).
 
 Přidání dalšího dialektu / verze:
-1. `jvf_dtm_types/src/dialects.ts` — `*_VERSIONS` + položka `DIALECTS`
-   (`headerElement`, `baseJvfVersion`).
+1. `jvf_dtm_types`: verze JVF → `JVF_VERSIONS` + struktura XSD v
+   `JVF_VERSION_STRUCTURE` (`versions.ts`, `1.4` / `1.5`); dialekt →
+   `*_VERSIONS` + položka `DIALECTS` (`dialects.ts`: `headerElement`,
+   `baseJvfVersion`, `crossObjectTopology`).
 2. XSD do `jvf_parser/docs/<id>/xsd`, profil v `scripts/generate-types.ts`
    (`profileFor`), skript `generate:<id>`, `src/<id>/types.ts` (re-export).
-3. Parser dialektu v `src/dialects/<id>.ts` (+ registrace v `registry.ts`),
-   katalog/číselníky do map v `src/router.ts`.
-4. Styly (`src/<id>/generated/styles.ts`) → `STYLES_BY_DIALECT` v
-   `src/styles/resolve.ts` (rozšíření číselníků u objektů JVF →
-   `EXTENSIONS_BY_DIALECT`); SVG do `jvf_viewer/public/symboly/<dialekt>/`.
-   Pořadí vzhledu (`src/styles/look.ts`) se nemění — viewer i CAD ho
-   převezmou samy.
-5. Topologie: `crossObjectChecksForVersion` (`jvf_topology/src/1.4.3/index.ts`).
-6. Viewer: režim v `APP_MODES` (`state/appMode.ts` — název, cesta, titulek),
+3. **Popis verze** v `jvf_parser/src/versionDescriptors.ts`
+   (`VERSION_DESCRIPTORS`, kompilátor hlídá úplnost): struktura se vezme
+   z registru, `load` = dynamický `import()` katalogu, číselníků a u dialektu
+   stylů (`styles` / `extensions` z `src/<id>/generated/styles.ts`). Router
+   vybírá jádro parseru podle struktury — sám se nemění. Data verze se
+   **načítají líně** (`loadVersionData` / `parseJvfDtmWithData`); synchronní
+   čtenáři (`getEntityCatalog`, `labelForAttribute`, `getStyleTable`, …)
+   u nenačtené verze vyhodí chybu. Mimo 1.4.3 tedy v testech
+   `beforeAll(loadVersionData…)`, ve vieweru se o to stará
+   `state/versionData.ts` (`ensureVersionData` při načtení souboru,
+   přednačtení aktivní verze, legenda).
+4. Parser dialektu v `src/dialects/<id>.ts` (+ registrace v `registry.ts`).
+   SVG značek do `jvf_viewer/public/symboly/<dialekt>/`. Pořadí vzhledu
+   (`src/styles/look.ts`) se nemění — viewer i CAD ho převezmou samy.
+5. Topologie: páry podle základní verze JVF v `TOPOLOGY_PAIRS_BY_VERSION`
+   (`jvf_topology/src/1.4.3/index.ts`, jen u nové verze JVF); meziobjektové
+   kontroly dialektu řídí `crossObjectTopology`.
+6. Testy katalogu: verzi přidat do `jvf_parser/tests/catalog-integrity.test.ts`
+   (počty XSD) — `tests/katalog/variant-map.test.ts` ji projde sám.
+7. Viewer: režim v `APP_MODES` (`state/appMode.ts` — název, cesta, titulek),
    přepis cesty ve `vercel.json`, barevné schéma v
    `scripts/viewer/build-app-themes.ts` (→ `src/app-themes.css`), barva
    odznaku v `app-m3.css`, ukázky s `data-mode` v `index.html`, info modal,
@@ -433,10 +448,14 @@ ekvivalentní z pohledu pokrytí — volba je čistě prezenční.
 - GML: `GmlPoint`, `GmlLineString`, `GmlPolygon`, `GmlMultiCurve`
 - Enumy: `TypZapisu`, `ZapisObjektuType`, `ObsahovaCast`
 
-**`jvf-parser`** — XML → typované objekty:
-- `parseJvfDtm`
-- Re-export typů z `jvf-dtm-types` (zpětná kompatibilita)
-- `ENTITY_CATALOG` + sdílené atributy z generovaných modulů
+**`jvf-parser`** — XML → typované objekty (výslovný seznam exportů v `src/index.ts`):
+- `parseJvfDtm` (synchronní), `parseJvfDtmWithData` (+ počká na data verze)
+- Data verzí: `loadVersionData`, `isVersionDataLoaded`; synchronní čtenáři
+  `getEntityCatalog`, `getEnumLabels`, `getBooleanAttrs`, `labelForAttribute`,
+  `getStyleTable`, `getExtensionTable` (nenačtená verze → chyba; 1.4.3 vždy)
+- Popis verzí `VERSION_DESCRIPTORS` (struktura XSD + načítač dat)
+- Re-export typů a registru verzí z `jvf-dtm-types` (zpětná kompatibilita)
+- `ENTITY_CATALOG` / `ENUM_LABELS` — jen 1.4.3, `@deprecated`
 
 **`jvf-topology`** — validace:
 - `runAllChecks(dtm, mode?)` — hlavní vstupní bod.
@@ -453,7 +472,9 @@ ekvivalentní z pohledu pokrytí — volba je čistě prezenční.
   `SNAP_TOLERANCE` = 0.05 m)
 - Páry objektových typů: `DEFBOD_PLOCHA_PAIRS` (65 párů, 1.4.3),
   `DEFBOD_PLOCHA_PAIRS_1501` (66 párů, 1.5.x), výběr `defBodPlochaPairsForVersion`;
-  `OSA_OBVOD_PAIRS`, `OSA_OBVOD_PAIRS_1501`
+  `OSA_OBVOD_PAIRS`, `OSA_OBVOD_PAIRS_1501`; tabulka podle základní verze
+  JVF `TOPOLOGY_PAIRS_BY_VERSION` (meziobjektové kontroly dialektu vypíná
+  `crossObjectTopology: false` v `DIALECTS`, dnes UDM)
 
 **Chování duplicitních kontrol v changeset souborech:**
 Dvojice `ZapisObjektu='d' + 'i'/'u'` se stejnou geometrií se **nepovažuje

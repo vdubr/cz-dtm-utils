@@ -94,7 +94,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     žádný soubor ve `jvf_viewer/src`, `jvf_cad/src`, `jvf_topology/src`
     nepřestal typově sedět; seznam odebraných exportů v resume.
 
-- [ ] **T10 — Dokumentace** — pravidla `CLAUDE.md`
+- [x] **T10 — Dokumentace** — pravidla `CLAUDE.md`
   - `CLAUDE.md`: postup „Přidání dalšího dialektu / verze" upravit podle
     nového popisu verze a `loadVersionData`; `CHANGELOG.md` `[Unreleased]` →
     `Změněno`: rychlejší načtení aplikace (jen při hotovém T4, s čísly z měření).
