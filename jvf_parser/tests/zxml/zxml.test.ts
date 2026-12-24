@@ -3,7 +3,7 @@
  * 1.4.2.1 (nad JVF 1.4.3, oficiální ukázka SŽ) a 1.5.1.6 (nad JVF 1.5.0.2,
  * ukázky generované `scripts/zxml/samplegen.py`, validní proti XSD).
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -15,6 +15,9 @@ import {
   formatVersionLabel,
   dialectOf,
 } from '../../src/index.js';
+import { loadAllVersionData } from '../loadAllVersionData.js';
+
+beforeAll(loadAllVersionData);
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const S = (v: string, name: string): string => readFileSync(resolve(ROOT, `samples/${v}`, name), 'utf-8');

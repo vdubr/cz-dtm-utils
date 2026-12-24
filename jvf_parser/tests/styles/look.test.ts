@@ -6,7 +6,7 @@
  * každý záznam ukázek stejný vzhled jako dřívější ruční složení řetězce
  * (viewer `dialectStyle.ts` + `jvfLayers.ts`, CAD `exportDxf`).
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
@@ -29,11 +29,14 @@ import {
   resolveLook,
   resolveRepresentativeAppearance,
   resolveRepresentativeLook,
-  UDM_STYLES,
   usesDialectStyle,
-  ZXML_STYLES,
   type ResolvedLook,
 } from '../../src/index.js';
+import { UDM_STYLES } from '../../src/udm-2.1.1/generated/styles.js';
+import { ZXML_STYLES } from '../../src/zxml-1.5.1.6/generated/styles.js';
+import { loadAllVersionData } from '../loadAllVersionData.js';
+
+beforeAll(loadAllVersionData);
 
 const ROOT = resolve(import.meta.dirname, '../..');
 

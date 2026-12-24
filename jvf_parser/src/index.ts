@@ -7,6 +7,7 @@ export * from './1.4.3/index.js';
 // poslední má v použitém bundleru přednost před `export *`).
 export {
   parseJvfDtm,
+  parseJvfDtmWithData,
   getEntityCatalog,
   getEnumLabels,
   getBooleanAttrs,
@@ -18,6 +19,11 @@ export {
   isErrorProtocolXml,
 } from './router.js';
 export type { EntityCatalog, EntityMeta as CatalogEntityMeta, GeomKind } from './catalog.js';
+
+// Data verzí (katalog, číselníky, styly) — 1.4.3 vždy, ostatní verze až po
+// `loadVersionData` (čtenáři výše jsou synchronní a čtou mezipaměť).
+export { loadVersionData, isVersionDataLoaded } from './versionData.js';
+export type { VersionData } from './versionData.js';
 
 // Registr dialektů (UDM, ŽXML) — detekce a parsování.
 export { PARSER_DIALECTS, getParserDialect } from './dialects/registry.js';
@@ -77,10 +83,9 @@ export {
   resolveKatalogAppearance,
   resolveKatalogRepresentativeAppearance,
 } from './katalog/appearance.js';
-export { ZXML_STYLES } from './zxml-1.5.1.6/generated/styles.js';
-// Tabulka vzhledu UDM 2.1.1 (generuje scripts/udm/build-udm-styles.py);
-// vzhled záznamu řeší obecné getObjectStyle / resolveAppearance výše.
-export { UDM_STYLES } from './udm-2.1.1/generated/styles.js';
+// Tabulky vzhledu dialektů (UDM_STYLES, ZXML_STYLES) se z kořene
+// neexportují — jsou součástí dat verze (`getStyleTable` po
+// `loadVersionData`); vzhled záznamu řeší getObjectStyle / resolveAppearance.
 export type { UdmAppearance, UdmAttrRule, UdmObjectStyle } from './udm-2.1.1/generated/styles.js';
 
 // Protokol chyb (ServisJVFDTM/ProtokolChyb) — samostatný artefakt (R5).

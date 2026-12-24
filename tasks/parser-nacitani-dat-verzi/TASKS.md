@@ -28,7 +28,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** nový soubor `jvf_parser/tests/version-data.test.ts`
     zelený na nezměněném kódu; `npm test -w jvf-parser` zelené.
 
-- [ ] **T3 — Parser: `loadVersionData` + synchronní mezipaměť** — README §B, R2/R3/R4
+- [x] **T3 — Parser: `loadVersionData` + synchronní mezipaměť** — README §B, R2/R3/R4
   - `src/versionData.ts`, úprava `router.ts`, `styles/resolve.ts`, `index.ts`
     (odstranit `UDM_STYLES` / `ZXML_STYLES` z kořene); testy parseru načítají
     data v `beforeAll`; test chyby u nenačtené verze.

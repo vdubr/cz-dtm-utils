@@ -4,7 +4,7 @@
  * vrací vlastní neprázdná data; neznámá verze spadne na nejnovější verzi
  * téhož dialektu, u JVF na `DEFAULT_VERSION`.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import {
   DEFAULT_VERSION,
   allSupportedVersions,
@@ -17,6 +17,9 @@ import {
   labelForAttribute,
   usesDialectStyle,
 } from '../src/index.js';
+import { loadAllVersionData } from './loadAllVersionData.js';
+
+beforeAll(loadAllVersionData);
 
 const VERSIONS = allSupportedVersions();
 

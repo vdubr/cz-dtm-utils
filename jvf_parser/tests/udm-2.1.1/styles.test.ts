@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ZaznamObjektu } from 'jvf-dtm-types';
+import { UDM_STYLES } from '../../src/udm-2.1.1/generated/styles.js';
 import {
-  UDM_STYLES,
   getObjectStyle,
   resolveAppearance,
   resolveRepresentativeAppearance,

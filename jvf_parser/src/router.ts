@@ -22,7 +22,6 @@ import {
   dialectOf,
   dialectVersionId,
   isJvfBaseVersion,
-  isSupportedVersion,
   type DialectVersion,
   type JvfDtm,
   type JvfVersion,
@@ -31,55 +30,7 @@ import { parseJvfDtm as parseJvfDtm143 } from './1.4.3/parser.js';
 import { parseJvfDtm1501 } from './1.5.0.1/parser.js';
 import { PARSER_DIALECTS, getParserDialect } from './dialects/registry.js';
 import type { EntityCatalog } from './catalog.js';
-import { ENTITY_CATALOG as CATALOG_143 } from './1.4.3/generated/entities.js';
-import { ENTITY_CATALOG as CATALOG_1501 } from './1.5.0.1/generated/entities.js';
-import { ENTITY_CATALOG as CATALOG_1502 } from './1.5.0.2/generated/entities.js';
-import { ENTITY_CATALOG as CATALOG_UDM_211 } from './udm-2.1.1/generated/entities.js';
-import { ENTITY_CATALOG as CATALOG_ZXML_1421 } from './zxml-1.4.2.1/generated/entities.js';
-import { ENTITY_CATALOG as CATALOG_ZXML_1516 } from './zxml-1.5.1.6/generated/entities.js';
-import * as L143 from './1.4.3/generated/enum-labels.js';
-import * as L1501 from './1.5.0.1/generated/enum-labels.js';
-import * as L1502 from './1.5.0.2/generated/enum-labels.js';
-import * as LUDM211 from './udm-2.1.1/generated/enum-labels.js';
-import * as LZXML1421 from './zxml-1.4.2.1/generated/enum-labels.js';
-import * as LZXML1516 from './zxml-1.5.1.6/generated/enum-labels.js';
-
-/** Katalogy entit podle verze — každá podporovaná verze musí mít záznam. */
-const CATALOGS: Readonly<Record<JvfVersion, EntityCatalog>> = {
-  '1.4.3': CATALOG_143,
-  '1.5.0.1': CATALOG_1501,
-  '1.5.0.2': CATALOG_1502,
-  'udm-2.1.1': CATALOG_UDM_211,
-  'zxml-1.4.2.1': CATALOG_ZXML_1421,
-  'zxml-1.5.1.6': CATALOG_ZXML_1516,
-};
-
-interface LabelModule {
-  ENUM_LABELS: Record<string, Record<string, string>>;
-  BOOLEAN_ATTRS: readonly string[];
-}
-
-const LABELS: Readonly<Record<JvfVersion, LabelModule>> = {
-  '1.4.3': L143,
-  '1.5.0.1': L1501,
-  '1.5.0.2': L1502,
-  'udm-2.1.1': LUDM211,
-  'zxml-1.4.2.1': LZXML1421,
-  'zxml-1.5.1.6': LZXML1516,
-};
-
-const BOOLEAN_ATTRS_BY_VERSION = new Map<JvfVersion, ReadonlySet<string>>(
-  (Object.keys(LABELS) as JvfVersion[]).map((v) => [v, new Set(LABELS[v].BOOLEAN_ATTRS)])
-);
-
-/**
- * Neznámá verze → nejnovější verze téhož dialektu, u JVF `DEFAULT_VERSION`
- * (graceful — volající může mít v ruce surové id ze staršího/novějšího souboru).
- */
-function knownVersion(version: string): JvfVersion {
-  if (isSupportedVersion(version)) return version;
-  return dialectOf(version)?.latest ?? DEFAULT_VERSION;
-}
+import { getVersionData, loadVersionData } from './versionData.js';
 
 /** Přečte hodnotu `<VerzeJVFDTM>` z raw XML (bez plného parsování). */
 export function detectVersionString(xml: string): string | null {
@@ -179,28 +130,46 @@ export function parseJvfDtm(xml: string): JvfDtm {
 }
 
 /**
+ * Naparsuje soubor (`parseJvfDtm`) a počká na data jeho verze
+ * (`loadVersionData`) — pak smí volající synchronně číst katalog, číselníky
+ * i styly verze `dtm.verze`.
+ */
+export async function parseJvfDtmWithData(xml: string): Promise<JvfDtm> {
+  const dtm = parseJvfDtm(xml);
+  await loadVersionData(dtm.verze);
+  return dtm;
+}
+
+/*
+ * Čtenáři dat verze — synchronní, čtou mezipaměť `versionData.ts`.
+ * Neznámá verze → nejnovější verze téhož dialektu / `DEFAULT_VERSION`;
+ * nenačtená verze → chyba (zavolej `loadVersionData`). `1.4.3` je načtená vždy.
+ */
+
+/**
  * Katalog entit pro danou verzi (R3). `ENTITY_CATALOG` (bez argumentu, =1.4.3)
  * zůstává exportován pro zpětnou kompatibilitu.
  */
 export function getEntityCatalog(version: JvfVersion | string): EntityCatalog {
-  return CATALOGS[knownVersion(version)];
+  return getVersionData(version).catalog;
 }
 
 /** Tabulka číselníků `název atributu → { kód → popisek }` pro danou verzi. */
 export function getEnumLabels(
   version: JvfVersion | string
 ): Readonly<Record<string, Record<string, string>>> {
-  return LABELS[knownVersion(version)].ENUM_LABELS;
+  return getVersionData(version).labels;
 }
 
 /** Množina názvů `xs:boolean` atributů (v XML 0/1) pro danou verzi. */
 export function getBooleanAttrs(version: JvfVersion | string): ReadonlySet<string> {
-  return BOOLEAN_ATTRS_BY_VERSION.get(knownVersion(version)) ?? new Set();
+  return getVersionData(version).booleanAttrs;
 }
 
 /**
  * Vrátí český popisek hodnoty atributu (`kód → text`) pro daný atribut,
- * nebo `undefined` u neznámého atributu/kódu (graceful degradation, A3).
+ * nebo `undefined` u neznámého atributu/kódu (graceful degradation, A3) —
+ * jen u načtené verze; nenačtená verze → chyba (`loadVersionData`).
  * `value` se porovnává jako string (číselný i řetězcový kód shodně).
  *
  * Pokrývá dva druhy kódovaných atributů:
