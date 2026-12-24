@@ -18,7 +18,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     a `ol` (bajty i % brotli) a **výslovné rozhodnutí podle R1**: „T3–T5
     dělat / přeskočit" s čísly.
 
-- [ ] **T2 — Testy stávajícího chování čtení dat verzí** — README §B
+- [x] **T2 — Testy stávajícího chování čtení dat verzí** — README §B
   - Doplnit do testů parseru jistotu před refaktorem: pro každou z šesti
     verzí `getEntityCatalog`, `getEnumLabels`, `getBooleanAttrs`,
     `getStyleTable`, `getExtensionTable` vrací neprázdná / očekávaná data
