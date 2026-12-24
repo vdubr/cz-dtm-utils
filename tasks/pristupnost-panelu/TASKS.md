@@ -76,7 +76,7 @@ ovládání myší beze změny (R8).
   - **Akceptace:** úchyt má fokus a obrys; šipka vlevo / vpravo změní šířku
     o 24 px v mezích 280 px až 60 % okna.
 
-- [ ] **T8 — O aplikaci a CHANGELOG** — README §F (pravidlo `CLAUDE.md`)
+- [x] **T8 — O aplikaci a CHANGELOG** — README §F (pravidlo `CLAUDE.md`)
   - `src/ui/infoModal.ts`: odstavec o ovládání klávesnicí.
   - `CHANGELOG.md` `[Unreleased]` → `Přidáno`: ovládání seznamů klávesnicí
     a fokus v oknech.

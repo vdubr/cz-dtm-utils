@@ -185,6 +185,26 @@ export const INFO_CONTENT_HTML = `
       jako spodní panel`)}.
     </li>
     <li>
+      <strong>Ovládání klávesnicí</strong> — tabulátorem
+      (<em>Shift+Tab</em> zpět) se přechází mezi ovládacími prvky a obrys
+      ukazuje, kde je fokus. Každý seznam — vrstvy výkresu, Přehled prvků,
+      nálezy kontroly — je jedna zastávka tabulátoru; uvnitř se pohybuje
+      <strong>šipkami nahoru / dolů</strong>, <em>Home</em> / <em>End</em>
+      skočí na první / poslední položku. <em>Enter</em> (nebo mezerník) na
+      hlavičce skupiny ji rozbalí / sbalí, na řádku prvku či nálezu ho vybere
+      a přiblíží na něj, na vrstvě ji skryje / zobrazí. <strong>Šipka
+      vpravo</strong> skupinu rozbalí (na rozbalené přejde na první řádek),
+      <strong>šipka vlevo</strong> ji sbalí a z řádku skočí na hlavičku jeho
+      skupiny. Oko kategorie v Přehledu prvků je v pořadí tabulátoru hned za
+      hlavičkou. Šířku Přehledu prvků a panelu kontroly mění i úchyt na
+      levém okraji panelu — šipkami vlevo / vpravo po 24 px.
+      <em>Esc</em> zavře otevřené okno (O aplikaci, Legenda, dialog,
+      zpětná vazba), jinak otevřený boční panel; fokus z okna (nebo
+      z panelu) se pak vrátí na tlačítko, které ho otevřelo. Okna drží fokus v sobě
+      (tabulátor z nich neuteče); v Legendě skočí <code>/</code> do
+      hledání.
+    </li>
+    <li>
       <strong>Měření</strong> — tlačítko s pravítkem vlevo dole (ve 2D mapě
       i ve 3D scéně) zapne měření (podobně jako na mapy.cz). Klikáním
       přidáváte body; vzdálenost se počítá průběžně i k pozici kurzoru a od
