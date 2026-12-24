@@ -1,0 +1,13 @@
+// Typová kontrola edge funkcí Vercelu (`api/*.ts`). Jen kontrola — sestavuje
+// je Vercel sám. Edge runtime má Web API (fetch, Request, Response), ne Node,
+// proto `lib` s DOM a prázdné `types`.
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "noEmit": true,
+    "incremental": false
+  },
+  "include": ["*.ts"]
+}

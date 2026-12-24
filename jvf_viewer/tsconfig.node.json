@@ -1,0 +1,20 @@
+// Typová kontrola souborů vieweru mimo `src/`, které běží v Node: konfigurace
+// Vite / Vitest / Playwright, generátor stránky `/about` a e2e testy.
+// Jen kontrola (`noEmit`), nic se nesestavuje. Přísnost stejná jako `src/`;
+// DOM v `lib` kvůli kódu v `page.evaluate()` a importům z `src/`.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": [
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "aboutPage.ts",
+    "e2e/**/*"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

@@ -45,7 +45,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     („starý odkaz ?mode=jzm…", „stará adresa /jzm…") zelené; kontrola `curl`
     na `308` zapsaná v resume jako „ověřit po nasazení".
 
-- [ ] **T5 — Společný `tsconfig.base.json` a typová kontrola souborů mimo `src`** — README §D, R5/R6
+- [x] **T5 — Společný `tsconfig.base.json` a typová kontrola souborů mimo `src`** — README §D, R5/R6
   - `tsconfig.base.json` v kořeni + `extends` ve čtyřech knihovnách;
     `jvf_viewer/tsconfig.node.json`, `api/tsconfig.json`; rozšířit skripty
     `typecheck`; `@types/node` do `devDependencies` kořene; opravit nově

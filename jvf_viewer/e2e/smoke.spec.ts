@@ -2,6 +2,13 @@ import { test, expect, type Page } from '@playwright/test';
 import { loadSample, fixturePath, openDtmCard, openKnCard, openTool, switchMode, type JvfDebug } from './helpers';
 
 /**
+ * Modul měření načtený v prohlížeči z dev serveru (`import('/src/…')` uvnitř
+ * `page.evaluate`). Cesta je adresa dev serveru, ne cesta k souboru, takže ji
+ * TypeScript nerozliší (`as string`) — typ dodá tento alias.
+ */
+type MeasureMath = typeof import('../src/map/measureMath');
+
+/**
  * Kolik prvků 2D mapy style funkce vrstev opravdu kreslí, seskupeno podle
  * vlastnosti prvku (`jvfElementName`, `jvfZapisObjektu`, …) nebo značky
  * záznamu (`tags.part`, `tags.level` — objekt `jvfTags`, viz
@@ -741,7 +748,7 @@ test.describe('Sekce Projekty', () => {
     type Dbg = { olMap: import('ol/Map').default; getJvfLayers: () => Array<{ olLayer: import('ol/layer/Vector').default }> };
     const centerInProject = () => page.evaluate(() => {
       const d = (window as unknown as { __jvfDebug: Dbg }).__jvfDebug;
-      const ext = d.getJvfLayers()[0]!.olLayer.getSource()!.getExtent();
+      const ext = d.getJvfLayers()[0]!.olLayer.getSource()!.getExtent()!;
       const c = d.olMap.getView().getCenter()!;
       const pad = 200;
       return c[0]! >= ext[0]! - pad && c[0]! <= ext[2]! + pad && c[1]! >= ext[1]! - pad && c[1]! <= ext[3]! + pad;
@@ -1669,8 +1676,8 @@ test.describe('Modály a ovládání', () => {
     ] as const;
     // Očekávané hodnoty ze stejných funkcí (modul načtený z dev serveru).
     const expected = (n: number) => page.evaluate(async ({ px, n }) => {
-      const m = await import('/src/map/measureMath.ts');
-      const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
+      const m: MeasureMath = await import('/src/map/measureMath.ts' as string);
+      const d =(window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
       const coords = px.slice(0, n).map((p) => d.olMap.getCoordinateFromPixel([p[0], p[1]])!);
       return {
         length: m.formatLength(m.polylineLength(coords)),
@@ -1732,7 +1739,7 @@ test.describe('Modály a ovládání', () => {
     await expect(card.locator('[data-measure="points"]')).toHaveText('3 (uzavřeno)');
 
     const r = await page.evaluate(async () => {
-      const m = await import('/src/map/measureMath.ts');
+      const m: MeasureMath = await import('/src/map/measureMath.ts' as string);
       const pts = (window as unknown as { __jvfDebug: { measurePoints: () => number[][] } }).__jvfDebug.measurePoints();
       return {
         n: pts.length,
@@ -1864,7 +1871,7 @@ test.describe('Modály a ovládání', () => {
 
     // Hodnoty v kartě odpovídají bodům (stejné funkce z dev serveru).
     const exp = await page.evaluate(async () => {
-      const m = await import('/src/map/measureMath.ts');
+      const m: MeasureMath = await import('/src/map/measureMath.ts' as string);
       const pts = (window as unknown as { __jvfDebug: Dbg }).__jvfDebug.measurePoints();
       return {
         len3d: m.formatLength(m.polylineLength3d(pts)),

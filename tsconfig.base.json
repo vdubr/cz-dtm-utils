@@ -1,0 +1,29 @@
+// Společné nastavení knihoven (jvf_dtm_types, jvf_parser, jvf_topology, jvf_cad).
+// Cesty (outDir, rootDir, include, exclude) si drží každá knihovna sama — tady
+// by se vztahovaly ke kořeni repa. Výjimka je `tsBuildInfoFile` přes
+// `${configDir}` (TypeScript ≥ 5.5) = složka knihovny, která soubor rozšiřuje.
+// Viewer má vlastní tsconfig (mírnější: bez noUncheckedIndexedAccess
+// a exactOptionalPropertyTypes), api/ tento soubor rozšiřuje.
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "incremental": true,
+    "tsBuildInfoFile": "${configDir}/dist/tsconfig.tsbuildinfo"
+  }
+}
