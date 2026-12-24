@@ -53,7 +53,7 @@ ovládání myší beze změny (R8).
     neviditelná), druhý stisk ji vrátí; hledání vrstev dál filtruje; vzhled
     položek stejný ve světlém i tmavém motivu.
 
-- [ ] **T5 — Přehled prvků z klávesnice** — README §B, §E, R1, R2, R4, R5, R7
+- [x] **T5 — Přehled prvků z klávesnice** — README §B, §E, R1, R2, R4, R5, R7
   - Tlačítko pro rozbalení v hlavičce, řádek s `role="button"`, pohyb
     šipkami, zachování fokusu přes překreslení, `aria-expanded`,
     `aria-current`.

@@ -36,7 +36,6 @@ import {
   activeTarget,
   expandedGroups,
   expandedRecords,
-  getActiveRow,
   groupKey,
   initFeatureList,
   recordKey,
@@ -144,13 +143,16 @@ export function showFeatures(objekty: ObjektovyTyp[]): void {
 }
 
 export function hideFeatures(): void {
+  // Fokus v panelu (Esc v seznamu, křížek) by se zavřením ztratil — vrátit
+  // ho na tlačítko „Přehled prvků“, které panel otevírá.
+  const hadFocus = panel.contains(document.activeElement);
   panel.style.display = 'none';
   clearAllHighlights();
-  const activeRow = getActiveRow();
-  if (activeRow) { activeRow.classList.remove('active'); setActiveRow(null); }
+  setActiveRow(null);
   clearSelection('features');
   onHideCallback?.();
   notifyMapAreaResized();
+  if (hadFocus) document.getElementById('btn-features')?.focus();
 }
 
 export function isFeaturesPanelVisible(): boolean {
@@ -226,19 +228,16 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
 
   const rowSelector =
     `.feature-row[data-element="${CSS.escape(elementName)}"][data-id="${CSS.escape(objectId)}"]`;
+  // Rychlá cesta: řádek už v seznamu je — jen přesunout označení.
   let row = needsRender ? null : list.querySelector<HTMLElement>(rowSelector);
-  if (row) {
-    // Rychlá cesta: řádek už v seznamu je — jen přesunout označení.
-    const activeRow = getActiveRow();
-    if (activeRow && activeRow !== row) activeRow.classList.remove('active');
-  } else {
+  if (!row) {
     renderRows();
     row = list.querySelector<HTMLElement>(rowSelector);
   }
 
   if (row) {
+    // Označení + zastávka tabulátoru; fokus zůstává v mapě.
     setActiveRow(row);
-    row.classList.add('active');
     // Detail rozbalit
     showRowDetail(row);
     // Vybraný řádek nahoru seznamu, hned pod přišpendlenou hlavičku své

@@ -19,6 +19,7 @@ import { matchesFeatureFilter } from '../state/featureFilter.js';
 import { getProject, isMultiProject, resolveLayerKey, resolveProjectKey } from '../state/projects.js';
 import { renderAttributes } from './featureRecordDetail.js';
 import { matchesFilter } from './featureFilterChips.js';
+import { attachRovingFocus, type RovingFocus } from './rovingFocus.js';
 
 /** Prvek seznamu a data panelu, nad kterými seznam pracuje. */
 interface FeatureListContext {
@@ -30,10 +31,46 @@ interface FeatureListContext {
 }
 
 let context: FeatureListContext | null = null;
+/**
+ * Pohyb šipkami (R4): hlavičky skupin (tlačítko rozbalení) a řádky
+ * záznamů jsou jedna zastávka tabulátoru; oko kategorie je v pořadí jen
+ * u aktuální hlavičky. Přestavba seznamu fokus vrací podle klíče (R5).
+ */
+let roving: RovingFocus | null = null;
 
 /** Předá seznamu jeho prvek stránky a přístup k datům panelu (`featuresPanel.ts`). */
 export function initFeatureList(ctx: FeatureListContext): void {
   context = ctx;
+  roving = attachRovingFocus(ctx.list, {
+    itemSelector: '[data-focus-key]',
+    companionsOf: (item) =>
+      item.classList.contains('feature-group-toggle')
+        ? [...(item.parentElement?.querySelectorAll<HTMLElement>('.group-visibility-btn') ?? [])]
+        : [],
+    itemOf: (el) =>
+      el.closest('.feature-group-header')?.querySelector<HTMLElement>('.feature-group-toggle') ?? null,
+    onExpand: (item) => {
+      const gKey = item.dataset['groupKey'];
+      if (!gKey || !item.classList.contains('feature-group-toggle')) return false;
+      if (!expandedGroups.has(gKey)) {
+        toggleGroup(gKey);
+        return true;
+      }
+      // Rozbalená skupina → na její první řádek.
+      return firstRowKeyAfter(item.parentElement) ?? false;
+    },
+    onCollapse: (item) => {
+      const gKey = item.dataset['groupKey'];
+      if (!gKey) return false;
+      if (item.classList.contains('feature-group-toggle')) {
+        if (!expandedGroups.has(gKey)) return false;
+        toggleGroup(gKey);
+        return true;
+      }
+      // Řádek → hlavička jeho skupiny.
+      return groupFocusKey(gKey);
+    },
+  });
 }
 
 function listContext(): FeatureListContext {
@@ -41,13 +78,39 @@ function listContext(): FeatureListContext {
   return context;
 }
 
-/** Aktivní (vybraný) řádek seznamu, nebo `null`. */
-export function getActiveRow(): HTMLElement | null {
-  return activeRow;
+/** Klíč pohybu šipkami pro hlavičku skupiny / řádek záznamu (`data-focus-key`). */
+function groupFocusKey(gKey: string): string {
+  return `g:${gKey}`;
+}
+function rowFocusKey(gKey: string, key: string): string {
+  return `r:${gKey}|${key}`;
 }
 
+/** Klíč prvního ovladatelného řádku za hlavičkou skupiny (do další hlavičky). */
+function firstRowKeyAfter(header: HTMLElement | null): string | null {
+  for (let el = header?.nextElementSibling; el && !el.classList.contains('feature-group-header'); el = el.nextElementSibling) {
+    const key = (el as HTMLElement).dataset['focusKey'];
+    if (key) return key;
+  }
+  return null;
+}
+
+/**
+ * Označí vybraný řádek (třída `active`, `aria-current`) a zruší označení
+ * předchozího. Vybraný řádek je zároveň zastávkou tabulátoru seznamu —
+ * fokus se ale nepřesouvá (výběr z mapy nechává fokus v mapě).
+ */
 export function setActiveRow(row: HTMLElement | null): void {
+  if (activeRow && activeRow !== row) {
+    activeRow.classList.remove('active');
+    activeRow.removeAttribute('aria-current');
+  }
   activeRow = row;
+  if (!row) return;
+  row.classList.add('active');
+  row.setAttribute('aria-current', 'true');
+  const key = row.dataset['focusKey'];
+  if (key) roving?.focusKey(key);
 }
 
 let activeRow: HTMLElement | null = null;
@@ -104,8 +167,7 @@ function toggleGroup(key: string): void {
 function handleRowClick(row: HTMLElement, elementName: string, objectId: string): void {
   // Druhý klik → zrušit (toggle off)
   if (activeRow === row) {
-    row.classList.remove('active');
-    activeRow = null;
+    setActiveRow(null);
     clearSelection('features');
     clearAllHighlights();
     // Sbalit detail
@@ -114,10 +176,8 @@ function handleRowClick(row: HTMLElement, elementName: string, objectId: string)
     return;
   }
 
-  if (activeRow) activeRow.classList.remove('active');
-  activeRow = row;
+  setActiveRow(row);
   setSelection({ elementName, objectId, source: 'features' });
-  row.classList.add('active');
 
   // Rozbalit detail tohoto záznamu
   expandedRecords.add(recordKey(elementName, objectId));
@@ -137,6 +197,7 @@ export function showRowDetail(row: HTMLElement): void {
   const existing = rowDetail(row);
   if (existing) {
     existing.style.display = '';
+    setRowExpanded(row, true);
     return;
   }
   const z = rowRecords.get(row);
@@ -145,11 +206,18 @@ export function showRowDetail(row: HTMLElement): void {
   detail.className = 'feature-detail';
   detail.appendChild(renderAttributes(z));
   row.after(detail);
+  setRowExpanded(row, true);
 }
 
 function hideRowDetail(row: HTMLElement): void {
   const detail = rowDetail(row);
   if (detail) detail.style.display = 'none';
+  setRowExpanded(row, false);
+}
+
+/** `aria-expanded` ovladatelného řádku = jsou zobrazené atributy záznamu. */
+function setRowExpanded(row: HTMLElement, expanded: boolean): void {
+  if (row.dataset['focusKey']) row.setAttribute('aria-expanded', String(expanded));
 }
 
 /** Řádek v panelu: zvýraznit prvek a přiblížit na něj (klik do mapy zvýrazní bez přiblížení). */
@@ -161,13 +229,19 @@ function applyHighlight(elementName: string, objectId: string): void {
 
 /**
  * Překreslí seznam a zachová pozici scrollu — přepnutí oka u kategorie,
- * filtru nebo rozbalení skupiny nemá seznam vracet na začátek.
+ * filtru nebo rozbalení skupiny nemá seznam vracet na začátek. Fokus
+ * v seznamu (hlavička, řádek, oko) se vrátí na prvek se stejným klíčem,
+ * a když zmizel (filtr), na nejbližší předchozí (R5).
  */
 export function renderRows(): void {
   const { list } = listContext();
   const scrollTop = list.scrollTop;
-  renderRowsContent();
-  list.scrollTop = scrollTop;
+  const render = (): void => {
+    renderRowsContent();
+    list.scrollTop = scrollTop;
+  };
+  if (roving) roving.preserve(render);
+  else render();
 }
 
 function renderRowsContent(): void {
@@ -232,6 +306,7 @@ function renderRowsContent(): void {
     const chevron = document.createElement('span');
     chevron.className = `group-chevron${expanded ? ' expanded' : ''}`;
     chevron.textContent = expanded ? '▾' : '▸';
+    chevron.setAttribute('aria-hidden', 'true'); // stav nese aria-expanded
 
     const info = document.createElement('div');
     info.className = 'legend-item-info';
@@ -251,6 +326,7 @@ function renderRowsContent(): void {
 
     const eyeBtn = document.createElement('button');
     eyeBtn.type = 'button';
+    eyeBtn.tabIndex = -1; // v pořadí tabulátoru jen u aktuální hlavičky (rovingFocus)
     eyeBtn.className = 'group-visibility-btn';
     eyeBtn.setAttribute('aria-pressed', String(layerVisible));
     eyeBtn.title = layerVisible
@@ -267,8 +343,20 @@ function renderRowsContent(): void {
       track('layer_toggle', { type: ot.elementName, visible: isLayerVisible(layerKey), via: 'features' });
     });
 
+    // Tlačítko rozbalení (R1) nese šipku, náhled, název a počet; oko je jeho
+    // sourozenec (žádný ovládací prvek ve vnořeném). Klik kamkoli do hlavičky
+    // mimo oko dál rozbaluje (posluchač na hlavičce, klik na tlačítko k ní
+    // probublá; Enter / mezerník na tlačítku = klik).
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'feature-group-toggle';
+    toggle.tabIndex = -1;
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.dataset['focusKey'] = groupFocusKey(gKey);
+    toggle.dataset['groupKey'] = gKey;
     // Projekt se v řádcích neukazuje (ani barevně) — je v detailu záznamu.
-    header.append(chevron, buildLegendSwatchFor(ot), info, countBadge, eyeBtn);
+    toggle.append(chevron, buildLegendSwatchFor(ot), info, countBadge);
+    header.append(toggle, eyeBtn);
     header.addEventListener('click', () => toggleGroup(gKey));
     list.appendChild(header);
 
@@ -287,10 +375,22 @@ function renderRowsContent(): void {
         && selected.elementName === ot.elementName
         && selected.objectId === objectId;
 
+      // Řádek není `<button>` — ID se z něj kopíruje výběrem textu (R2).
       const row = document.createElement('div');
       row.className = `feature-row${hasTarget ? ' has-target' : ' no-target'}${isActive ? ' active' : ''}${layerVisible ? '' : ' layer-hidden'}`;
       row.dataset['element'] = ot.elementName;
       row.dataset['id'] = objectId;
+      if (hasTarget) {
+        row.setAttribute('role', 'button');
+        row.tabIndex = -1;
+        row.dataset['focusKey'] = rowFocusKey(gKey, key);
+        row.dataset['groupKey'] = gKey;
+        row.setAttribute('aria-expanded', 'false');
+      } else {
+        // Bez geometrie: mimo pořadí fokusu i pohyb šipkami.
+        row.setAttribute('aria-disabled', 'true');
+      }
+      if (isActive) row.setAttribute('aria-current', 'true');
 
       const zoomIcon = document.createElement('span');
       zoomIcon.className = 'feature-zoom-icon';

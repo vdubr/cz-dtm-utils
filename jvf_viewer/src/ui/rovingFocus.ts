@@ -67,7 +67,11 @@ export function resolveFocusKey(
 type ArrowResult = boolean | string;
 
 export interface RovingFocusOptions {
-  /** Selektor položek seznamu; každá má `data-focus-key`. */
+  /**
+   * Selektor položek seznamu; každá má `data-focus-key` a vzniká
+   * s `tabindex="-1"` (stejně tak její ovládací prvky) — zastávku
+   * tabulátoru (`0`) pak dostane jen aktuální.
+   */
   itemSelector: string;
   /** Šipka vpravo na položce (rozbalit skupinu). */
   onExpand?: (item: HTMLElement) => ArrowResult;
@@ -119,29 +123,42 @@ export function attachRovingFocus(container: HTMLElement, opts: RovingFocusOptio
     return opts.itemOf?.(el) ?? null;
   }
 
-  /** `tabindex` všech položek a jejich ovládacích prvků podle `currentKey`. */
-  function applyTabIndex(items: HTMLElement[]): HTMLElement | null {
-    let current: HTMLElement | null = null;
-    for (const item of items) {
-      const on = current === null && keyOf(item) === currentKey && isShownWithin(item, container);
-      if (on) current = item;
-      if (item.tabIndex !== (on ? 0 : -1)) item.tabIndex = on ? 0 : -1;
-      for (const c of companionsOf(item)) if (c.tabIndex !== (on ? 0 : -1)) c.tabIndex = on ? 0 : -1;
-    }
-    return current;
+  /** Viditelná položka s klíčem `key`, nebo `null`. */
+  function findItem(key: string): HTMLElement | null {
+    const el = container.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`);
+    return el && el.matches(itemSelector) && isShownWithin(el, container) ? el : null;
+  }
+
+  /**
+   * Z `current` udělá jedinou zastávku tabulátoru (s jejími ovládacími
+   * prvky). Položky a ovládací prvky vznikají s `tabindex="-1"` (stará
+   * zastávka se najde selektorem) — seznam má i tisíce řádků a průchod
+   * všemi by zdržel přestavbu.
+   */
+  function applyTabIndex(current: HTMLElement | null): void {
+    const on = current ? [current, ...companionsOf(current)] : [];
+    container.querySelectorAll<HTMLElement>('[tabindex="0"]').forEach((el) => {
+      if (!on.includes(el)) el.tabIndex = -1;
+    });
+    for (const el of on) el.tabIndex = 0;
   }
 
   /** Vybere aktuální položku podle `currentKey` (zmizela → předchozí podle `previousKeys`). */
   function settle(previousKeys: readonly string[]): HTMLElement | null {
-    const items = allItems();
-    const available = items.filter((el) => isShownWithin(el, container)).map(keyOf);
-    currentKey = resolveFocusKey(currentKey, previousKeys, available);
-    return applyTabIndex(items);
+    let current = currentKey === null ? null : findItem(currentKey);
+    if (!current) {
+      const items = visibleItems();
+      const key = resolveFocusKey(currentKey, previousKeys, items.map(keyOf));
+      current = items.find((el) => keyOf(el) === key) ?? null;
+    }
+    currentKey = current ? keyOf(current) : null;
+    applyTabIndex(current);
+    return current;
   }
 
   function moveTo(item: HTMLElement): void {
     currentKey = keyOf(item);
-    applyTabIndex(allItems());
+    applyTabIndex(item);
     item.focus();
   }
 
@@ -149,7 +166,7 @@ export function attachRovingFocus(container: HTMLElement, opts: RovingFocusOptio
     const item = itemFor(e.target as HTMLElement);
     if (!item || keyOf(item) === currentKey) return;
     currentKey = keyOf(item);
-    applyTabIndex(allItems());
+    applyTabIndex(item);
   });
 
   container.addEventListener('keydown', (e) => {
@@ -200,11 +217,10 @@ export function attachRovingFocus(container: HTMLElement, opts: RovingFocusOptio
       target.focus({ preventScroll: true });
     },
     focusKey(key, { focus = false } = {}) {
-      const items = allItems();
-      const item = items.find((el) => keyOf(el) === key && isShownWithin(el, container));
+      const item = findItem(key);
       if (!item) return false;
       currentKey = key;
-      applyTabIndex(items);
+      applyTabIndex(item);
       if (focus) item.focus();
       return true;
     },

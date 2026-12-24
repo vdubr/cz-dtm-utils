@@ -128,6 +128,183 @@ test.describe('Panel vrstev — klávesnice', () => {
   });
 });
 
+/** Zvýrazněný záznam ve 2D mapě (dev háček). */
+function highlighted2d(page: Page) {
+  return page.evaluate(() =>
+    (window as unknown as { __jvfDebug: { highlightedRef2d: () => { elementName: string; objectId: string } | null } })
+      .__jvfDebug.highlightedRef2d());
+}
+
+/** Otevře Přehled prvků klávesnicí a přejde tabulátorem z hledání do seznamu. */
+async function enterFeatureList(page: Page): Promise<void> {
+  await page.focus('#btn-features');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#features-panel')).toBeVisible();
+  await page.focus('#features-search');
+  await page.keyboard.press('Tab');
+}
+
+test.describe('Přehled prvků — klávesnice', () => {
+  test('rozbalení Enterem s fokusem na hlavičce, výběr řádku Enterem, šipka vlevo na hlavičku, Esc zavře panel', async ({ page }) => {
+    await loadSample(page);
+    await enterFeatureList(page);
+    const toggles = page.locator('#features-list .feature-group-toggle');
+    const first = toggles.first();
+    // Jedna zastávka tabulátoru: první hlavička (tlačítko rozbalení).
+    await expect(first).toBeFocused();
+    await expect(page.locator('#features-list [data-focus-key][tabindex="0"]')).toHaveCount(1);
+    // ukazka_ZPS (8 typů) se rozbalí sama → Enter sbalí, druhý Enter rozbalí;
+    // seznam se přitom staví znovu a fokus zůstává na hlavičce (R5).
+    await expect(first).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Enter');
+    await expect(first).toHaveAttribute('aria-expanded', 'false');
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(first).toHaveAttribute('aria-expanded', 'true');
+    await expect(first).toBeFocused();
+    // Šipka vlevo sbalí, vpravo rozbalí.
+    await page.keyboard.press('ArrowLeft');
+    await expect(first).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('ArrowDown');
+    await expect(toggles.nth(1)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowRight');
+    await expect(first).toHaveAttribute('aria-expanded', 'true');
+    await expect(first).toBeFocused();
+
+    // Šipka dolů na první řádek; Enter prvek vybere a zvýrazní v mapě.
+    await page.keyboard.press('ArrowDown');
+    const row = page.locator('#features-list .feature-row.has-target').first();
+    await expect(row).toBeFocused();
+    await expect(row).toHaveAttribute('role', 'button');
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+    await expect(row).toHaveClass(/active/);
+    await expect.poll(() => highlighted2d(page)).toEqual({
+      elementName: await row.getAttribute('data-element'),
+      objectId: await row.getAttribute('data-id'),
+    });
+    await expect(row).toBeFocused();
+    // Mezerník na dalším řádku vybere ten (předchozí výběr zruší).
+    await page.keyboard.press('ArrowDown');
+    const row2 = page.locator('#features-list .feature-row.has-target').nth(1);
+    await expect(row2).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(row2).toHaveAttribute('aria-current', 'true');
+    await expect(row).not.toHaveAttribute('aria-current', 'true');
+
+    // Šipka vlevo z řádku skočí na hlavičku jeho skupiny.
+    await page.keyboard.press('ArrowLeft');
+    await expect(first).toBeFocused();
+    // Esc zavře panel a fokus se vrátí na tlačítko „Přehled prvků“.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#features-panel')).toBeHidden();
+    await expect(page.locator('#btn-features')).toBeFocused();
+  });
+
+  test('oko kategorie z klávesnice skryje vrstvu a skupinu nerozbalí; tabulátor seznam opustí', async ({ page }) => {
+    await loadSample(page);
+    await enterFeatureList(page);
+    const header = page.locator('#features-list .feature-group-header').first();
+    const toggle = header.locator('.feature-group-toggle');
+    const eye = header.locator('.group-visibility-btn');
+    // Sbalit skupinu, ať je vidět, že ji oko nerozbalí.
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Oko je v pořadí tabulátoru hned za aktuální hlavičkou (ostatní oka ne).
+    await page.keyboard.press('Tab');
+    await expect(eye).toBeFocused();
+    await expect(page.locator('#features-list .group-visibility-btn[tabindex="0"]')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(header).toHaveClass(/layer-hidden/);
+    await expect(eye).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Seznam se přestavěl (viditelnost vrstev) — fokus zůstal na oku.
+    await expect(eye).toBeFocused();
+    const key = (await header.getAttribute('data-layer-key'))!;
+    await expect(page.locator(`#jvf-layers-list .layer-item[data-layer-key="${key}"]`)).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Space');
+    await expect(header).not.toHaveClass(/layer-hidden/);
+    await expect(eye).toBeFocused();
+    // Šipka dolů z oka = další hlavička.
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('#features-list .feature-group-toggle').nth(1)).toBeFocused();
+    // Tabulátor: oko aktuální hlavičky, pak ven ze seznamu.
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#features-list .group-visibility-btn').nth(1)).toBeFocused();
+    await page.keyboard.press('Tab');
+    expect(await focusInside(page, '#features-list')).toBe(false);
+  });
+
+  test('hledání přestaví seznam, fokus zůstane v poli; zmizelá položka předá zastávku tabulátoru nejbližší předchozí', async ({ page }) => {
+    await loadSample(page);
+    await enterFeatureList(page);
+    const items = page.locator('#features-list [data-focus-key]');
+    await page.keyboard.press('End');
+    await expect(items.last()).toBeFocused();
+    const headers = page.locator('#features-list .feature-group-header');
+    const groupsBefore = await headers.count();
+    // Hledání názvu první skupiny vyřadí poslední skupinu i s aktuálním
+    // řádkem; fokus zůstává v poli hledání (seznam si ho nebere).
+    const name = (await page.locator('#features-list .feature-group-name').first().textContent())!.trim();
+    await page.focus('#features-search');
+    await page.keyboard.type(name);
+    await expect.poll(() => headers.count()).toBeLessThan(groupsBefore);
+    await expect(page.locator('#features-search')).toBeFocused();
+    // Zastávka tabulátoru přešla na nejbližší předchozí položku, která zůstala
+    // (poslední řádek zbylé skupiny) — tabulátorem (přes křížek hledání) na ni.
+    await expect(page.locator('#features-list [data-focus-key][tabindex="0"]')).toHaveCount(1);
+    const stop = await page.locator('#features-list [data-focus-key][tabindex="0"]').getAttribute('data-focus-key');
+    expect(stop).toBe(await items.last().getAttribute('data-focus-key'));
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(items.last()).toBeFocused();
+  });
+
+  test('výběr prvku klikem v mapě fokus z mapy nepřesune; řádek se stane zastávkou tabulátoru', async ({ page }) => {
+    await page.setInputFiles('#file-input', fixturePath('test_klik_plocha.xml'));
+    await expect(page.locator('#btn-features')).toBeEnabled();
+    await page.locator('#btn-features').click();
+    await expect(page.locator('#features-panel')).toBeVisible();
+    // Počkat, až doběhne přiblížení na data (jako selection.spec.ts).
+    const view = () => page.evaluate(() => {
+      const v = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug.olMap.getView();
+      return [...v.getCenter()!, v.getResolution()!];
+    });
+    await expect.poll(async () => {
+      const a = await view();
+      await page.waitForTimeout(150);
+      const b = await view();
+      return a.reduce((s, x, i) => s + Math.abs(x - b[i]!), 0);
+    }).toBeLessThan(0.001);
+    const box = (await page.locator('#map-container').boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const active = page.locator('.feature-row.active');
+    await expect(active).toHaveCount(1);
+    await expect(active).toHaveAttribute('aria-current', 'true');
+    await expect(active).toHaveAttribute('tabindex', '0');
+    expect(await focusInside(page, '#features-panel')).toBe(false);
+  });
+
+  test('ID záznamu jde označit myší (řádek není tlačítko)', async ({ page }) => {
+    await loadSample(page);
+    await page.locator('#btn-features').click();
+    const id = page.locator('#features-list .feature-row.has-target .feature-row-id').first();
+    await expect(id).toBeVisible();
+    const text = (await id.textContent())!.trim();
+    const b = (await id.boundingBox())!;
+    await page.mouse.move(b.x + 1, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    expect(selected.length).toBeGreaterThan(5);
+    expect(text).toContain(selected.trim());
+  });
+});
+
 test.describe('Modální okna — fokus', () => {
   test('O aplikaci: fokus v okně, tabulátor nevyjde ven, Esc zavře a vrátí fokus na spouštěč', async ({ page }) => {
     await page.focus('#btn-app-launcher');

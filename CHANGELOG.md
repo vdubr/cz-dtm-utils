@@ -12,7 +12,13 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   tabulátoru, šipkami nahoru / dolů (Home / End) se v něm přechází mezi
   položkami a obrys ukazuje, kde je fokus. Panel vrstev: mezerník nebo
   Enter vrstvu skryje / zobrazí (čtečka obrazovky ohlásí přepínací
-  tlačítko).
+  tlačítko). Přehled prvků: Enter nebo šipka vpravo / vlevo rozbalí
+  a sbalí skupinu (čtečka ohlásí stav), Enter nebo mezerník na řádku
+  prvek vybere a přiblíží, šipka vlevo z řádku skočí na hlavičku skupiny,
+  oko kategorie je hned za hlavičkou; fokus zůstává na místě i při
+  překreslení seznamu (rozbalení, filtr, hledání). Esc panel zavře
+  a vrátí fokus na tlačítko „Přehled prvků“. ID záznamu jde dál označit
+  myší a zkopírovat.
 - **Okna ovladatelná klávesnicí** — O aplikaci, Legenda, potvrzovací
   dialogy, protokol chyb a zpětná vazba po otevření převezmou fokus
   (Legenda do hledání, dialog na hlavní tlačítko), tabulátor zůstává
