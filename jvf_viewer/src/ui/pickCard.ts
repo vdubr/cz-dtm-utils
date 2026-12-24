@@ -3,7 +3,7 @@
  * když je pod kurzorem víc prvků. Najetí na řádek (nebo fokus klávesnicí)
  * prvek dočasně zvýrazní, klik ho vybere stejně jako přímý klik na prvek.
  *
- * Zavírá se ✕, Esc, klikem mimo kartu a z main.ts při posunu mapy, přepnutí
+ * Zavírá se ✕, Esc, klikem mimo kartu a z app/pickInteraction.ts při posunu mapy, přepnutí
  * pohledu nebo změně dat (`closePickCard`).
  */
 import type { ObjektovyTyp } from 'jvf-parser';

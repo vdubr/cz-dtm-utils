@@ -33,7 +33,7 @@ import { highlightRef, initViewHighlight } from './highlight.js';
 export interface ViewSyncOptions {
   /** 2D mapa (zvýraznění a přiblížení ve 2D). */
   olMap: OlMap;
-  /** Aktuální 2D vrstvy JVF (přepočítává je `rebuildAll` v `main.ts`). */
+  /** Aktuální 2D vrstvy JVF (přepočítává je `rebuildAll` v `app/projectsController.ts`). */
   getLayers: () => JvfVectorLayer[];
 }
 

@@ -15,7 +15,7 @@ const svgTextureCache = new Map<string, THREE.Texture>();
 
 /**
  * Konverze nativní pixelové velikosti SVG na metry v terénu.
- * Stejná konvence jako ve 2D (`SVG_PX_TO_METERS` v jvfLayers.ts):
+ * Stejná konvence jako ve 2D (`SVG_PX_TO_METERS` v map/styleMath.ts):
  * 1 SVG-px = 0,01 mm na papíře × měřítko 1:500 = 0,005 m v terénu.
  *
  * Sprite.scale ve three.js je v world units (metrech, díky `sizeAttenuation`).

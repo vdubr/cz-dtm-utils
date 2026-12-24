@@ -339,7 +339,7 @@ function onUnsnap(): void {
 /**
  * Naplní přichytávání ve 2D aktuálně kreslenými prvky JVF. Volá se při
  * zapnutí a po každé změně dat, viditelnosti vrstev, filtru prvků či
- * changeset přepínačů (main.ts → refreshMeasureSnap). Ve 3D se přichytává
+ * changeset přepínačů (app/projectsController.ts, view/viewSync.ts → refreshMeasureSnap). Ve 3D se přichytává
  * přímo k viditelným objektům scény (viewer3d/measure3d.ts).
  */
 function refreshSnaps(): void {

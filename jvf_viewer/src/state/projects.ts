@@ -18,7 +18,7 @@ import type { JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-parser';
  *
  * Stav je modul-level singleton, konzistentní se vzorem
  * `state/featureFilter.ts` / `state/changesetToggle.ts`. Orchestraci
- * (rebuild vrstev, panelů, 3D) řídí `main.ts` — modul samotný žádné
+ * (rebuild vrstev, panelů, 3D) řídí `app/projectsController.ts` — modul samotný žádné
  * posluchače nepotřebuje.
  */
 

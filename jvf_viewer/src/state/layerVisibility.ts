@@ -5,7 +5,7 @@
  *
  * Klíč vrstvy = `resolveLayerKey(ot)` (`elementName`, při více projektech
  * kvalifikovaný `{projectId}:`). Reprezentace přes množinu skrytých vrstev:
- * prázdná = vše viditelné. Stav se resetuje při přestavbě dat (main.ts).
+ * prázdná = vše viditelné. Stav se resetuje při přestavbě dat (app/projectsController.ts).
  */
 export type LayerVisibilityListener = () => void;
 

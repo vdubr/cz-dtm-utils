@@ -2,7 +2,7 @@
  * Stavový řádek u spodního okraje mapy (2D i 3D): průběžně vypisuje všechny
  * prvky pod kurzorem — „Pod kurzorem (3): Hranice budovy ×2 · Podrobný bod ZPS".
  *
- * Plní ho hover handlery v main.ts (stejný hit-test jako klik a kurzor, nejvýš
+ * Plní ho hover handlery v app/pickInteraction.ts (stejný hit-test jako klik a kurzor, nejvýš
  * jednou za snímek). Viditelný jen s načtenými daty; `#map-area.has-hover-status`
  * nastaví `--hover-status-h`, o kterou se posunou ovládací prvky u spodního
  * okraje (nástroje, 3D navigace, atribuce). Na dotykových zařízeních bez

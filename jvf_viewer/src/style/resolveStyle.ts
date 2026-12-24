@@ -43,7 +43,7 @@ export const ZAPIS_HIGHLIGHT_COLORS: Record<
 /**
  * Strop velikosti bodové značky na obrazovce (delší strana, px). Do něj se
  * značka při přiblížení zvětšuje jako reálný objekt (1:500), nad ním už ne —
- * při velkém přiblížení by se značky překrývaly (2D i 3D, `threeScene.ts`).
+ * při velkém přiblížení by se značky překrývaly (2D `map/olStyles.ts`, 3D `viewer3d/sprites3d.ts`).
  */
 export const MAX_SYMBOL_PX = 20;
 
@@ -143,7 +143,7 @@ function buildResolvedStyle(l: ViewerLook | undefined, ot: ObjektovyTyp): Resolv
 
 /**
  * Resolve style for an ObjektovyTyp (vzhled objektu a geometrie, bez
- * záznamu). Exported so threeScene.ts can use the same logic.
+ * záznamu). Sdílí ho 2D i 3D.
  */
 export function resolveStyle(ot: ObjektovyTyp): ResolvedStyle {
   const style = buildResolvedStyle(resolveTypeLook(ot), ot);
