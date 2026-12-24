@@ -22,7 +22,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     aspoň tří ukázek (JVF, UDM, ŽXML); stávající chování ani exporty parseru
     se nemění (žádný existující test neupraven).
 
-- [ ] **T2 — Export do CAD volá `resolveLook`** — README §B, R4
+- [x] **T2 — Export do CAD volá `resolveLook`** — README §B, R4
   - Před úpravou uložit otisky DXF z ukázek (README, Verifikace bod 1).
   - `jvf_cad/src/export.ts:137-147` nahradit voláním sdílených funkcí;
     `options.styles` → `opts.styles`.

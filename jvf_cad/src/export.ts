@@ -17,18 +17,16 @@
  */
 import {
   endConnectors,
-  getExtensionTable,
   getStyleTable,
+  katalogLookToAppearance,
   offsetPolyline,
   pointsAlongLine,
-  resolveExtensionAppearance,
-  usesDialectStyle,
   labelForAttribute,
-  resolveAppearance,
-  resolveKatalogAppearance,
-  resolveKatalogRepresentativeAppearance,
-  resolveRepresentativeAppearance,
+  resolveLook,
+  resolveRepresentativeLook,
   type Appearance,
+  type LookOptions,
+  type ResolvedLook,
   type StyleTable,
 } from 'jvf-parser';
 import type { Geometry, GmlPolygon, JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
@@ -127,24 +125,26 @@ function toPoints(flat: readonly number[], dim: number, flatten: boolean): [numb
   return pts;
 }
 
+/** Vzhled ze sdíleného pořadí → obecný model CAD (Katalog převodem `katalogLookToAppearance`). */
+function toAppearance(r: ResolvedLook | undefined): Appearance | undefined {
+  if (!r) return undefined;
+  return r.source === 'katalog' ? katalogLookToAppearance(r.look) : r.appearance;
+}
+
 export function exportDxf(dtm: JvfDtm, options: ExportDxfOptions = {}): ExportDxfResult {
   const version = options.version ?? 'R2013';
   const flatten = options.flatten2D ?? false;
   const doc = new DxfDocument(version);
   const fillAreas = options.fillAreas ?? true;
-  // Dialekt (nebo zadaná tabulka) → jeho styly, čisté JVF DTM → Katalog DTM ČR.
-  // ŽXML: objekty JVF bez vlastního vzhledu Katalogem — stejně jako viewer.
-  const styles = options.styles ?? getStyleTable(dtm.verze);
-  const dialectFor = (ot: ObjektovyTyp): boolean =>
-    Boolean(styles) && (options.styles !== undefined || usesDialectStyle(dtm.verze, ot));
+  // Vzhled stejným pořadím jako viewer (`resolveLook` z jvf-parser): dialekt
+  // (nebo zadaná tabulka) → rozšíření číselníku dialektu → Katalog DTM ČR.
+  const lookOpts: LookOptions | undefined = options.styles ? { styles: options.styles } : undefined;
   const representative = (ot: ObjektovyTyp): Appearance | undefined =>
-    dialectFor(ot) ? resolveRepresentativeAppearance(styles!, ot) : resolveKatalogRepresentativeAppearance(ot);
-  // ŽXML: záznam objektu JVF s hodnotou z rozšíření číselníku SŽ podle SLD (jako viewer).
-  const extensions = options.styles ? undefined : getExtensionTable(dtm.verze);
+    toAppearance(resolveRepresentativeLook(dtm.verze, ot, lookOpts));
   const appearance = (ot: ObjektovyTyp, zaznam: ZaznamObjektu): Appearance | undefined =>
-    dialectFor(ot)
-      ? resolveAppearance(styles!, ot, zaznam)
-      : (extensions && resolveExtensionAppearance(extensions, ot, zaznam)) || resolveKatalogAppearance(ot, zaznam);
+    toAppearance(resolveLook(dtm.verze, ot, zaznam, lookOpts));
+  // Prefix typu čáry: soubor s tabulkou stylů (dialekt / zadaná) `UDM_`, jinak `DTM_`.
+  const styles = options.styles ?? getStyleTable(dtm.verze);
   let entities = 0;
   let skipped = 0;
 
