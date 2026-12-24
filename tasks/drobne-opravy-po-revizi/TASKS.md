@@ -29,7 +29,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** testy `util/changelogParse.test.ts` na správné chování;
     test nad skutečným `CHANGELOG.md` zelený; snímek O aplikaci v resume.
 
-- [ ] **T5 — Ochrana převýšení ≤ 0 a `flatCoordsToRing`** — položky 5, 6
+- [x] **T5 — Ochrana převýšení ≤ 0 a `flatCoordsToRing`** — položky 5, 6
   - `toScene`/`toSjtsk` s převýšením ≤ 0 → chyba nebo `1` (zvolit a zdůvodnit);
     `flatCoordsToRing` s rozměrem ≤ 0 → prázdný výsledek nebo chyba.
   - **Akceptace:** unit testy; žádný volající se nemění.

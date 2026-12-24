@@ -13,8 +13,10 @@ describe('toScene', () => {
     expect(toScene(origin, 3, -742490, -1043480, 275)).toEqual([10, 15, -20]);
   });
 
-  it('převýšení 0 zploští výšku na 0 (jako dnes v 3D scéně)', () => {
-    expect(toScene(origin, 0, -742490, -1043480, 275)).toEqual([10, 0, -20]);
+  it('převýšení ≤ 0 nebo nekonečné se nepřijme (RangeError)', () => {
+    for (const ex of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => toScene(origin, ex, -742490, -1043480, 275)).toThrow(RangeError);
+    }
   });
 });
 
@@ -27,9 +29,14 @@ describe('toSjtsk', () => {
     expect(toSjtsk(origin, 2, 10, 10, -20)).toEqual([-742490, -1043480, 275]);
   });
 
-  it('převýšení 0 se bere jako 1 (`|| 1`)', () => {
-    expect(toSjtsk(origin, 0, 10, 5, -20)).toEqual(toSjtsk(origin, 1, 10, 5, -20));
-    expect(toSjtsk(origin, 0, 10, 5, -20)).toEqual([-742490, -1043480, 275]);
+  it('převýšení ≤ 0 nebo nekonečné se nepřijme (RangeError)', () => {
+    for (const ex of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => toSjtsk(origin, ex, 10, 5, -20)).toThrow(RangeError);
+    }
+  });
+
+  it('kladné desetinné převýšení je platné', () => {
+    expect(toSjtsk(origin, 0.5, 10, 2.5, -20)).toEqual([-742490, -1043480, 275]);
   });
 });
 
@@ -53,9 +60,8 @@ describe('převod tam a zpět', () => {
     });
   }
 
-  it('převýšení 0: X a Y se vrátí, výška se ztratí (= střed dat)', () => {
-    // dnešní chování — viz resume T8: toScene násobí 0, toSjtsk dělí 1
-    const [sx, sy, sz] = toScene(origin, 0, -742123, -1043987, 300);
-    expect(toSjtsk(origin, 0, sx, sy, sz)).toEqual([-742123, -1043987, 270]);
+  it('převýšení 0 výšku nezahodí potichu — převod se odmítne', () => {
+    // dřív toScene násobil 0 a toSjtsk dělil 1 → výška = střed dat
+    expect(() => toScene(origin, 0, -742123, -1043987, 300)).toThrow(RangeError);
   });
 });

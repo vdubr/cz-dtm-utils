@@ -75,4 +75,10 @@ describe('flatCoordsToRing', () => {
   it('3D s neúplným posledním bodem (jen X, Y) bod ponechá', () => {
     expect(flatCoordsToRing([1, 2, 100, 3, 4], 3)).toEqual([[1, 2], [3, 4]]);
   });
+
+  it('rozměr menší než 2 nebo neceločíselný → prázdný výsledek (žádné zacyklení)', () => {
+    for (const dim of [0, -2, 1, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(flatCoordsToRing([1, 2, 3, 4], dim)).toEqual([]);
+    }
+  });
 });

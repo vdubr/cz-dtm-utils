@@ -50,8 +50,14 @@ export function adaptiveIconScale(resolution: number): number | null {
   return SVG_PX_TO_METERS / resolution;
 }
 
+/**
+ * Plochý seznam souřadnic (`srsDimension` = `dim`) → body [X, Y]; Z se
+ * zahodí. Rozměr menší než 2 nebo neceločíselný vrátí prázdný seznam
+ * (krok 0 by se zacyklil).
+ */
 export function flatCoordsToRing(flat: number[], dim: number): number[][] {
   const ring: number[][] = [];
+  if (!Number.isInteger(dim) || dim < 2) return ring;
   for (let i = 0; i + 1 < flat.length; i += dim) {
     const x = flat[i];
     const y = flat[i + 1];
