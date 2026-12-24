@@ -8,7 +8,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — `resolveLook` v parseru + testy shody** — README §A, R1/R2
+- [x] **T1 — `resolveLook` v parseru + testy shody** — README §A, R1/R2
   - Nový `jvf_parser/src/styles/look.ts` (`resolveLook`,
     `resolveRepresentativeLook`, `lookSourceOf`, typy `ResolvedLook`,
     `LookOptions`), export `katalogLookToAppearance` z

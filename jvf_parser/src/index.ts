@@ -40,6 +40,10 @@ export {
   usesDialectStyle,
 } from './styles/resolve.js';
 export type { Appearance, AttrRule, CaseRule, LineStroke, LineSymbol, ObjectStyle, StyleTable } from './styles/types.js';
+// Pořadí vzhledu dialekt → rozšíření číselníku → Katalog DTM ČR — jediné
+// místo pro viewer i export do CAD.
+export { lookSourceOf, resolveLook, resolveRepresentativeLook } from './styles/look.js';
+export type { LookOptions, ResolvedLook } from './styles/look.js';
 export { endConnectors, offsetPolyline, pointsAlongLine, type PointAlong } from './styles/lineGeometry.js';
 
 // Katalog kartografických symbolů DTM ČR (ČÚZK) — vzhled čistého JVF DTM
@@ -61,6 +65,7 @@ export {
 } from './katalog/resolve.js';
 export type { KatalogGeom, KatalogLook } from './katalog/resolve.js';
 export {
+  katalogLookToAppearance,
   katalogSymbolId,
   resolveKatalogAppearance,
   resolveKatalogRepresentativeAppearance,

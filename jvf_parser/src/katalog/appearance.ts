@@ -15,8 +15,12 @@ export function katalogSymbolId(svg: string): string {
   return 'dtm-' + svg.replace(/\.svg$/i, '');
 }
 
-function toAppearance(look: KatalogLook | undefined): Appearance | undefined {
-  if (!look) return undefined;
+/**
+ * Vzhled Katalogu (`KatalogLook`) v obecném modelu `Appearance` (export do
+ * CAD). Značka vložená do linie (`lineSvg`) a příčky plotu (`ticksMm`) se
+ * nepřenáší — do výkresu se zatím nekreslí.
+ */
+export function katalogLookToAppearance(look: KatalogLook): Appearance {
   const app: Appearance = {};
   const color = look.color ?? look.fill;
   if (color) app.color = color;
@@ -32,10 +36,12 @@ export function resolveKatalogAppearance(
   ot: CodeKey,
   zaznam?: { attributes?: Readonly<Record<string, unknown>> },
 ): Appearance | undefined {
-  return toAppearance(resolveKatalogLook(ot, zaznam));
+  const look = resolveKatalogLook(ot, zaznam);
+  return look && katalogLookToAppearance(look);
 }
 
 /** Reprezentativní vzhled objektu podle Katalogu (hladina v CAD, legenda). */
 export function resolveKatalogRepresentativeAppearance(ot: CodeKey): Appearance | undefined {
-  return toAppearance(resolveKatalogRepresentativeLook(ot));
+  const look = resolveKatalogRepresentativeLook(ot);
+  return look && katalogLookToAppearance(look);
 }

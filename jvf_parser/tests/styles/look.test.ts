@@ -1,0 +1,240 @@
+/**
+ * Pořadí vzhledu prvku (`styles/look.ts`): dialekt → rozšíření číselníku →
+ * Katalog DTM ČR — jediné místo pro viewer i export do CAD.
+ *
+ * Test shody hlídá, že `resolveLook` / `resolveRepresentativeLook` dávají pro
+ * každý záznam ukázek stejný vzhled jako dřívější ruční složení řetězce
+ * (viewer `dialectStyle.ts` + `jvfLayers.ts`, CAD `exportDxf`).
+ */
+import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
+import {
+  getExtensionTable,
+  getStyleTable,
+  katalogLookToAppearance,
+  lookSourceOf,
+  parseJvfDtm,
+  resolveAppearance,
+  resolveExtensionAppearance,
+  resolveKatalogAppearance,
+  resolveKatalogLook,
+  resolveKatalogRepresentativeAppearance,
+  resolveKatalogRepresentativeLook,
+  resolveLook,
+  resolveRepresentativeAppearance,
+  resolveRepresentativeLook,
+  UDM_STYLES,
+  usesDialectStyle,
+  ZXML_STYLES,
+  type ResolvedLook,
+} from '../../src/index.js';
+
+const ROOT = resolve(import.meta.dirname, '../..');
+
+function load(path: string): JvfDtm {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    return parseJvfDtm(readFileSync(resolve(ROOT, path), 'utf-8'));
+  } finally {
+    warn.mockRestore();
+  }
+}
+
+/** Ukázky všech modelů: čisté JVF 1.4.3 / 1.5.0.1, UDM, ŽXML 1.4.2.1 / 1.5.1.6. */
+const SAMPLES = [
+  'samples/1.4.3/ukazka_ZPS.xml',
+  'samples/1.4.3/ukazka_DI.xml',
+  'samples/1.4.3/ukazka_KI.xml',
+  'samples/1.4.3/ukazka_OPL.xml',
+  'samples/1.4.3/ukazka_GAD.xml',
+  'samples/1.5.0.1/ukazkaZPS.jvf.xml',
+  'samples/1.5.0.1/ukazka_TI.jvf.xml',
+  '../jvf_viewer/public/fixtures/test_katalog_vzhled.xml',
+  'samples/udm-2.1.1/udm_minimal.xml',
+  'samples/udm-2.1.1/UDM_ukazka-1.xml',
+  'samples/udm-2.1.1/udm_pontonovy_most.xml',
+  'samples/udm-2.1.1/Vzornik_JVFUDM_02010100.xml',
+  'samples/zxml-1.4.2.1/zxml-prvky-sz.xml',
+  'samples/zxml-1.5.1.6/zxml_minimal.xml',
+  'samples/zxml-1.5.1.6/zxml_nadrazi.xml',
+  'samples/zxml-1.5.1.6/zxml_vzornik.xml',
+];
+const DTMS = new Map(SAMPLES.map((p) => [p, load(p)]));
+const dtm = (p: string): JvfDtm => DTMS.get(p)!;
+
+/**
+ * Dřívější složení pořadí (před `resolveLook`) — přepis `exportDxf`
+ * (`jvf_cad/src/export.ts`) a `resolveDialectLook` + `resolveStyleForZaznam`
+ * vieweru. Slouží jen jako vzor pro test shody.
+ */
+function oldLook(version: string, ot: ObjektovyTyp, zaznam?: ZaznamObjektu): ResolvedLook | undefined {
+  if (usesDialectStyle(version, ot)) {
+    const appearance = resolveAppearance(getStyleTable(version)!, ot, zaznam);
+    return appearance && { source: 'dialect', appearance };
+  }
+  const extensions = getExtensionTable(version);
+  const ext = zaznam && extensions && resolveExtensionAppearance(extensions, ot, zaznam);
+  if (ext) return { source: 'extension', appearance: ext };
+  const look = resolveKatalogLook(ot, zaznam);
+  return look && { source: 'katalog', look };
+}
+
+function oldRepresentativeLook(version: string, ot: ObjektovyTyp): ResolvedLook | undefined {
+  if (usesDialectStyle(version, ot)) {
+    const appearance = resolveRepresentativeAppearance(getStyleTable(version)!, ot);
+    return appearance && { source: 'dialect', appearance };
+  }
+  const look = resolveKatalogRepresentativeLook(ot);
+  return look && { source: 'katalog', look };
+}
+
+/** Vzhled pro CAD: dialekt / rozšíření rovnou, Katalog převodem. */
+function cadAppearance(r: ResolvedLook | undefined) {
+  if (!r) return undefined;
+  return r.source === 'katalog' ? katalogLookToAppearance(r.look) : r.appearance;
+}
+
+const sources = (d: JvfDtm) =>
+  new Set(d.objekty.flatMap((ot) => ot.zaznamy.map((z) => resolveLook(d.verze, ot, z)?.source)));
+
+describe('resolveLook — zdroj vzhledu', () => {
+  it('UDM: každý typ i záznam stylem dialektu', () => {
+    const d = dtm('samples/udm-2.1.1/udm_minimal.xml');
+    expect(d.verze).toBe('udm-2.1.1');
+    expect(d.objekty.length).toBeGreaterThan(0);
+    for (const ot of d.objekty) {
+      expect(lookSourceOf(d.verze, ot)).toEqual({ source: 'dialect', hasExtension: false });
+      expect(resolveLook(d.verze, ot)?.source).toBe('dialect');
+      expect(resolveRepresentativeLook(d.verze, ot)?.source).toBe('dialect');
+      for (const z of ot.zaznamy) expect(resolveLook(d.verze, ot, z)?.source).toBe('dialect');
+    }
+  });
+
+  it('ŽXML: objekty SŽ (999…) stylem dialektu, objekty JVF Katalogem', () => {
+    const d = dtm('samples/zxml-1.5.1.6/zxml_vzornik.xml');
+    const sz = d.objekty.filter((ot) => ot.codeBase.startsWith('999'));
+    const jvf = d.objekty.filter((ot) => !ot.codeBase.startsWith('999'));
+    expect(sz.length).toBeGreaterThan(0);
+    expect(jvf.length).toBeGreaterThan(0);
+    for (const ot of sz) {
+      expect(lookSourceOf(d.verze, ot).source).toBe('dialect');
+      expect(resolveRepresentativeLook(d.verze, ot)?.source).toBe('dialect');
+    }
+    for (const ot of jvf) {
+      expect(lookSourceOf(d.verze, ot).source).toBe('katalog');
+      expect(resolveLook(d.verze, ot)?.source).toBe('katalog');
+      expect(resolveRepresentativeLook(d.verze, ot)?.source).toBe('katalog');
+    }
+  });
+
+  it('ŽXML: záznam objektu JVF s hodnotou z rozšíření SŽ → rozšíření, jiný záznam téhož typu → Katalog', () => {
+    const d = dtm('samples/zxml-1.5.1.6/zxml_vzornik.xml');
+    // Zařízení elektrické sítě (JVF) — ve vzorníku jen hodnoty z rozšíření SŽ
+    // (kabelová rezerva, …); záznam téhož typu bez hodnoty atributu je druhý.
+    const ot = d.objekty.find((o) => o.codeBase === '0100000101' && o.codeSuffix === '01');
+    expect(ot, 'vzorník má zařízení elektrické sítě').toBeDefined();
+    expect(lookSourceOf(d.verze, ot!)).toEqual({ source: 'katalog', hasExtension: true });
+    const ext = ot!.zaznamy.find((z) => resolveLook(d.verze, ot!, z)?.source === 'extension')!;
+    expect(ext).toBeDefined();
+    const kat = { ...ext, attributes: { ...ext.attributes, TypZarizeniElektrickeSite: null } } as ZaznamObjektu;
+    expect(resolveLook(d.verze, ot!, kat)?.source).toBe('katalog');
+    expect(resolveLook(d.verze, ot!, ext)).toEqual({
+      source: 'extension',
+      appearance: resolveExtensionAppearance(getExtensionTable(d.verze)!, ot!, ext),
+    });
+    expect(resolveLook(d.verze, ot!, kat)).toEqual({ source: 'katalog', look: resolveKatalogLook(ot!, kat) });
+    // Bez záznamu (vzhled typu) i reprezentativně rozšíření neplatí.
+    expect(resolveLook(d.verze, ot!)?.source).toBe('katalog');
+    expect(resolveRepresentativeLook(d.verze, ot!)?.source).toBe('katalog');
+  });
+
+  it('čisté JVF: vše Katalogem, bez rozšíření', () => {
+    const d = dtm('samples/1.4.3/ukazka_ZPS.xml');
+    expect(d.objekty.length).toBeGreaterThan(0);
+    for (const ot of d.objekty) {
+      expect(lookSourceOf(d.verze, ot)).toEqual({ source: 'katalog', hasExtension: false });
+    }
+    expect(sources(d)).toEqual(new Set(['katalog']));
+  });
+});
+
+describe('resolveLook — shoda s dřívějším složením pořadí', () => {
+  it.each(SAMPLES)('%s: každý záznam i typ', (path) => {
+    const d = dtm(path);
+    let zaznamy = 0;
+    for (const ot of d.objekty) {
+      expect(resolveLook(d.verze, ot)).toEqual(oldLook(d.verze, ot));
+      expect(resolveRepresentativeLook(d.verze, ot)).toEqual(oldRepresentativeLook(d.verze, ot));
+      for (const z of ot.zaznamy) {
+        expect(resolveLook(d.verze, ot, z)).toEqual(oldLook(d.verze, ot, z));
+        zaznamy++;
+      }
+    }
+    expect(zaznamy).toBeGreaterThan(0);
+  });
+
+  it.each(SAMPLES)('%s: vzhled pro CAD shodný s dřívějším exportDxf', (path) => {
+    const d = dtm(path);
+    const styles = getStyleTable(d.verze);
+    const extensions = getExtensionTable(d.verze);
+    for (const ot of d.objekty) {
+      const dialect = usesDialectStyle(d.verze, ot);
+      expect(cadAppearance(resolveRepresentativeLook(d.verze, ot))).toEqual(
+        dialect ? resolveRepresentativeAppearance(styles!, ot) : resolveKatalogRepresentativeAppearance(ot),
+      );
+      for (const z of ot.zaznamy) {
+        expect(cadAppearance(resolveLook(d.verze, ot, z))).toEqual(
+          dialect
+            ? resolveAppearance(styles!, ot, z)
+            : (extensions && resolveExtensionAppearance(extensions, ot, z)) || resolveKatalogAppearance(ot, z),
+        );
+      }
+    }
+  });
+
+  it('ukázky pokrývají všechny tři zdroje', () => {
+    const all = new Set([...DTMS.values()].flatMap((d) => [...sources(d)]));
+    expect(all).toEqual(new Set(['dialect', 'extension', 'katalog']));
+  });
+});
+
+describe('resolveLook — vynucená tabulka stylů (opts.styles, CAD)', () => {
+  it('platí pro všechny typy a vypíná rozšíření číselníků', () => {
+    for (const [path, styles] of [
+      ['samples/1.4.3/ukazka_ZPS.xml', UDM_STYLES],
+      ['samples/zxml-1.5.1.6/zxml_vzornik.xml', ZXML_STYLES],
+      ['samples/zxml-1.5.1.6/zxml_vzornik.xml', UDM_STYLES],
+    ] as const) {
+      const d = dtm(path);
+      const opts = { styles };
+      for (const ot of d.objekty) {
+        expect(lookSourceOf(d.verze, ot, opts)).toEqual({ source: 'dialect', hasExtension: false });
+        const rep = resolveRepresentativeAppearance(styles, ot);
+        expect(resolveRepresentativeLook(d.verze, ot, opts)).toEqual(rep && { source: 'dialect', appearance: rep });
+        for (const z of ot.zaznamy) {
+          // Typ mimo tabulku nemá vzhled (CAD kreslí barvou hladiny), ne Katalog.
+          const app = resolveAppearance(styles, ot, z);
+          expect(resolveLook(d.verze, ot, z, opts)).toEqual(app && { source: 'dialect', appearance: app });
+        }
+      }
+    }
+  });
+});
+
+describe('katalogLookToAppearance', () => {
+  it('převádí Katalog shodně s resolveKatalogAppearance (bez lineSvg / ticksMm)', () => {
+    const d = dtm('../jvf_viewer/public/fixtures/test_katalog_vzhled.xml');
+    for (const ot of d.objekty) {
+      for (const z of ot.zaznamy) {
+        const look = resolveKatalogLook(ot, z);
+        if (!look) continue;
+        const app = katalogLookToAppearance(look);
+        expect(app).toEqual(resolveKatalogAppearance(ot, z));
+        expect(app).not.toHaveProperty('lineSvg');
+        expect(app).not.toHaveProperty('ticksMm');
+      }
+    }
+  });
+});
