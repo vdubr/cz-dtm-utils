@@ -51,7 +51,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
     `ukazka_ZPS.xml` stejný počet objektů a značek jako před úkolem (hodnoty
     zapsat do resume).
 
-- [ ] **T5 — `viewer3d/camera3d.ts`** — R6
+- [x] **T5 — `viewer3d/camera3d.ts`** — R6
   - Ovládání kamery, bod otáčení, navigace klávesami a tlačítky, animace.
   - **Závislosti:** T1.
   - **Akceptace:** společná; otáčení, posun, zoom kolečkem, nastavení středu
