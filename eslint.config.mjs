@@ -45,7 +45,8 @@ const MSG_3D_MAP = 'Nová vazba viewer3d → map není povolená (R8); sdílený
 /**
  * Zmrazené výjimky R8 (stav k zadání stav-zobrazeni-a-smer-zavislosti):
  * soubor → moduly sousední vrstvy, které smí importovat. Vzhled prvku
- * (`ResolvedStyle`, `MAX_SYMBOL_PX`, barvy změn) bere 3D ze `style/`
+ * (`ResolvedStyle`, `MAX_SYMBOL_PX`, barvy změn, metriky značek v linii)
+ * bere 3D ze `style/`
  * (zadání rozdeleni-velkych-modulu #26).
  */
 const MAP_TO_3D = {
@@ -53,7 +54,6 @@ const MAP_TO_3D = {
   'map/parcelQuery.ts': ['quickClick', 'threeScene', 'parcel3d'],
 };
 const VIEWER3D_TO_MAP = {
-  'viewer3d/lineSymbols3d.ts': ['lineSymbols\\.generated'],
   'viewer3d/basemapTexture.ts': ['cuzk'],
   'viewer3d/measure3d.ts': ['measureMath'],
 };

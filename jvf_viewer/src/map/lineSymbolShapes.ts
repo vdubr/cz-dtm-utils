@@ -6,7 +6,7 @@
  *
  * SVG se načte jednou (fetch), rozebere na cesty a sdílí se.
  */
-import { LINE_SYMBOLS, type LineSymbolMetrics } from './lineSymbols.generated.js';
+import { LINE_SYMBOLS, type LineSymbolMetrics } from '../style/lineSymbols.generated.js';
 import { fetchSymbolSvg } from '../util/symbols.js';
 
 /** Jedna cesta značky (barvy a tloušťka v jednotkách viewBoxu). */

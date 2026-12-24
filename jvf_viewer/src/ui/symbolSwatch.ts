@@ -6,7 +6,7 @@
  */
 import { endConnectors, offsetPolyline, pointsAlongLine, type ObjektovyTyp } from 'jvf-parser';
 import { resolveDataStyle, tickWidthPx, type ResolvedStyle } from '../map/jvfLayers.js';
-import { LINE_SYMBOLS } from '../map/lineSymbols.generated.js';
+import { LINE_SYMBOLS } from '../style/lineSymbols.generated.js';
 import { loadLineSymbol, partStrokePx } from '../map/lineSymbolShapes.js';
 import { SVG_BASE } from '../util/symbols.js';
 
