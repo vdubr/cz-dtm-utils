@@ -57,7 +57,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
   - **Akceptace:** společná; otáčení, posun, zoom kolečkem, nastavení středu
     otáčení a tlačítka navigace fungují (ručně + e2e).
 
-- [ ] **T6 — `viewer3d/terrainController.ts`** — R6
+- [x] **T6 — `viewer3d/terrainController.ts`** — R6
   - Terén, podklad na terénu, podrobná textura (`ensureTerrainLoaded`,
     `setBasemap`, `updateTerrainDetail`, …).
   - **Závislosti:** T1.
