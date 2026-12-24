@@ -8,6 +8,7 @@ import {
 } from 'jvf-parser';
 import type { JvfDtm, ErrorProtocol } from 'jvf-parser';
 import { getActiveVersion, setActiveVersion } from '../state/activeVersion.js';
+import { ensureVersionData } from '../state/versionData.js';
 import { showConfirm } from './confirmModal.js';
 import { ensureAppModeForFile } from './appModeSwitch.js';
 import { getAppMode } from '../state/appMode.js';
@@ -123,9 +124,11 @@ export type JvfErrorProtocolCallback = (proto: ErrorProtocol, fileName: string) 
 /**
  * Fáze, ve které načtení selhalo (R1): `read` = soubor nejde přečíst / stáhnout,
  * `parse` = neplatný soubor (vše do úspěšného návratu parseru včetně),
- * `render` = soubor je v pořádku, ale nepodařilo se ho zobrazit (chyba aplikace).
+ * `data` = soubor je v pořádku, ale nepodařilo se stáhnout data jeho verze
+ * (katalog, číselníky, vzhled — síť), `render` = soubor je v pořádku, ale
+ * nepodařilo se ho zobrazit (chyba aplikace).
  */
-type LoadStage = 'read' | 'parse' | 'render';
+type LoadStage = 'read' | 'parse' | 'data' | 'render';
 
 /** Chyba načtení s fází — původní výjimka je v `cause`. */
 class LoadError extends Error {
@@ -145,6 +148,15 @@ function inStage<T>(stage: Exclude<LoadStage, 'read'>, fn: () => T): T {
     return fn();
   } catch (err) {
     throw new LoadError(stage, err);
+  }
+}
+
+/** Počká na data verze souboru; selhání (síť) je fáze `data`. */
+async function ensureFileVersionData(data: JvfDtm): Promise<void> {
+  try {
+    await ensureVersionData(data.verze);
+  } catch (err) {
+    throw new LoadError('data', err);
   }
 }
 
@@ -174,7 +186,9 @@ async function reportLoadError(
             `<p>Soubor ${file} se nepodařilo načíst. Zkontrolujte, že jde o platný JVF DTM soubor.</p>` +
               `<p>Podrobnosti: ${detail}</p>`,
           ]
-        : [
+        : stage === 'data'
+          ? ['Data verze se nepodařilo načíst', `<p>Soubor ${file} je v pořádku, ale nezobrazil se. ${detail}</p>`]
+          : [
             'Soubor se nepodařilo zobrazit',
             `<p>Soubor ${file} se podařilo přečíst, ale nepodařilo se ho zobrazit. Jde o chybu aplikace — ${detail}</p>`,
           ];
@@ -205,6 +219,9 @@ async function ingestXml(
   const chosen = await chooseAddMode(name, mode);
   if (!chosen) return null;
   const data = inStage('parse', () => parseJvfDtm(xml));
+  // Data verze souboru (katalog, číselníky, vzhled) stahuje parser až teď —
+  // dřív, než soubor přepne aktivní verzi a než se cokoli vykreslí.
+  await ensureFileVersionData(data);
   // Soubor jiného režimu (UDM v JVF a naopak) → nabídnout přepnutí.
   if (!(await ensureAppModeForFile(data, name))) return null;
   if (!(await validateFileVersion(data, name))) return null;

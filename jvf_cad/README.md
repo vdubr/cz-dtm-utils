@@ -12,10 +12,12 @@ natočení podle atributu `Natoceni`). Jinou tabulku vzhledu lze předat
 volbou `styles`, výplně ploch vypnout volbou `fillAreas: false`.
 
 ```ts
-import { parseJvfDtm } from 'jvf-parser';
+import { parseJvfDtmWithData } from 'jvf-parser';
 import { exportDxf } from 'jvf-cad';
 
-const { dxf } = exportDxf(parseJvfDtm(xml), { version: 'R2013' });
+// exportDxf je synchronní a čte data verze souboru (katalog, číselníky,
+// styly) — parser je načítá líně, proto parseJvfDtmWithData / loadVersionData.
+const { dxf } = exportDxf(await parseJvfDtmWithData(xml), { version: 'R2013' });
 ```
 
 ## Co výkres obsahuje

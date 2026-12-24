@@ -12,6 +12,12 @@ code-list labels per version: `getEntityCatalog(v)`, `labelForAttribute(a, code,
 dialect appearance (symbols, colours, dashes): `getStyleTable(v)`,
 `resolveAppearance(...)`. See `docs/<version>/README.md` for each model.
 
+Version data (catalog, code lists, dialect styles) is **loaded lazily**: only
+1.4.3 is bundled with the parser, other versions are separate modules loaded by
+`await loadVersionData(v)` (or `await parseJvfDtmWithData(xml)`). The readers
+above stay synchronous and throw `jvf-parser: data verze … nejsou načtena` for a
+version that has not been loaded yet (`isVersionDataLoaded(v)` to check).
+
 Reads a JVF DTM XML document and returns a fully typed in-memory tree of
 content parts (ZPS / TI / DI / GAD / OPL), object types and records, with all
 attributes and GML 3.2 geometries (`Point`, `LineString`, `Polygon`,

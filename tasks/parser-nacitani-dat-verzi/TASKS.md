@@ -40,7 +40,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `getEntityCatalog('zxml-1.5.1.6')` před `loadVersionData` vyhodí chybu
     podle R3, po něm vrátí katalog; test T2 po doplnění `beforeAll` zelený.
 
-- [ ] **T4 — Viewer, CAD a topologie čekají na data verze** — README §C, R5/R6
+- [x] **T4 — Viewer, CAD a topologie čekají na data verze** — README §C, R5/R6
   - `jvf_viewer/src/state/versionData.ts` + napojení v `ui/fileUpload.ts`
     (`ingestXml`), `main.ts` (změna aktivní verze), `ui/legendModal.ts`;
     `beforeAll(loadVersionData)` v testech `jvf_cad` a `jvf_topology`;

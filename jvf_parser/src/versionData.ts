@@ -115,7 +115,8 @@ export function knownVersion(version: string): JvfVersion {
 /**
  * Načte katalog, číselníky a styly verze (neznámou verzi stejně jako čtenáři
  * přes `knownVersion`); opakované volání je levné. Při selhání (síť) se
- * `Promise` odmítne a další volání to zkusí znovu.
+ * `Promise` odmítne a další volání to zkusí znovu — prohlížeč si ale
+ * neúspěšný dynamický import modulu pamatuje až do obnovení stránky.
  */
 export function loadVersionData(version: JvfVersion | string): Promise<void> {
   const v = knownVersion(version);

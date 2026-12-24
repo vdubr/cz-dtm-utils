@@ -1,8 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseJvfDtm } from 'jvf-parser';
+import { allSupportedVersions, loadVersionData, parseJvfDtm } from 'jvf-parser';
 import { exportDxf, type DxfVersion } from '../src/index.js';
+
+// exportDxf čte data verze synchronně — parser je načítá líně (R6).
+beforeAll(async () => {
+  await Promise.all(allSupportedVersions().map((v) => loadVersionData(v)));
+});
 
 const SAMPLES = resolve(import.meta.dirname, '../../jvf_parser/samples/udm-2.1.1');
 const load = (name: string) => {

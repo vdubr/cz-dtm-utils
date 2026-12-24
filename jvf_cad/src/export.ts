@@ -131,6 +131,15 @@ function toAppearance(r: ResolvedLook | undefined): Appearance | undefined {
   return r.source === 'katalog' ? katalogLookToAppearance(r.look) : r.appearance;
 }
 
+/**
+ * Export JVF DTM / dialektu do DXF. Synchronní (R6).
+ *
+ * **Předpoklad:** data verze `dtm.verze` (katalog, číselníky, styly) jsou
+ * v `jvf-parser` načtená — `await loadVersionData(dtm.verze)` nebo soubor
+ * načtený přes `parseJvfDtmWithData`; jinak export vyhodí chybu
+ * `jvf-parser: data verze … nejsou načtena`. Viewer je má načtená už při
+ * načtení souboru (`ensureVersionData`).
+ */
 export function exportDxf(dtm: JvfDtm, options: ExportDxfOptions = {}): ExportDxfResult {
   const version = options.version ?? 'R2013';
   const flatten = options.flatten2D ?? false;

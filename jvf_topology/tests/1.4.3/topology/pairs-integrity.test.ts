@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   DEFBOD_PLOCHA_PAIRS,
   DEFBOD_PLOCHA_PAIRS_1501,
   OSA_OBVOD_PAIRS,
   OSA_OBVOD_PAIRS_1501,
 } from '../../../src/1.4.3/index.js';
-import { ENTITY_CATALOG, getEntityCatalog } from 'jvf-parser';
+import { ENTITY_CATALOG, getEntityCatalog, loadVersionData, type EntityCatalog } from 'jvf-parser';
 
 /**
  * Regresní test: všechny elementName v DEFBOD_PLOCHA_PAIRS a OSA_OBVOD_PAIRS
@@ -54,7 +54,12 @@ describe('topology pair integrity vs ENTITY_CATALOG', () => {
 });
 
 describe('topology pair integrity — 1.5.0.1 vs katalog 1.5.0.1', () => {
-  const CATALOG_1501 = getEntityCatalog('1.5.0.1');
+  // Data verzí mimo 1.4.3 načítá parser líně (loadVersionData).
+  let CATALOG_1501: EntityCatalog = {};
+  beforeAll(async () => {
+    await loadVersionData('1.5.0.1');
+    CATALOG_1501 = getEntityCatalog('1.5.0.1');
+  });
 
   it('66 párů DefBod↔Plocha, všechny existují v katalogu 1.5.0.1', () => {
     expect(DEFBOD_PLOCHA_PAIRS_1501.length).toBe(66);

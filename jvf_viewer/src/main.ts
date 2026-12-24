@@ -9,7 +9,8 @@ import { type JvfDtm, type ObjektovyTyp } from 'jvf-parser';
 import { runAllChecks } from 'jvf-topology';
 import { markDialectObjekty } from './map/dialectStyle.js';
 import { appModeDef, getAppMode, onAppModeChange } from './state/appMode.js';
-import { setActiveVersion } from './state/activeVersion.js';
+import { getActiveVersion, onActiveVersionChange, setActiveVersion } from './state/activeVersion.js';
+import { prefetchVersionData } from './state/versionData.js';
 import { setupAppModeSwitch } from './ui/appModeSwitch.js';
 import { setupMapCard } from './ui/mapCard.js';
 import { createOlMap } from './map/olMap.js';
@@ -272,7 +273,11 @@ setupChangesetToggle();
 
 // Režim aplikace (JVF / UDM / ŽXML): verze pro legendu a číselníky podle
 // režimu; přepnutí režimu zavře načtené projekty (potvrzení řeší appModeSwitch).
+// Data aktivní verze (katalog, číselníky, vzhled) stahuje parser líně —
+// načíst je hned na pozadí, ať legenda nečeká (počká na ně sama).
+onActiveVersionChange(prefetchVersionData);
 setActiveVersion(appModeDef(getAppMode()).defaultVersion);
+prefetchVersionData(getActiveVersion());
 setupAppModeSwitch();
 onAppModeChange((mode) => {
   track('mode_change', { mode });
