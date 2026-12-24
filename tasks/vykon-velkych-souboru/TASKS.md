@@ -9,7 +9,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
 
 ---
 
-- [ ] **T1 — Měření a rozhodnutí** — README §A, R1–R6
+- [x] **T1 — Měření a rozhodnutí** — README §A, R1–R6
   - Přidat značky `performance.mark/measure` (`jvf:parse`, `jvf:layers2d`,
     `jvf:render2d`, `jvf:scene3d`, `jvf:topology`) do `ui/fileUpload.ts:139`,
     `main.ts` (`rebuildAll` `:416-427`, `:435`, kontrola `:315-319`) a
@@ -29,7 +29,8 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     build bez `VITE_PERF` neobsahuje `__jvfDebug`
     (`grep -c __jvfDebug dist/assets/*.js` = 0).
 
-- [ ] **T2 — Parsování ve Web Workeru** — README §B, práh R6 ř. 1
+- [-] **T2 — Parsování ve Web Workeru** — README §B, práh R6 ř. 1
+  - **Přeskočeno (T1):** nejdelší blok při načtení 536 ms, práh > 1 000 ms.
   - `src/workers/parse.worker.ts`; `ui/fileUpload.ts:139` čeká na Worker;
     chyba parsování se vrátí s textem chyby.
   - **Závislosti:** T1 (práh překročen).
@@ -39,7 +40,8 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     v produkčním buildu (`vite preview`); neplatný soubor dál ukáže chybovou
     hlášku; e2e zelené.
 
-- [ ] **T3 — Kontrola topologie ve Web Workeru** — README §B, práh R6 ř. 2
+- [-] **T3 — Kontrola topologie ve Web Workeru** — README §B, práh R6 ř. 2
+  - **Přeskočeno (T1):** kontrola topologie 40 ms, práh > 1 000 ms.
   - `src/workers/topology.worker.ts`; tlačítko „Kontrola" ukazuje průběh
     a je po dobu běhu zablokované.
   - **Závislosti:** T1 (práh překročen); vzor z T2, pokud se dělal.
@@ -47,7 +49,8 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     počet a obsah nálezů je stejný jako před změnou (porovnat na
     `ukazka_ZPS.xml` a `zxml_ukazkova_data.xml`); e2e zelené.
 
-- [ ] **T4 — Mezipaměť 2D stylů** — README §B, práh R6 ř. 3
+- [-] **T4 — Mezipaměť 2D stylů** — README §B, práh R6 ř. 3
+  - **Přeskočeno (T1):** p95 snímku při posunu 25,1 ms, práh > 33 ms.
   - Mezipaměť objektů stylu OL podle vzhledu, typu geometrie a rozlišení
     v `map/jvfLayers.ts` (`createStyleForGeom` `:521-601`).
   - **Závislosti:** T1 (práh překročen).
@@ -82,7 +85,9 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     řádek a rozbalí atributy; ovládání klávesnicí (je-li hotové zadání
     `pristupnost-panelu`) funguje; e2e zelené.
 
-- [ ] **T8 — Líné načtení 3D (three.js)** — README §B, práh R6 ř. 8
+- [-] **T8 — Líné načtení 3D (three.js)** — README §B, práh R6 ř. 8
+  - **Přeskočeno (T1):** úvodní JS 463,7 kB gzip (práh > 500 kB), three.js
+    v něm 143,8 kB (práh > 100 kB) — obě podmínky musí platit zároveň.
   - `import()` při prvním přepnutí do 3D; fasáda pro moduly, které dnes
     importují `threeScene.ts` staticky.
   - **Závislosti:** T1 (práh překročen); výhodné po zadání #22.

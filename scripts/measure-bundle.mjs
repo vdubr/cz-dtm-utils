@@ -14,7 +14,8 @@
  * velikost jejích úseků výstupu poskládaných za sebe (komprese po skupinách
  * je jen přibližná — kontext mezi skupinami se ztrácí; podobná data, např.
  * katalogy 1.5.0.1 a 1.5.0.2, se tak počítají dvakrát). Přesný podíl
- * skupiny = rozdíl dvou buildů (s modulem a bez něj).
+ * skupiny = rozdíl dvou buildů (s modulem a bez něj). Totéž platí pro gzip
+ * podíl skupiny (`--json`, pole `gzip`; měřicí test e2e/perf.spec.ts).
  */
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -124,7 +125,7 @@ function breakdown(fileName) {
   return [...chunks.entries()]
     .map(([group, parts]) => {
       const buf = Buffer.from(parts.join(''));
-      return { group, raw: buf.length, brotli: brotli(buf) };
+      return { group, raw: buf.length, gzip: gzip(buf), brotli: brotli(buf) };
     })
     .sort((a, b) => b.raw - a.raw);
 }

@@ -17,6 +17,7 @@ import { extentProps, sizeBucket, track } from '../analytics.js';
 import { readConsent } from '../state/measureConsent.js';
 import { projectExtents } from '../state/projectExtents.js';
 import { escapeHtml } from '../util/text.js';
+import { timed } from '../util/perf.js';
 
 /**
  * Validace verze souboru (1.5.0.1+ chování):
@@ -218,7 +219,7 @@ async function ingestXml(
   }
   const chosen = await chooseAddMode(name, mode);
   if (!chosen) return null;
-  const data = inStage('parse', () => parseJvfDtm(xml));
+  const data = inStage('parse', () => timed('parse', () => parseJvfDtm(xml)));
   // Data verze souboru (katalog, číselníky, vzhled) stahuje parser až teď —
   // dřív, než soubor přepne aktivní verzi a než se cokoli vykreslí.
   await ensureFileVersionData(data);

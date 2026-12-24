@@ -99,6 +99,7 @@ import { isEmpty, extend } from 'ol/extent.js';
 import { createEmpty } from 'ol/extent.js';
 import type { Pixel } from 'ol/pixel.js';
 import { projectExtents } from './state/projectExtents.js';  // extenty projektů (zoom, měření)
+import { startMeasure, timed } from './util/perf.js';
 
 // Current state — odvozený stav z kolekce projektů (state/projects.ts).
 // Zdrojem pravdy je kolekce projektů; tyto proměnné se přepočítávají
@@ -128,11 +129,18 @@ if (buildInfoEl) {
 
 // Initialize map
 const olMap = createOlMap('map-container');
-// Jen vývojový server: přístup k mapě a vrstvám pro e2e testy (klik na
-// konkrétní prvek). Do produkčního buildu se nedostane.
-if (import.meta.env.DEV) {
+// Jen vývojový server a build pro měření výkonu (`VITE_PERF=1`, e2e/perf.spec.ts):
+// přístup k mapě a vrstvám pro e2e testy (klik na konkrétní prvek). Do
+// produkčního buildu se nedostane (Vercel `VITE_PERF` nenastavuje).
+if (import.meta.env.DEV || import.meta.env.VITE_PERF === '1') {
   (window as unknown as Record<string, unknown>)['__jvfDebug'] = {
     olMap,
+    // Značky výkonu `jvf:*` (util/perf.ts) — měřicí test.
+    perfMeasures: () =>
+      performance
+        .getEntriesByType('measure')
+        .filter((m) => m.name.startsWith('jvf:'))
+        .map((m) => ({ name: m.name, start: m.startTime, duration: m.duration })),
     getJvfLayers: () => currentJvfLayers,
     pick3d: (x: number, y: number) => pickFeatureFromClient(x, y),
     measurePoints: () => getMeasurePoints(),
@@ -327,9 +335,11 @@ btnValidate.addEventListener('click', () => {
     // Mutual exclusion — pokud je otevřený features panel, zavři ho.
     if (isFeaturesPanelVisible()) hideFeatures();
     const multi = isMultiProject();
-    const errors = projects.flatMap((p) =>
-      runAllChecks(p.dtm).map((e) =>
-        multi && e.objectId ? { ...e, objectId: `${p.id}:${e.objectId}` } : e,
+    const errors = timed('topology', () =>
+      projects.flatMap((p) =>
+        runAllChecks(p.dtm).map((e) =>
+          multi && e.objectId ? { ...e, objectId: `${p.id}:${e.objectId}` } : e,
+        ),
       ),
     );
     showErrors(errors);
@@ -408,6 +418,11 @@ setupDragAndDrop(
  *                     všech projektů (používá se po přidání projektu).
  */
 function rebuildAll(opts: { fitView?: boolean } = {}): void {
+  timed('rebuild', () => rebuildViewer(opts));
+}
+
+/** Tělo `rebuildAll` (ta ho jen měří značkou `jvf:rebuild`). */
+function rebuildViewer(opts: { fitView?: boolean }): void {
   // 1. Odklidit předchozí stav — vrstvy, highlighty, per-data přepínače.
   removeJvfLayersFromMap(olMap, currentJvfLayers);
   clearAllHighlights();
@@ -424,18 +439,20 @@ function rebuildAll(opts: { fitView?: boolean } = {}): void {
   const totalExtent = createEmpty();
   const allObjekty: ObjektovyTyp[] = [];
   projectExtents.clear();
-  for (const project of projects) {
-    // Soubor dialektu (UDM, ŽXML) → objekty kreslit symbologií dialektu
-    // (2D, 3D, panely) podle verze projektu.
-    markDialectObjekty(project.dtm.objekty, project.dtm.verze);
-    const { layers, extent } = buildJvfLayers(project.dtm.objekty);
-    allLayers.push(...layers);
-    if (!isEmpty(extent)) {
-      extend(totalExtent, extent);
-      projectExtents.set(project.id, extent);
+  timed('layers2d', () => {
+    for (const project of projects) {
+      // Soubor dialektu (UDM, ŽXML) → objekty kreslit symbologií dialektu
+      // (2D, 3D, panely) podle verze projektu.
+      markDialectObjekty(project.dtm.objekty, project.dtm.verze);
+      const { layers, extent } = buildJvfLayers(project.dtm.objekty);
+      allLayers.push(...layers);
+      if (!isEmpty(extent)) {
+        extend(totalExtent, extent);
+        projectExtents.set(project.id, extent);
+      }
+      allObjekty.push(...project.dtm.objekty);
     }
-    allObjekty.push(...project.dtm.objekty);
-  }
+  });
 
   currentJvfLayers = allLayers;
   currentObjekty = allObjekty;
@@ -444,6 +461,10 @@ function rebuildAll(opts: { fitView?: boolean } = {}): void {
   setHoverStatusEnabled(allObjekty.length > 0);
 
   addJvfLayersToMap(olMap, allLayers);
+  // První vykreslení nových vrstev (měření, značka `jvf:render2d`): první
+  // snímek mapy s nimi. Ne `rendercomplete` — ta čeká i na dlaždice podkladu
+  // a obrázky značek (síť) a při trvalém načítání nepřijde vůbec.
+  if (allLayers.length > 0) olMap.once('postrender', startMeasure('render2d'));
   refreshMeasureSnap(); // nové vrstvy → nové zdroje přichytávání
   if (import.meta.env.DEV && failNextRebuildForTest) {
     failNextRebuildForTest = false;

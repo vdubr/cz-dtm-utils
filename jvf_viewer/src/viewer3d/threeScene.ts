@@ -44,6 +44,7 @@ import { themedLayerNames } from '../state/overlayCatalog.js';
 import { getOverlayStates } from '../state/overlays.js';
 import { trackMapMove } from '../analytics.js';
 import { SVG_BASE } from '../util/symbols.js';
+import { timed } from '../util/perf.js';
 
 // Tag for scene objects that can be rebuilt/toggled (excludes lights, grid, etc.)
 const DATA_TAG = 'jvfData';
@@ -1097,7 +1098,7 @@ export function initThreeScene(
 
   lastZExaggeration = zExaggeration;
   const spriteObjects: THREE.Object3D[] = [];
-  buildSceneObjects(scene, objekty, cx, cy, cz, zExaggeration, spriteObjects);
+  timed('scene3d', () => buildSceneObjects(scene, objekty, cx, cy, cz, zExaggeration, spriteObjects));
 
   // Set initial camera radius from bounding box
   if (count > 0) {
@@ -1988,11 +1989,12 @@ export function getLineSymbol3dCount(): number {
 
 /**
  * Velikost 3D scény (objekty, volání kreslení posledního snímku, SVG sprity
- * a z nich ty s načtenou texturou) — ladění, e2e.
+ * a z nich ty s načtenou texturou) a počet vykreslených snímků od vzniku
+ * rendereru (`frames`) — ladění, e2e, měření výkonu.
  */
 export function getScene3dStats(): {
-  objects: number; drawCalls: number; sprites: number; spritesLoaded: number; spritesVisible: number; dotsVisible: number;
-  maxSpritePx: number;
+  objects: number; drawCalls: number; frames: number; sprites: number; spritesLoaded: number; spritesVisible: number;
+  dotsVisible: number; maxSpritePx: number;
 } | null {
   if (!state) return null;
   const { camera } = state;
@@ -2016,7 +2018,8 @@ export function getScene3dStats(): {
     const map = (o.material as THREE.SpriteMaterial).map;
     if (map && svgSizeOf(map) && (map.image as HTMLCanvasElement).width > 1) spritesLoaded++;
   });
-  return { objects, drawCalls: state.renderer.info.render.calls, sprites, spritesLoaded, spritesVisible, dotsVisible, maxSpritePx };
+  const { calls: drawCalls, frame: frames } = state.renderer.info.render;
+  return { objects, drawCalls, frames, sprites, spritesLoaded, spritesVisible, dotsVisible, maxSpritePx };
 }
 
 /** Právě zvýrazněný záznam ve 3D scéně (pro e2e přes `__jvfDebug`); `null` bez scény / zvýraznění. */

@@ -234,8 +234,56 @@ velikost úvodního balíku a podíl three.js v něm. Údaj revize „hlavní ba
 
 ## Výsledky měření
 
-*(doplní T1: datum, stroj, prohlížeč, commit, tabulka hodnot proti prahům
-R6 a rozhodnutí u T2–T9; po každém úkolu řádek „před / po")*
+**T1 — 2026-12-24**, MacBook Pro Apple M1 Pro (8 jader, macOS 27.2),
+Chromium 149.0.7827.55 z Playwrightu 1.61.1 v novém headless režimu
+(`channel: 'chromium'` — hardwarové WebGL přes Metal; výchozí
+`chromium-headless-shell` kreslí 3D softwarově přes SwiftShader a běh se
+ve 3D zasekával na desítky minut), produkční build `VITE_PERF=1` nad
+`f7d0cab` + značky T1, `vite preview` na portu 4173, okno 1400 × 900.
+Vnější zdroje (dlaždice ČÚZK, fonty, PostHog) blokované, terén 3D vypnutý.
+Referenční soubor `zxml_ukazkova_data.xml` (9 915 záznamů, 98 typů),
+medián ze tří běhů (každý v nové stránce), `test-results/perf.json`.
+
+| Měřená hodnota | Naměřeno (medián; běhy) | Práh | Úkol | Rozhodnutí |
+|---|---|---|---|---|
+| Nejdelší blok hlavního vlákna při načtení | **536 ms** (551 / 536 / 529) | > 1 000 ms | T2 | přeskočit |
+| Kontrola topologie (`jvf:topology`) | **40 ms** (43 / 40 / 39) | > 1 000 ms | T3 | přeskočit |
+| Posun 2D mapy, p95 doby snímku | **25,1 ms** (25,1 / 25,1 / 25,3) | > 33 ms | T4 | přeskočit |
+| 3D v klidu, vykreslené snímky za 5 s | **224** (184 / 224 / 232) | > 5 | T5 | **dělat** |
+| 3D draw calls / p95 snímku při otáčení | **10 196 / 25,4 ms** | > 3 000 **a** > 33 ms | T6 | přeskočit (snímek pod prahem) |
+| Rozbalení největší skupiny (5 062 řádků) | **399 ms** (399 / 400 / 338) | > 200 ms | T7 | **dělat** |
+| Překreslení seznamu na stisk klávesy | **358 ms** (358 / 348 / 373) | > 100 ms | T7 | **dělat** |
+| Úvodní JS po gzipu / z toho three.js | **463,7 kB / 143,8 kB** | > 500 kB **a** > 100 kB | T8 | přeskočit (balík pod prahem) |
+| Přidání druhého stejného projektu (`jvf:rebuild` 2. / 1.) | **1,8×** (121 / 67 ms) | > 1,5× | T9 | **dělat** |
+
+Doplňkové hodnoty (medián): parsování `jvf:parse` 515 ms (= nejdelší blok
+— stavba 2D vrstev `jvf:layers2d` je jen 59 ms, celá přestavba `jvf:rebuild`
+67 ms), první snímek mapy s daty `jvf:render2d` 10 ms (načtení po první
+snímek celkem 658 ms), stavba 3D scény `jvf:scene3d` 50 ms (10 799 objektů),
+po přidání druhého projektu `jvf:layers2d` 107 ms a první snímek 99 ms.
+Úvodní JS = `main-*.js` + `modulepreload` z `dist/index.html` (2 soubory);
+podíl three.js je odhad ze zdrojové mapy (`scripts/measure-bundle.mjs
+--modules`).
+
+Malé srovnání `ukazka_ZPS.xml` (1 běh): nejdelší blok 129 ms, topologie
+11 ms, posun p95 9,2 ms, 3D v klidu 602 snímků za 5 s (120 Hz), draw calls
+1 412, rozbalení skupiny (893 řádků) 236 ms, stisk klávesy 20 ms, druhý
+projekt 1,1×.
+
+**Odchylky od zadání v měření:**
+- `jvf:render2d` končí prvním snímkem mapy s novými vrstvami
+  (`postrender`), ne `rendercomplete`: ta čeká i na dlaždice podkladu
+  a obrázky značek a s blokovanou sítí občas nepřišla vůbec (test pak visel).
+- Poměr u T9 je poměr přestavby (`jvf:rebuild`), ne celého načtení —
+  parsování nového souboru a vykreslení dvojnásobku prvků přestavba
+  neovlivní.
+- Stisk klávesy se měří s rozbalenou největší skupinou a znakem z jejího
+  názvu (skupina zůstane celá) — nejhorší běžný případ.
+
+**Rozhodnutí:** dělat T5, T7, T9; T6 se po T5 změří znovu (R6), T2, T3,
+T4 a T8 se přeskakují. Prahy nejsou zjevně mimo — aplikace se na tomto
+stroji chová plynule, měření potvrzuje jen to, co je zbytečná práce
+(3D bez změny, seznam o tisících řádků, přestavba nezměněného projektu).
 
 ## Verifikace (end-to-end)
 
