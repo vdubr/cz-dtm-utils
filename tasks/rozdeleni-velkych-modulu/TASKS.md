@@ -14,7 +14,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
 
 ---
 
-- [ ] **T0 — Kontrola předpokladů**
+- [x] **T0 — Kontrola předpokladů**
   - Ověřit v `tasks/order.md`, že zadání #20 (unit testy vieweru), #21 (stav
     zobrazení a směr závislostí) a #22 (synchronizace zobrazení) jsou DONE.
     Zapsat aktuální počty řádků čtyř modulů a aktuální polohy bloků
