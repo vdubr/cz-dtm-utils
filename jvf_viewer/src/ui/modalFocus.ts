@@ -32,8 +32,8 @@ function isShown(el: HTMLElement): boolean {
   return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 }
 
-/** Viditelné ovladatelné prvky okna v pořadí dokumentu. */
-function focusablesIn(dialog: HTMLElement): HTMLElement[] {
+/** Viditelné ovladatelné prvky okna (karty) v pořadí dokumentu. */
+export function focusablesIn(dialog: HTMLElement): HTMLElement[] {
   return [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isShown);
 }
 

@@ -467,3 +467,43 @@ test.describe('Modální okna — fokus', () => {
     }
   });
 });
+
+test.describe('Karty nad mapou — klávesnice', () => {
+  test('Podkladová mapa: Enter přesune fokus do karty (vybraný podklad), Tab v kartě, Esc vrátí fokus na tlačítko', async ({ page }) => {
+    await loadSample(page);
+    await page.focus('#btn-basemap-menu');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#basemap-card')).toBeVisible();
+    // Fokus na zvoleném podkladu (radio „Základní mapa").
+    expect(await active(page)).toMatchObject({ role: 'radio', text: 'Základní mapa' });
+    // Další ovládací prvek karty (sytost) — obsah je z klávesnice dosažitelný.
+    await page.keyboard.press('Tab');
+    expect(await focusInside(page, '#basemap-card')).toBe(true);
+    expect((await active(page)).id).toBe('basemap-opacity');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#basemap-card')).toBeHidden();
+    await expect(page.locator('#btn-basemap-menu')).toBeFocused();
+  });
+
+  test('DTM: Enter přesune fokus do karty, Esc ji zavře a vrátí fokus na tlačítko', async ({ page }) => {
+    await loadSample(page);
+    await page.focus('#btn-dtm-menu');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#dtm-card')).toBeVisible();
+    expect(await focusInside(page, '#dtm-card')).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#dtm-card')).toBeHidden();
+    await expect(page.locator('#btn-dtm-menu')).toBeFocused();
+  });
+
+  test('myší beze změny: klik kartu otevře a fokus zůstane na tlačítku, druhý klik ji zavře', async ({ page }) => {
+    await loadSample(page);
+    for (const [btn, card] of [['#btn-basemap-menu', '#basemap-card'], ['#btn-dtm-menu', '#dtm-card']] as const) {
+      await page.locator(btn).click();
+      await expect(page.locator(card)).toBeVisible();
+      await expect(page.locator(btn)).toBeFocused();
+      await page.locator(btn).click();
+      await expect(page.locator(card)).toBeHidden();
+    }
+  });
+});

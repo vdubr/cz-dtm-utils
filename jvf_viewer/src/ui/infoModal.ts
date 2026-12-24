@@ -197,7 +197,10 @@ export const INFO_CONTENT_HTML = `
       <strong>šipka vlevo</strong> ji sbalí a z řádku skočí na hlavičku jeho
       skupiny. Oko kategorie v Přehledu prvků je v pořadí tabulátoru hned za
       hlavičkou. Šířku Přehledu prvků a panelu kontroly mění i úchyt na
-      levém okraji panelu — šipkami vlevo / vpravo po 24 px.
+      levém okraji panelu — šipkami vlevo / vpravo po 24 px. Karty nad
+      mapou (Podkladová mapa, DTM, Katastr, Změny) otevřené <em>Enterem</em>
+      převezmou fokus — tabulátor pokračuje jejich obsahem, <em>Esc</em>
+      kartu zavře a vrátí fokus na její tlačítko.
       <em>Esc</em> zavře otevřené okno (O aplikaci, Legenda, dialog,
       zpětná vazba), jinak otevřený boční panel; fokus z okna (nebo
       z panelu) se pak vrátí na tlačítko, které ho otevřelo. Okna drží fokus v sobě

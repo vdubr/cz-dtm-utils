@@ -98,6 +98,11 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 - **Export do CAD u ŽXML** — typy čar v DXF mají prefix `ZXML_` (dřív
   `UDM_`, jako by šlo o soubor UDM). Prefix se řídí datovým modelem
   souboru: `DTM_` čisté JVF, `UDM_` UDM, `ZXML_` ŽXML.
+- **Karty nad mapou z klávesnice** — Podkladová mapa, DTM, Katastr a Změny
+  otevřené Enterem převezmou fokus (podklad na zvolené položce), takže jejich
+  obsah je dosažitelný tabulátorem; Esc kartu zavře a vrátí fokus na
+  tlačítko. Dřív fokus zůstal na tlačítku a další Tab kartu přeskočil.
+  Otevření myší beze změny.
 - Interní: přehled `/analytics` u neúspěšného načtení souboru rozlišuje
   „chybu stažení dat verze" (dřív „chyba zpracování").
 

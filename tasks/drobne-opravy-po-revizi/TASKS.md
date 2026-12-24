@@ -55,7 +55,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - `ZXML_` / `UDM_` / `DTM_`; otisky DXF před/po (UDM a JVF shodné).
   - **Akceptace:** test v `jvf_cad/tests`; `CHANGELOG` → Opraveno.
 
-- [ ] **T10 — Karty nad mapou z klávesnice** — zjištění z #28
+- [x] **T10 — Karty nad mapou z klávesnice** — zjištění z #28
   - Karty „Podkladová mapa" a „DTM": po otevření Enterem zůstane fokus na
     tlačítku a další Tab kartu přeskočí — obsah karty je z klávesnice
     nedosažitelný. Po otevření přesunout fokus do karty (první ovládací
