@@ -19,20 +19,19 @@ import { endConnectors, offsetPolyline } from 'jvf-parser';
 import {
   KATALOG_DEFAULT_COLOR as DEFAULT_COLOR,
   KATALOG_FALLBACK_COLORS as FALLBACK_COLORS,
-  resolveKatalogLook,
-  resolveKatalogRepresentativeLook,
   resolveKatalogVariantLooks,
   resolveKatalogVariantValue,
   type KatalogLook,
 } from 'jvf-parser';
 import {
   isDialectStyled,
-  resolveDialectLook,
-  resolveDialectRepresentativeLook,
   resolveDialectVariantLooks,
+  resolveTypeLook,
+  resolveTypeRepresentativeLook,
   OTHER_VALUES_LABEL,
   type DialectLook,
   type DialectVariantLook,
+  type ViewerLook,
 } from './dialectStyle.js';
 import {
   isHighlightZapis,
@@ -301,14 +300,21 @@ function buildDialectResolvedStyle(look: DialectLook): ResolvedStyle {
 }
 
 /**
+ * ResolvedStyle ze vzhledu, o jehož zdroji rozhodlo sdílené pořadí
+ * (`resolveLook` z jvf-parser přes `dialectStyle.ts`), nebo `undefined`.
+ */
+function buildResolvedStyle(l: ViewerLook | undefined, ot: ObjektovyTyp): ResolvedStyle | undefined {
+  if (!l) return undefined;
+  return l.source === 'katalog' ? buildKatalogResolvedStyle(l.look, ot.obsahovaCast) : buildDialectResolvedStyle(l.dialect);
+}
+
+/**
  * Resolve style for an ObjektovyTyp (vzhled objektu a geometrie, bez
  * záznamu). Exported so threeScene.ts can use the same logic.
  */
 export function resolveStyle(ot: ObjektovyTyp): ResolvedStyle {
-  const dialect = resolveDialectLook(ot);
-  if (dialect) return buildDialectResolvedStyle(dialect);
-  const look = resolveKatalogLook(ot);
-  if (look) return buildKatalogResolvedStyle(look, ot.obsahovaCast);
+  const style = buildResolvedStyle(resolveTypeLook(ot), ot);
+  if (style) return style;
   const fallback = FALLBACK_COLORS[ot.obsahovaCast] ?? DEFAULT_COLOR;
   return { fillColor: fallback + '33', strokeColor: fallback, strokeWidthPx: 1.5 };
 }
@@ -320,10 +326,7 @@ export function resolveStyle(ot: ObjektovyTyp): ResolvedStyle {
  * vezme se z ní — aby swatch odpovídal tomu, jak se prvek reálně vykreslí.
  */
 export function resolveRepresentativeStyle(ot: ObjektovyTyp): ResolvedStyle {
-  const dialect = resolveDialectRepresentativeLook(ot);
-  if (dialect) return buildDialectResolvedStyle(dialect);
-  const look = resolveKatalogRepresentativeLook(ot);
-  return look ? buildKatalogResolvedStyle(look, ot.obsahovaCast) : resolveStyle(ot);
+  return buildResolvedStyle(resolveTypeRepresentativeLook(ot), ot) ?? resolveStyle(ot);
 }
 
 /** Styl jedné hodnoty atributu (dlaždice legendy). */
@@ -425,17 +428,15 @@ function computeDataStyle(ot: ObjektovyTyp): DataStyle {
 }
 
 /**
- * Styl záznamu: vzhled Katalogu podle typu geometrie objektu a hodnoty
- * atributu (varianta pro bod nese značku, pro plochu obrys a výplň).
+ * Styl záznamu: styl dialektu, rozšíření číselníku dialektu, nebo vzhled
+ * Katalogu podle typu geometrie objektu a hodnoty atributu (varianta pro bod
+ * nese značku, pro plochu obrys a výplň) — pořadí rozhoduje `resolveLook`.
  */
 export function resolveStyleForZaznam(
   ot: ObjektovyTyp,
   zaznam: ZaznamObjektu,
 ): ResolvedStyle {
-  const dialect = resolveDialectLook(ot, zaznam);
-  if (dialect) return buildDialectResolvedStyle(dialect);
-  const look = resolveKatalogLook(ot, zaznam);
-  return look ? buildKatalogResolvedStyle(look, ot.obsahovaCast) : resolveStyle(ot);
+  return buildResolvedStyle(resolveTypeLook(ot, zaznam), ot) ?? resolveStyle(ot);
 }
 
 /**

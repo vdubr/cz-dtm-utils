@@ -32,7 +32,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     zelené; v `export.ts` už není přímé volání `usesDialectStyle`,
     `resolveExtensionAppearance` ani `resolveKatalogAppearance`.
 
-- [ ] **T3 — Viewer volá `resolveLook`** — README §C, R3
+- [x] **T3 — Viewer volá `resolveLook`** — README §C, R3
   - `jvf_viewer/src/map/dialectStyle.ts`: jedna `WeakMap` typ → verze,
     rozhodnutí o zdroji přes `resolveLook` / `lookSourceOf`;
     `jvfLayers.ts` upravit jen tolik, kolik je nutné.

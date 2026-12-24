@@ -1,69 +1,54 @@
 /**
- * Symbologie dialektů JVF DTM ve vieweru — UDM (ČKZ) a ŽXML (SŽ).
+ * Vzhled objektových typů ve vieweru — symbologie dialektů JVF DTM (UDM ČKZ,
+ * ŽXML SŽ) a Katalog DTM ČR.
  *
- * Objektové typy načtené ze souboru dialektu se kreslí dle tabulky vzhledů
- * dialektu (`getStyleTable(verze)` z jvf-parser) místo katalogu symbolů ČÚZK.
- * Která tabulka k typu patří, se eviduje přes `markDialectObjekty` podle
- * **verze projektu** (WeakMap nad `ObjektovyTyp` — stejné instance tečou do
- * 2D vrstev, 3D scény i panelů).
- *
- * UDM pokrývá všechny objekty DTM i nad rámec DTM. ŽXML (styly SLD SŽ) má
- * vzhled u objektů SŽ (`999…`); objekty JVF se kreslí symbologií ČÚZK, jen
- * záznamy s hodnotou z rozšíření číselníku SŽ (např. kabelová rezerva
- * u zařízení elektrické sítě) podle SLD — `getExtensionTable`.
+ * **O vzhledu nerozhoduje viewer**, ale sdílené pořadí `resolveLook`
+ * z jvf-parser (stejné volá export do CAD): styl dialektu → rozšíření
+ * číselníku dialektu (ŽXML: jen záznamy objektů JVF s hodnotou z rozšíření
+ * SŽ, např. kabelová rezerva) → Katalog DTM ČR. Viewer si k typu pamatuje
+ * jen **verzi projektu** (`markDialectObjekty`, WeakMap nad `ObjektovyTyp`
+ * — stejné instance tečou do 2D vrstev, 3D scény i panelů) a z výsledku
+ * staví cesty k SVG dialektu (`public/symboly/<id dialektu>/`).
  */
 import {
+  DEFAULT_VERSION,
   dialectOf,
   getExtensionTable,
   getObjectStyle,
   getStyleTable,
   labelForAttribute,
-  resolveAppearance,
-  resolveExtensionAppearance,
-  resolveRepresentativeAppearance,
+  lookSourceOf,
+  resolveLook,
+  resolveRepresentativeLook,
   resolveRotationDeg,
-  usesDialectStyle,
   type Appearance,
+  type KatalogLook,
   type ObjectStyle,
   type ObjektovyTyp,
-  type StyleTable,
+  type ResolvedLook,
   type ZaznamObjektu,
 } from 'jvf-parser';
 
-interface DialectBinding {
-  /** Adresář předbarvených SVG v `public/symboly/` (= id dialektu). */
-  symbolDir: string;
-  styles: StyleTable;
-  /** Verze projektu (popisky hodnot číselníků ve variantách legendy). */
-  version: string;
-}
-
-const bindings = new WeakMap<ObjektovyTyp, DialectBinding>();
-/** Objekty JVF v souboru dialektu s rozšířením číselníku (vzhled jen u záznamů s ním). */
-const extensionBindings = new WeakMap<ObjektovyTyp, DialectBinding>();
+/** Typ → verze projektu dialektu. Neoznačený typ = čisté JVF DTM. */
+const versions = new WeakMap<ObjektovyTyp, string>();
 
 /**
- * Označit objektové typy projektu dané verze — kreslit symbologií dialektu.
- * U čistého JVF DTM nic nedělá.
+ * Označit objektové typy projektu dané verze — vzhled podle verze dialektu.
+ * U čistého JVF DTM nic nedělá (neoznačený typ se kreslí Katalogem).
  */
 export function markDialectObjekty(objekty: readonly ObjektovyTyp[], version: string): void {
-  const dialect = dialectOf(version);
-  const styles = getStyleTable(version);
-  if (!dialect || !styles) return;
-  const extensions = getExtensionTable(version);
-  for (const ot of objekty) {
-    // ŽXML: objekty JVF zůstávají v symbologii ČÚZK (sdílené pravidlo
-    // s exportem do CAD — `usesDialectStyle`), kromě rozšíření číselníků SŽ.
-    if (usesDialectStyle(version, ot)) bindings.set(ot, { symbolDir: dialect.id, styles, version });
-    else if (extensions?.[`${ot.codeBase}-${ot.codeSuffix}`]) {
-      extensionBindings.set(ot, { symbolDir: dialect.id, styles: extensions, version });
-    }
-  }
+  if (!dialectOf(version) || !getStyleTable(version)) return;
+  for (const ot of objekty) versions.set(ot, version);
 }
 
-/** Kreslí se daný objektový typ symbologií dialektu? */
+/** Verze, podle které se typ kreslí (neoznačený = čisté JVF DTM → Katalog). */
+function versionOf(ot: ObjektovyTyp): string {
+  return versions.get(ot) ?? DEFAULT_VERSION;
+}
+
+/** Kreslí se daný objektový typ (všechny záznamy) symbologií dialektu? */
 export function isDialectStyled(ot: ObjektovyTyp): boolean {
-  return bindings.has(ot);
+  return lookSourceOf(versionOf(ot), ot).source === 'dialect';
 }
 
 export interface DialectLook {
@@ -76,38 +61,45 @@ export interface DialectLook {
   lineSymbolPath: string | undefined;
 }
 
+/**
+ * Vzhled typu / záznamu ve vieweru: styl dialektu nebo rozšíření číselníku
+ * (s cestami k SVG dialektu), jinak vzhled Katalogu DTM ČR.
+ */
+export type ViewerLook =
+  | { source: 'dialect' | 'extension'; dialect: DialectLook }
+  | { source: 'katalog'; look: KatalogLook };
+
 function svgPath(dir: string, symbol: string, color: string): string {
   return `${dir}/${symbol}_${color.replace('#', '').toLowerCase()}.svg`;
 }
 
-function look(binding: DialectBinding, app: Appearance | undefined, zaznam?: ZaznamObjektu): DialectLook | undefined {
-  if (!app) return undefined;
+/** `symbolDir` = adresář předbarvených SVG v `public/symboly/` (= id dialektu). */
+function look(symbolDir: string, app: Appearance, zaznam?: ZaznamObjektu): DialectLook {
   const color = app.color ?? '#000000';
   return {
     appearance: app,
-    symbolPath: app.symbol ? svgPath(binding.symbolDir, app.symbol, color) : undefined,
+    symbolPath: app.symbol ? svgPath(symbolDir, app.symbol, color) : undefined,
     rotationDeg: resolveRotationDeg(app, zaznam),
-    lineSymbolPath: app.lineSymbol
-      ? svgPath(binding.symbolDir, app.lineSymbol.symbol, app.lineSymbol.color)
-      : undefined,
+    lineSymbolPath: app.lineSymbol ? svgPath(symbolDir, app.lineSymbol.symbol, app.lineSymbol.color) : undefined,
   };
 }
 
-/**
- * Vzhled typu / záznamu dle dialektu, nebo `undefined` (typ není označen;
- * u objektu JVF záznam bez hodnoty z rozšíření číselníku dialektu).
- */
-export function resolveDialectLook(ot: ObjektovyTyp, zaznam?: ZaznamObjektu): DialectLook | undefined {
-  const b = bindings.get(ot);
-  if (b) return look(b, resolveAppearance(b.styles, ot, zaznam), zaznam);
-  const e = zaznam && extensionBindings.get(ot);
-  return e ? look(e, resolveExtensionAppearance(e.styles, ot, zaznam), zaznam) : undefined;
+function toViewerLook(version: string, r: ResolvedLook | undefined, zaznam?: ZaznamObjektu): ViewerLook | undefined {
+  if (!r) return undefined;
+  if (r.source === 'katalog') return r;
+  return { source: r.source, dialect: look(dialectOf(version)!.id, r.appearance, zaznam) };
+}
+
+/** Vzhled typu (bez záznamu) / záznamu, nebo `undefined` (typ vzhled nemá). */
+export function resolveTypeLook(ot: ObjektovyTyp, zaznam?: ZaznamObjektu): ViewerLook | undefined {
+  const version = versionOf(ot);
+  return toViewerLook(version, resolveLook(version, ot, zaznam), zaznam);
 }
 
 /** Reprezentativní vzhled typu (legenda, panel vrstev). */
-export function resolveDialectRepresentativeLook(ot: ObjektovyTyp): DialectLook | undefined {
-  const b = bindings.get(ot);
-  return b ? look(b, resolveRepresentativeAppearance(b.styles, ot)) : undefined;
+export function resolveTypeRepresentativeLook(ot: ObjektovyTyp): ViewerLook | undefined {
+  const version = versionOf(ot);
+  return toViewerLook(version, resolveRepresentativeLook(version, ot));
 }
 
 /** Popisek dlaždice se vzhledem pro hodnoty bez vlastního pravidla (legenda). */
@@ -176,26 +168,30 @@ const variantLookCache = new Map<string, DialectVariantLook[]>();
  * (ostatní hodnoty kreslí Katalog DTM ČR). Prázdné = jediný vzhled.
  */
 export function resolveDialectVariantLooks(ot: ObjektovyTyp): DialectVariantLook[] {
-  const extension = !bindings.has(ot);
-  const b = bindings.get(ot) ?? extensionBindings.get(ot);
-  if (!b) return [];
-  const key = `${b.version}|${extension ? 'ext' : 'style'}|${ot.codeBase}-${ot.codeSuffix}`;
+  const version = versions.get(ot);
+  if (!version) return [];
+  const src = lookSourceOf(version, ot);
+  if (src.source !== 'dialect' && !src.hasExtension) return [];
+  const extension = src.source !== 'dialect';
+  const key = `${version}|${extension ? 'ext' : 'style'}|${ot.codeBase}-${ot.codeSuffix}`;
   let looks = variantLookCache.get(key);
   if (!looks) {
-    looks = computeVariantLooks(b, getObjectStyle(b.styles, ot), extension);
+    const styles = extension ? getExtensionTable(version) : getStyleTable(version);
+    looks = computeVariantLooks(version, styles && getObjectStyle(styles, ot), extension);
     variantLookCache.set(key, looks);
   }
   return looks;
 }
 
-function computeVariantLooks(b: DialectBinding, style: ObjectStyle | undefined, extension: boolean): DialectVariantLook[] {
+function computeVariantLooks(version: string, style: ObjectStyle | undefined, extension: boolean): DialectVariantLook[] {
   if (!style) return [];
-  const out = listStyleVariants(style, b.version, !extension).flatMap((v) => {
-    const l = look(b, v.app);
-    return l ? [{ value: v.label ?? v.value, look: l }] : [];
-  });
+  const symbolDir = dialectOf(version)!.id;
+  const out = listStyleVariants(style, version, !extension).map((v) => ({
+    value: v.label ?? v.value,
+    look: look(symbolDir, v.app),
+  }));
   if (out.length === 0) return [];
   // Základ (ostatní hodnoty) první, má-li vlastní kresbu.
-  const base = !extension && hasOwnDrawing(style.base) ? look(b, style.base) : undefined;
+  const base = !extension && hasOwnDrawing(style.base) ? look(symbolDir, style.base) : undefined;
   return base ? [{ value: OTHER_VALUES_LABEL, look: base }, ...out] : out;
 }
