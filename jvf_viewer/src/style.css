@@ -1792,6 +1792,29 @@ html, body {
   color: var(--md-sys-color-on-surface);
 }
 
+.changelog li > ul {
+  margin: 2px 0 4px;
+}
+
+.changelog blockquote {
+  margin: 6px 0 4px;
+  padding: 6px 12px;
+  border-left: 3px solid var(--md-sys-color-outline-variant);
+  border-radius: 0 6px 6px 0;
+  background: var(--md-sys-color-surface-container);
+}
+
+.changelog blockquote p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.changelog blockquote p + p {
+  margin-top: 4px;
+}
+
 .changelog-older {
   margin-top: 16px;
 }
@@ -2006,6 +2029,12 @@ html, body {
   padding: 5px 12px 5px 28px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
   color: var(--md-sys-color-on-surface);
+  /* Řádky mimo viditelnou část seznamu prohlížeč nestyluje ani nerozvrhuje
+     (skupina má i tisíce řádků). Zástupná výška je výška OBSAHU (jeden
+     řádek textu, 20 px); s odsazením ji min-height (app-m3.css) dorovná na
+     výšku skutečného řádku — posuvník i odrolování na řádek sedí. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 20px;
 }
 .feature-row.has-target { cursor: pointer; }
 .feature-row.has-target:hover { background: var(--md-sys-color-surface-container); }

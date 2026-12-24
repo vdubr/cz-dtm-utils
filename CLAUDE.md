@@ -16,15 +16,29 @@ Vercel auto-deployuje pouze `main`. Vývoj probíhá v `develop` (a feature
 větvích z něj). Merge `develop → main` se dělá **pouze řízeně** v okamžiku
 nasazení nové verze — nikdy ne průběžně.
 
+**CI** (`.github/workflows/ci.yml`) běží na pull requestech, při pushi do
+`develop` a `main` a na tagy `v*`. Job `kontroly`: `npm ci` → `npm run build`
+→ `typecheck` → `test` → `lint` (shazují jen chyby, ne varování) →
+`check:generated` → `check:release`. Job `e2e`: `npm ci` (knihovny sestaví `prepare`) + Playwright
+(`npm run test:e2e -w jvf-viewer`). Vercel na CI **nečeká** — proto se do
+`main` merguje jen commit, který na `develop` prošel CI (krok 2a níže).
+Verze Node je připnutá v `.nvmrc` a `engines` kořenového `package.json`
+(čte ji i Vercel). Druhý workflow `upstream-versions.yml` týdně hlídá nové
+verze datových modelů.
+
 ### Workflow nasazení nové verze
 
 1. Práce probíhá v `develop` (commity, PR z feature větví do `develop`).
 2. Když je nová verze připravená:
    a. Z `develop` vyčerpat plánované změny (smoke test, build, tests).
+      **Ověřit zelené CI pro vydávaný commit na `develop`**
+      (`gh run list --branch develop --limit 1` → `completed success`);
+      s červeným nebo běžícím CI se nevydává.
    b. Aktualizovat `CHANGELOG.md` v rootu — přidat sekci pro novou verzi.
       Formát: viz níže (Keep a Changelog, česky).
-   c. Bumpnout `version` ve všech `package.json` (root + 5 workspace
-      balíčky) na novou verzi (viz Verzování).
+   c. Bumpnout `version` ve všech 5 workspace `package.json` na novou verzi
+      (viz Verzování), `npm install` (srovná kořenový `package-lock.json`)
+      a `npm run check:release` (verze, lockfile a nadpis CHANGELOGu sedí).
    d. Commit `chore(release): vYYYY.M.D` v `develop`.
    e. Merge `develop → main` (`git checkout main && git merge --no-ff develop`).
    f. Vytvořit tag `git tag vYYYY.M.D` na `main`.
@@ -35,11 +49,19 @@ nasazení nové verze — nikdy ne průběžně.
 
 - Produkční URL: **https://superjvf.cz/** (JVF), nástroje
   **/udm** a **/zxml** (přepisy ve `vercel.json`, Vite `base: '/'`; staré
-  `/jvf_viewer/` a `?mode=…` se trvale přesměrují). `cz-dtm-utils.vercel.app`
-  a `www.superjvf.cz` se trvale (308) přesměrují na `superjvf.cz` (hlavní
-  adresa pro vyhledávače: `canonical`, sitemap). Stránka **/about** =
+  `/jvf_viewer/`, `/jzm` a `?mode=…` se trvale přesměrují). `cz-dtm-utils.vercel.app`
+  a `www.superjvf.cz` se trvale přesměrují na `superjvf.cz` (hlavní
+  adresa pro vyhledávače: `canonical`, sitemap). Všechna trvalá přesměrování
+  ve `vercel.json` mají `"permanent": true` (308), ne `statusCode`. Stránka **/about** =
   text O aplikaci jako statické HTML pro vyhledávače (`jvf_viewer/aboutPage.ts`,
   generuje se při buildu z `INFO_CONTENT_HTML`).
+- **Mezipaměť prohlížeče** (`headers` ve `vercel.json`): `/assets/*` (názvy
+  s otiskem obsahu od Vite) `max-age=31536000, immutable`; `/symboly/*` den
+  + `stale-while-revalidate` týden; `/fixtures/*` a `/podklady/*` hodinu
+  (bez otisku v názvu). HTML zůstává na výchozím `max-age=0` Vercelu. Do
+  `/assets/` nedávat nic bez otisku v názvu (žádná složka `public/assets/`).
+- **Proxy terénu** `api/dmr5g.ts` (edge funkce v kořeni repa) je jen pro
+  vlastní stránku — viewer ji volá relativně, hlavičky CORS záměrně nevrací.
 
 ### Verzování — CalVer (semver-kompatibilní)
 
@@ -100,10 +122,16 @@ cz-dtm-utils/              # npm workspaces monorepo
 │       ├── dialects.ts          # registr dialektů DIALECTS (UDM, ŽXML), dialectOf, *_VERSIONS
 │       └── 1.4.3/types.ts       # JvfDtm, ObjektovyTyp, ZaznamObjektu, Geometry, GmlPoint/LineString/Polygon/MultiCurve, …
 ├── jvf_parser/          # TypeScript parser JVF DTM souborů (jvf-parser)
-│   ├── src/router.ts    # verzní router: dialekty → JVF → strukturní sniff; katalogy/číselníky per verze
+│   ├── src/router.ts    # verzní router: dialekty → JVF → strukturní sniff; čtenáři dat verze
+│   ├── src/versionDescriptors.ts  # VERSION_DESCRIPTORS: struktura XSD + líné načtení dat verze
+│   ├── src/versionData.ts         # mezipaměť dat verzí, loadVersionData (1.4.3 vždy načtená)
 │   ├── src/catalog.ts   # obecný EntityMeta (origin, objektovyKod, dialectAttrGroup)
 │   ├── src/dialects/    # PARSER_DIALECTS: udm.ts, zxml.ts (detekce + parse nad jádrem JVF)
-│   ├── src/styles/      # obecný model vzhledu dialektu (Appearance, resolveAppearance, getStyleTable)
+│   ├── src/styles/      # obecný model vzhledu dialektu (Appearance, resolveAppearance, getStyleTable);
+│   │                    #   look.ts = JEDINÉ pořadí vzhledu dialekt → rozšíření číselníku →
+│   │                    #   Katalog (resolveLook, resolveRepresentativeLook, lookSourceOf,
+│   │                    #   listLookVariants pro legendu) — volá ho viewer i jvf-cad, nikde
+│   │                    #   jinde se pořadí neskládá; variants.ts = výčet hodnot číselníků stylu
 │   ├── src/katalog/     # Katalog kartografických symbolů DTM ČR (vzhled čistého JVF):
 │   │                    #   symbology.ts + variantAttrMap.ts (data), resolve.ts (vzhled podle
 │   │                    #   geometrie a atributu), appearance.ts (→ Appearance pro CAD);
@@ -126,12 +154,11 @@ cz-dtm-utils/              # npm workspaces monorepo
 │   │   │   # Konvence názvů: {nazev_objektu}-{typ_geometrie}.xsd
 │   │   │   # Typy geometrie v názvu: -bod, -linie, -plocha, -defbod
 │   │   └── ext/gml/             # GML 3.2 schémata
-│   └── samples/1.4.3/   # Ukázkové JVF soubory (sdíleno i pro testy topologie)
-│       ├── ukazka_ZPS.xml       # Základní prostorová situace (body)
-│       ├── ukazka_DI.xml        # Dopravní infrastruktura
-│       ├── ukazka_GAD.xml
-│       ├── ukazka_KI.xml
-│       └── ukazka_OPL.xml
+│   └── samples/<verze>/ # Ukázkové soubory — JEDINÝ zdroj (testy parseru i topologie,
+│       │                #   samplegen.py); ukázky vieweru z nich kopíruje plugin
+│       │                #   copySamples (jvf_viewer/vite.config.ts) do public/fixtures/
+│       ├── 1.4.3/               # ukazka_ZPS/DI/KI/OPL/GAD/NS.xml, chybové a změnové ukázky
+│       ├── 1.5.0.1/, udm-2.1.1/, zxml-1.4.2.1/, zxml-1.5.1.6/
 ├── jvf_topology/        # Topologická validace (jvf-topology)
 │   ├── src/1.4.3/
 │   │   ├── index.ts           # runAllChecks, runTopologyChecks, re-exporty
@@ -151,8 +178,48 @@ cz-dtm-utils/              # npm workspaces monorepo
 │       ├── dxf/document.ts      # zápis DXF nad šablonou (handly, tabulky, bloky)
 │       └── generated/           # templates.ts (ezdxf), symbols.ts (knihovna ČKZ)
 └── jvf_viewer/          # Vite/OpenLayers viewer (jvf-viewer)
-    └── src/map/jvfLayers.ts   # Renderování geometrií do OL vrstev
+    ├── src/main.ts            # vstupní bod: mapa, propojení modulů, ladicí __jvfDebug
+    ├── src/app/               # propojení aplikace (importuje jen main.ts)
+    │   ├── projectsController.ts  # projekty → 2D vrstvy, panely, 3D (rebuildAll, onJvfLoaded)
+    │   ├── pickInteraction.ts     # najetí a klik na prvky ve 2D i 3D, karta prvků
+    │   └── headerActions.ts       # tlačítka hlavičky (kontrola, Přehled prvků, export CAD)
+    ├── src/state/             # sdílený stav (projekty, filtry, viditelnost, výběr, režim)
+    ├── src/style/             # vzhled prvku nezávislý na vykreslování (2D i 3D)
+    │   ├── resolveStyle.ts        # ResolvedStyle, MAX_SYMBOL_PX, barvy změn
+    │   ├── dialectStyle.ts        # vzhled dialektu / Katalogu z resolveLook (jvf-parser)
+    │   └── lineSymbols.generated.ts  # metriky značek v linii (scripts/viewer)
+    ├── src/map/               # 2D (OpenLayers)
+    │   ├── jvfLayers.ts           # vrstvy a prvky JVF, findFeature
+    │   └── olStyles.ts            # styly OL (značky, čárkování, příčky, lemy změn)
+    ├── src/viewer3d/          # 3D (three.js)
+    │   ├── threeScene.ts          # životní cyklus scény, pozadí, ladicí statistiky
+    │   ├── sceneState.ts          # stav scény a předvolby (getSceneState)
+    │   ├── sceneBuilder.ts        # stavba objektů scény z dat
+    │   ├── visibility3d.ts        # viditelnost objektů (refreshThreeVisibility)
+    │   ├── camera3d.ts            # kamera, ovládání, navigace, animace
+    │   ├── terrainController.ts   # terén, podklad, podrobná textura
+    │   ├── picking3d.ts           # výběr paprskem, paprsky pro měření
+    │   ├── highlight3d.ts         # zvýraznění a přiblížení na prvek
+    │   ├── sceneProjection.ts     # S-JTSK ↔ scéna, promítnutí, přehoz na terén
+    │   ├── sprites3d.ts           # SVG značky bodů (sprity)
+    │   └── zapisHalo3d.ts         # lemy změnových vět
+    ├── src/view/              # propisování stavu do 2D i 3D (viewSync, highlight)
+    ├── src/ui/                # panely a ovládání (Přehled prvků: featuresPanel,
+    │                          #   featureList, featureFilterChips, featureRecordDetail)
+    ├── src/**/*.test.ts       # unit testy čisté logiky (Vitest, vedle kódu)
+    ├── src/testing/dtm.ts     # pomocníci testů (záznam, typ, soubor bez parseru)
+    ├── public/fixtures/       # ukázky: v gitu jen test_*.xml a zxml_ukazkova_data.xml,
+    │                          #   11 ukázek kopie ze jvf_parser/samples (v .gitignore)
+    └── e2e/                   # Playwright (klikací testy)
 ```
+
+**TypeScript konfigurace.** `tsconfig.base.json` v kořeni = společné (přísné)
+nastavení čtyř knihoven; jejich `tsconfig.json` nesou jen `extends` a cesty.
+Viewer má vlastní mírnější `tsconfig.json` (bez `noUncheckedIndexedAccess`
+a `exactOptionalPropertyTypes`) a `tsconfig.node.json` pro soubory mimo
+`src/` (Vite/Vitest/Playwright konfigurace, `aboutPage.ts`, `e2e/`). Kořenový
+`npm run typecheck` kontroluje i `api/` (`api/tsconfig.json`), `scripts/`
+(`scripts/tsconfig.json`) a `jvf_parser/scripts/` (`tsconfig.scripts.json`).
 
 UDM (Univerzální datový model ČKZ) 2.1.1: XSD, specifikace a knihovna
 symbolů v `jvf_parser/docs/udm-2.1.1/`; generátory v `scripts/udm/`
@@ -165,6 +232,12 @@ značky Katalogu DTM ČR z `jvf_viewer/public/symboly`).
 (`istem_export_LDM_*.sqlite`) v `jvf_parser/docs/zxml-1.5.1.6/{sld,ldm}/`;
 skripty v `scripts/zxml/` (výtah SLD, styly, generátor ukázek `samplegen.py`).
 
+Generátory v Pythonu: přehled skript → výstup → vstup v `scripts/README.md`,
+balíky (`ezdxf`, `pymupdf`, `svgelements`) připnuté v
+`scripts/requirements.txt` (`python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements.txt`).
+`build-dxf-templates.py` při každém spuštění změní jen metadata výkresu
+(datum, GUID) — necommitovat, pokud se šablona nemění.
+
 ## Dialekty JVF DTM (UDM, ŽXML) a režimy aplikace
 
 Dialekt = datový model nad některou verzí JVF DTM s vlastním číslem verze
@@ -173,20 +246,37 @@ v hlavičce (`VerzeJVFUDM`, `VerzeZXML`). Id verze má tvar `<dialekt>-<verze>`
 (surová hlavička je v `verzeJvfDtm`, dialekt v `dialect`).
 
 Přidání dalšího dialektu / verze:
-1. `jvf_dtm_types/src/dialects.ts` — `*_VERSIONS` + položka `DIALECTS`
-   (`headerElement`, `baseJvfVersion`).
+1. `jvf_dtm_types`: verze JVF → `JVF_VERSIONS` + struktura XSD v
+   `JVF_VERSION_STRUCTURE` (`versions.ts`, `1.4` / `1.5`); dialekt →
+   `*_VERSIONS` + položka `DIALECTS` (`dialects.ts`: `headerElement`,
+   `baseJvfVersion`, `crossObjectTopology`).
 2. XSD do `jvf_parser/docs/<id>/xsd`, profil v `scripts/generate-types.ts`
    (`profileFor`), skript `generate:<id>`, `src/<id>/types.ts` (re-export).
-3. Parser dialektu v `src/dialects/<id>.ts` (+ registrace v `registry.ts`),
-   katalog/číselníky do map v `src/router.ts`.
-4. Styly (`src/<id>/generated/styles.ts`) → `STYLES_BY_DIALECT` v
-   `src/styles/resolve.ts`; SVG do `jvf_viewer/public/symboly/<dialekt>/`.
-5. Topologie: `crossObjectChecksForVersion` (`jvf_topology/src/1.4.3/index.ts`).
-6. Viewer: režim v `APP_MODES` (`state/appMode.ts` — název, cesta, titulek),
+3. **Popis verze** v `jvf_parser/src/versionDescriptors.ts`
+   (`VERSION_DESCRIPTORS`, kompilátor hlídá úplnost): struktura se vezme
+   z registru, `load` = dynamický `import()` katalogu, číselníků a u dialektu
+   stylů (`styles` / `extensions` z `src/<id>/generated/styles.ts`). Router
+   vybírá jádro parseru podle struktury — sám se nemění. Data verze se
+   **načítají líně** (`loadVersionData` / `parseJvfDtmWithData`); synchronní
+   čtenáři (`getEntityCatalog`, `labelForAttribute`, `getStyleTable`, …)
+   u nenačtené verze vyhodí chybu. Mimo 1.4.3 tedy v testech
+   `beforeAll(loadVersionData…)`, ve vieweru se o to stará
+   `state/versionData.ts` (`ensureVersionData` při načtení souboru,
+   přednačtení aktivní verze, legenda).
+4. Parser dialektu v `src/dialects/<id>.ts` (+ registrace v `registry.ts`).
+   SVG značek do `jvf_viewer/public/symboly/<dialekt>/`. Pořadí vzhledu
+   (`src/styles/look.ts`) se nemění — viewer i CAD ho převezmou samy.
+5. Topologie: páry podle základní verze JVF v `TOPOLOGY_PAIRS_BY_VERSION`
+   (`jvf_topology/src/1.4.3/index.ts`, jen u nové verze JVF); meziobjektové
+   kontroly dialektu řídí `crossObjectTopology`.
+6. Testy katalogu: verzi přidat do `jvf_parser/tests/catalog-integrity.test.ts`
+   (počty XSD) — `tests/katalog/variant-map.test.ts` ji projde sám.
+7. Viewer: režim v `APP_MODES` (`state/appMode.ts` — název, cesta, titulek),
    přepis cesty ve `vercel.json`, barevné schéma v
    `scripts/viewer/build-app-themes.ts` (→ `src/app-themes.css`), barva
-   odznaku v `app-m3.css`, ukázky s `data-mode` v `index.html`, info modal,
-   CHANGELOG.
+   odznaku v `app-m3.css`, ukázky s `data-mode` v `index.html` (soubor do
+   `jvf_parser/samples/<id>/`, název do `SAMPLE_FIXTURES` ve
+   `jvf_viewer/vite.config.ts` a do `.gitignore`), info modal, CHANGELOG.
 
 ### Aktualizace verze datového modelu
 
@@ -202,6 +292,73 @@ hlídá, že generované typy odpovídají XSD.
 - `jvf-topology` → `jvf-dtm-types` (prod), `jvf-parser` (dev — jen pro fixture testy)
 - `jvf-cad` → `jvf-parser`, `jvf-dtm-types`
 - `jvf-viewer` → `jvf-parser`, `jvf-topology`, `jvf-cad` (líně načítaný export)
+
+**Sestavené knihovny (`dist/`) nejsou v gitu.** Balíčky se navzájem (a viewer
+je) čtou ze složek `dist/`, které vznikají sestavením:
+- `npm ci` / `npm install` je sestaví samy (kořenový skript `prepare`),
+- `npm run typecheck` a `npm test` z kořene je před během sestaví
+  (`pretypecheck`, `pretest`), `npm run dev` ve vieweru také (`predev`),
+- ručně `npm run build:libs` (typy → parser → topologie → CAD; přírůstkově,
+  opakované sestavení beze změn je pár sekund).
+- **Po změně zdroje knihovny za běhu dev serveru** spusť `npm run build:libs`
+  (dev server změny v knihovnách nesleduje). Testy přímo přes `-w` balíčku
+  (`npm run test -w jvf-topology`) knihovny nesestavují.
+- `npm run clean:libs` smaže `dist/` čtyř knihoven (např. když v nich zůstanou
+  soubory, jejichž zdroj už neexistuje — `tsc` staré výstupy nemaže).
+- V nové pracovní kopii / worktree nebo po pullu, který `dist/` z gitu
+  odebral, stačí `npm install` nebo `npm run build:libs`.
+
+**Testy vieweru.** Unit testy (Vitest, prostředí `node`, bez jsdom) leží
+vedle kódu jako `jvf_viewer/src/**/*.test.ts`; kořenový `npm test` je
+spouští po testech knihoven (samostatně `npm run test -w jvf-viewer`, pár
+sekund; potřebuje sestavené knihovny). `jvf_viewer/vitest.config.ts` má
+`include` jen na `src/` — bez něj by Vitest sebral Playwright testy z `e2e/`.
+Stavové moduly jsou singletony → každý test začíná `reset*()` /
+`clearProjects()` v `beforeEach`. Co potřebuje DOM, OpenLayers mapu nebo
+three.js scénu, testuje e2e (`npm run test:e2e -w jvf-viewer`).
+- **Novou čistou logiku psát mimo moduly s DOM** (`ui/*`, `app/*`, `map/*`,
+  `viewer3d/*` sahají na DOM / mapu / scénu) — do `state/`, `util/` nebo
+  samostatného modulu bez vedlejších efektů při načtení (vzor
+  `map/styleMath.ts`, `state/featureListLogic.ts`, `viewer3d/sceneCoords.ts`,
+  `util/changelogParse.ts`) — a přidat k ní `*.test.ts`.
+- Test, který zachycuje podivné dnešní chování (nalezenou chybu neopravenou
+  v rámci refaktoru), nese komentář `// dnešní chování — viz …`.
+
+**Směr závislostí ve vieweru** (`jvf_viewer/src`). Vrstvy zdola nahoru:
+`util/` → `state/` (smí jen `util/` a `jvf-*`) → `style/` (vzhled prvku
+nezávislý na vykreslování — `ResolvedStyle`, vzhled dialektu; smí jen
+`state/`, `util/`) → `map/`, `viewer3d/` → `view/`
+(propisuje stav do obou zobrazení; smí `map/` i `viewer3d/`, nesmí `ui/`)
+→ `ui/` → `app/` (propojení aplikace: přestavba po změně projektů, výběr
+v mapě, tlačítka v hlavičce; importuje ho jen `main.ts`) → `main.ts` (nikdo
+ho neimportuje). `analytics.ts` a `feedbackSurvey.ts` jsou
+průřezové — smí je importovat kdokoli, samy importují jen `state/`. Sdílený
+stav (2D / 3D `state/viewMode`, motiv `state/theme`, katalog překryvů
+`state/overlayCatalog`) patří do `state/`, ne do UI modulů; „nové zobrazení
+je připravené" po přepnutí 2D ↔ 3D se odebírá přes `onViewModeApplied`.
+Hlídá to `npm run lint` (i v CI): `no-restricted-imports` po složkách
+v `eslint.config.mjs` a `lint:cycles` (madge — žádný importní cyklus
+v `jvf_viewer/src`). Vazby `map ↔ viewer3d` jsou zmrazené výjimky
+vyjmenované v `eslint.config.mjs` (`MAP_TO_3D`, `VIEWER3D_TO_MAP`) — nové
+nepřidávat, sdílený kód dát do neutrálního modulu.
+
+**Jak se stav dostává do 2D a 3D** (viewer). Co se kreslí, drží stavové
+moduly `state/layerVisibility` (vrstvy), `state/featureFilter` (úroveň,
+projekt, obsahová část, atribut) a `state/changesetToggle` (typy změn).
+Do 2D mapy, 3D scény a přichytávání měření je propisuje **jen**
+`view/viewSync.ts` (jeden průchod 3D scénou a jedno `olLayer.changed()`
+na vrstvu za změnu); panely odebírají stav jen kvůli překreslení sebe sama.
+O viditelnosti záznamu rozhoduje jedna čistá funkce `isRecordVisible`
+(`state/recordVisibility.ts`) nad značkami záznamu `RecordTags`, které
+2D prvek i 3D objekt nesou jako jeden objekt `jvfTags` (`buildRecordTags`);
+ve 2D vrstvu skrývá `olLayer` (`includeLayer: false`), 3D nemá vlastní kopii
+stavu. **Nový rozměr filtru** = stav v `state/featureFilter` → značka
+v `RecordTags` / `buildRecordTags` → podmínka v `isRecordVisible` (+ test);
+nic dalšího (tabulka Přehledu prvků má záměrně vlastní
+`matchesFeatureFilter`). Výběr prvku / nálezu je jeden stav
+`state/selection.ts`; zvýraznění a přiblížení v aktivním zobrazení jen přes
+`view/highlight.ts` (`highlightRef`, `clearAllHighlights`,
+`zoomToExtentInView`) — po přepnutí 2D ↔ 3D výběr obnoví `viewSync`.
 
 ## DTM geometrie — jak to funguje
 
@@ -299,13 +456,16 @@ Testy: `jvf_topology/tests/1.4.3/topology/` (160 testů, vše zelené).
 - `SEGMENT_TOO_SHORT` — segment kratší než MIN_DISTANCE_TOLERANCE (0,05 m)
 
 **Vrstva 3 — Meziobjektová topologie**
-- `DEFBOD_OUTSIDE_PLOCHA` / `DEFBOD_NO_PLOCHA` — ray-casting pro 63 párů DefBod↔Plocha (`DEFBOD_PLOCHA_PAIRS`)
+- `DEFBOD_OUTSIDE_PLOCHA` / `DEFBOD_NO_PLOCHA` — ray-casting pro páry DefBod↔Plocha
+  podle verze (`defBodPlochaPairsForVersion`: 65 párů `DEFBOD_PLOCHA_PAIRS` pro 1.4.3,
+  66 párů `DEFBOD_PLOCHA_PAIRS_1501` pro 1.5.x a dialekty nad ní — navíc `RozestavenaPlocha`)
 - `OSA_OUTSIDE_OBVOD` / `OSA_NO_OBVOD` — vrcholy Osy PK musí ležet v Obvodu PK
 - `LINE_DANGLING_END` — volné konce linií stejného typu (snap tolerance `SNAP_TOLERANCE` = 0,05 m)
 
 **DEL oblasti (DoprovodneInformace)** — `checkDelAreaContainsDefBodPlocha`
 - `DEL_AREA_CONTAINS_DEFBOD_PLOCHA` — warning, pokud definiční bod některé ZPS
-  plochy (z `DEFBOD_PLOCHA_PAIRS`) leží uvnitř polygonu DEL oblasti v
+  plochy (z tabulky párů podle verze — `defBodPlochaPairsForVersion`, stejná
+  jako u Vrstvy 3A; běží pro všechny verze včetně UDM) leží uvnitř polygonu DEL oblasti v
   `DoprovodneInformace/OblastiKompletniZPS`. Po přijetí takového souboru dojde
   ke zmenšení oblasti kompletní ZPS. Insert záznamy (`zapisObjektu='i'`) se
   přeskakují — IS DMVS je nehlásí, protože ještě nemají přidělené ID.
@@ -343,10 +503,14 @@ ekvivalentní z pohledu pokrytí — volba je čistě prezenční.
 - GML: `GmlPoint`, `GmlLineString`, `GmlPolygon`, `GmlMultiCurve`
 - Enumy: `TypZapisu`, `ZapisObjektuType`, `ObsahovaCast`
 
-**`jvf-parser`** — XML → typované objekty:
-- `parseJvfDtm`
-- Re-export typů z `jvf-dtm-types` (zpětná kompatibilita)
-- `ENTITY_CATALOG` + sdílené atributy z generovaných modulů
+**`jvf-parser`** — XML → typované objekty (výslovný seznam exportů v `src/index.ts`):
+- `parseJvfDtm` (synchronní), `parseJvfDtmWithData` (+ počká na data verze)
+- Data verzí: `loadVersionData`, `isVersionDataLoaded`; synchronní čtenáři
+  `getEntityCatalog`, `getEnumLabels`, `getBooleanAttrs`, `labelForAttribute`,
+  `getStyleTable`, `getExtensionTable` (nenačtená verze → chyba; 1.4.3 vždy)
+- Popis verzí `VERSION_DESCRIPTORS` (struktura XSD + načítač dat)
+- Re-export typů a registru verzí z `jvf-dtm-types` (zpětná kompatibilita)
+- `ENTITY_CATALOG` / `ENUM_LABELS` — jen 1.4.3, `@deprecated`
 
 **`jvf-topology`** — validace:
 - `runAllChecks(dtm, mode?)` — hlavní vstupní bod.
@@ -361,7 +525,11 @@ ekvivalentní z pohledu pokrytí — volba je čistě prezenční.
 - Tolerance a rozsahy (`SJTSK_BOUNDS`, `Z_BOUNDS_ZPS`, `Z_BOUNDS_DEFBOD`,
   `DUPLICATE_Z_TOLERANCE` = 0.12 m, `MIN_DISTANCE_TOLERANCE` = 0.05 m,
   `SNAP_TOLERANCE` = 0.05 m)
-- Páry objektových typů: `DEFBOD_PLOCHA_PAIRS` (63 párů), `OSA_OBVOD_PAIRS`
+- Páry objektových typů: `DEFBOD_PLOCHA_PAIRS` (65 párů, 1.4.3),
+  `DEFBOD_PLOCHA_PAIRS_1501` (66 párů, 1.5.x), výběr `defBodPlochaPairsForVersion`;
+  `OSA_OBVOD_PAIRS`, `OSA_OBVOD_PAIRS_1501`; tabulka podle základní verze
+  JVF `TOPOLOGY_PAIRS_BY_VERSION` (meziobjektové kontroly dialektu vypíná
+  `crossObjectTopology: false` v `DIALECTS`, dnes UDM)
 
 **Chování duplicitních kontrol v changeset souborech:**
 Dvojice `ZapisObjektu='d' + 'i'/'u'` se stejnou geometrií se **nepovažuje

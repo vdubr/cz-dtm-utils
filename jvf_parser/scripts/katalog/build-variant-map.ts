@@ -82,11 +82,11 @@ function normalizeCode(code: string): string {
 }
 
 /** Najdi ENTITY_CATALOG entry podle codeBase (normalizováno na 10 znaků). */
-function findEntityByCode(codeBase: string): { key: string; specificAttrs: string[] } | null {
+function findEntityByCode(codeBase: string): { key: string; specificAttrs: readonly string[] } | null {
   const target = normalizeCode(codeBase);
   for (const [key, meta] of Object.entries(ENTITY_CATALOG)) {
     if (normalizeCode((meta as { codeBase: string }).codeBase) === target) {
-      const specificAttrs = (meta as { specificAttrs?: string[] }).specificAttrs ?? [];
+      const specificAttrs = (meta as { specificAttrs?: readonly string[] }).specificAttrs ?? [];
       return { key, specificAttrs };
     }
   }
@@ -108,7 +108,7 @@ interface VariantMatchResult {
 
 function tryMatchVariants(
   variants: SymbolVariant[],
-  specificAttrs: string[],
+  specificAttrs: readonly string[],
 ): VariantMatchResult | null {
   const variantLabels = variants.map((v) => normalizeLabel(v.attrValue));
   let best: VariantMatchResult | null = null;
@@ -192,7 +192,7 @@ interface ReportEntry {
   enumName?: string;
   matched?: number;
   total?: number;
-  missingValues?: string[];
+  missingValues?: string[] | undefined;
 }
 
 const mapEntries: Record<string, { attrName: string; valueToVariantIndex: Record<string, number> }> = {};

@@ -17,16 +17,17 @@ import { getLevel } from 'jvf-topology';
  *   - **obsahová část** — výběr jedné části (ZPS, TI, ZPSUDM, ZDT, …)
  *     tlačítky v Přehledu prvků; `null` = všechny. Část je vlastnost
  *     objektového typu (`ObjektovyTyp.obsahovaCast`), proto ji 2D/3D nesou
- *     per prvek (`jvfPart`) a tabulka filtruje celé skupiny.
+ *     ve značkách záznamu (`RecordTags.part`) a tabulka filtruje celé skupiny.
  *   - **hodnota atributu** — jeden zvolený atribut (např. `CisStaOb`, číslo
  *     stavebního objektu / provozního souboru SŽ) a množina zobrazených
- *     hodnot; `null` = dimenze neaktivní. 2D/3D nesou per prvek odkaz na
- *     `ZaznamObjektu.attributes` (`jvfAttrs`), ne kopii.
+ *     hodnot; `null` = dimenze neaktivní. 2D/3D nesou ve značkách záznamu
+ *     odkaz na `ZaznamObjektu.attributes` (`RecordTags.attrs`), ne kopii.
  *
- * Architektura: filtr je průnik (AND) dimenzí, `matchesFeatureFilter` je
- * jediné místo, kde se dimenze vyhodnocují. Nové dimenze přidají vlastní
- * stav + podmínku tamtéž — konzumenti (style fn, 3D visibility, tabulka)
- * se nemění.
+ * Architektura: filtr je průnik (AND) dimenzí. Viditelnost v mapě a ve 3D
+ * skládá `isRecordVisible` (`state/recordVisibility.ts`) ze značek záznamu,
+ * tabulka Přehledu prvků `matchesFeatureFilter` (záměrně užší rozsah). Nová
+ * dimenze = stav zde → značka v `RecordTags` → podmínka v `isRecordVisible`
+ * (a případně v `matchesFeatureFilter`).
  *
  * Stav je modul-level singleton (jeden viewer = jedna sada filtrů),
  * konzistentní se vzorem `state/changesetToggle.ts`. Reprezentace přes
@@ -35,7 +36,7 @@ import { getLevel } from 'jvf-topology';
  * vieweru nijak nemění.
  *
  * **Vztah k ostatním přepínačům** (všechno se kombinuje jako AND):
- *   - viditelnost vrstev (layer panel / `hiddenLayers` ve 3D),
+ *   - viditelnost vrstev (`state/layerVisibility.ts`),
  *   - changeset přepínače (`state/changesetToggle.ts`),
  *   - tento filtr prvků.
  */
@@ -92,6 +93,7 @@ export function levelKeyLabel(key: LevelKey): string {
   if (key === LEVEL_NONE) return 'bez úrovně';
   const n = Number(key);
   if (Number.isFinite(n) && n > 0) return `+${n}`;
+  if (Number.isFinite(n) && n < 0) return `−${-n}`;
   return key;
 }
 
@@ -190,9 +192,8 @@ export function isAttributeVisible(attrs: RecordAttributes | null | undefined): 
 
 /**
  * Prochází záznam všemi dimenzemi filtru vázanými na záznam (úroveň,
- * projekt, atribut)? 2D style fn i 3D visibility používají per-feature
- * uložené klíče (`jvfLevel`, `jvfProjectId`, `jvfAttrs`), tabulka Přehledu
- * prvků volá tuto funkci. Obsahová část je vlastnost typu — viz
+ * projekt, atribut)? Pro tabulku Přehledu prvků; 2D a 3D rozhodují ze
+ * značek záznamu přes `isRecordVisible` (`state/recordVisibility.ts`). Obsahová část je vlastnost typu — viz
  * `isContentPartVisible`.
  */
 export function matchesFeatureFilter(zaznam: ZaznamObjektu): boolean {

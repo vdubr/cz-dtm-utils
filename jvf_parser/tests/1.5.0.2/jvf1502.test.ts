@@ -2,7 +2,7 @@
  * JVF DTM 1.5.0.2 — opravná verze 1.5.0.1 (ČÚZK 9. 9. 2026, produkce IS DMVS
  * od 18. 11. 2026). Stejná struktura, sdílený parser 1.5.0.1, vlastní katalog.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -14,6 +14,9 @@ import {
   LATEST_JVF_VERSION,
   baseJvfVersionOf,
 } from '../../src/index.js';
+import { loadAllVersionData } from '../loadAllVersionData.js';
+
+beforeAll(loadAllVersionData);
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const FIXTURE = readFileSync(resolve(ROOT, '../jvf_viewer/public/fixtures/test_verze_1.5.0.2.xml'), 'utf-8');

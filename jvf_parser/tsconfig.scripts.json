@@ -1,0 +1,11 @@
+// Typová kontrola generátorů v scripts/ (generate-types.ts, katalog/…),
+// které spouští tsx. Jen kontrola, nic se nesestavuje.
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "incremental": false
+  },
+  "include": ["scripts/**/*.ts"]
+}

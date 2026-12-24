@@ -1,8 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseJvfDtm } from 'jvf-parser';
+import { allSupportedVersions, getStyleTable, loadVersionData, parseJvfDtm } from 'jvf-parser';
 import { exportDxf, type DxfVersion } from '../src/index.js';
+
+// exportDxf čte data verze synchronně — parser je načítá líně (R6).
+beforeAll(async () => {
+  await Promise.all(allSupportedVersions().map((v) => loadVersionData(v)));
+});
 
 const SAMPLES = resolve(import.meta.dirname, '../../jvf_parser/samples/udm-2.1.1');
 const load = (name: string) => {
@@ -210,5 +215,43 @@ describe('exportDxf — čisté JVF DTM ve vzhledu Katalogu DTM ČR', () => {
     // Bez výplní.
     const bez = exportDxf(loadJvf(KATALOG), { fillAreas: false }).dxf;
     expect(records(pairs(bez), 'ENTITIES').some((e) => e[0]![1] === 'HATCH')).toBe(false);
+  });
+});
+
+describe('exportDxf — prefix typů čar podle dialektu souboru (R4)', () => {
+  const loadAny = (path: string) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      return parseJvfDtm(readFileSync(resolve(import.meta.dirname, '../..', path), 'utf-8'));
+    } finally {
+      warn.mockRestore();
+    }
+  };
+  /** Prefixy (`XXX_`) typů čar z tabulky LTYPE. */
+  const prefixes = (dxf: string) =>
+    new Set(
+      records(pairs(dxf), 'TABLES')
+        .filter((r) => r[0]![1] === 'LTYPE')
+        .map((r) => /^(UDM|ZXML|DTM)_/.exec(value(r, '2') ?? '')?.[1])
+        .filter((x): x is string => !!x),
+    );
+
+  it('ŽXML → ZXML_ (dřív UDM_)', () => {
+    for (const f of ['jvf_parser/samples/zxml-1.5.1.6/zxml_vzornik.xml', 'jvf_viewer/public/fixtures/zxml_ukazkova_data.xml']) {
+      expect(prefixes(exportDxf(loadAny(f)).dxf), f).toEqual(new Set(['ZXML']));
+    }
+  });
+
+  it('UDM → UDM_', () => {
+    expect(prefixes(exportDxf(load('UDM_ukazka-1.xml')).dxf)).toEqual(new Set(['UDM']));
+  });
+
+  it('čisté JVF → DTM_, i se zadanou tabulkou stylů', () => {
+    const dtm = loadAny('jvf_parser/samples/1.4.3/ukazka_DI.xml');
+    expect(prefixes(exportDxf(dtm).dxf)).toEqual(new Set(['DTM']));
+    // Zadaná tabulka stylů prefix nemění (dřív `styles ? 'UDM_' : 'DTM_'`).
+    const styles = getStyleTable('udm-2.1.1');
+    expect(styles).toBeDefined();
+    expect(prefixes(exportDxf(dtm, { styles }).dxf)).toEqual(new Set(['DTM']));
   });
 });

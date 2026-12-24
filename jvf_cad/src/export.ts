@@ -17,21 +17,26 @@
  */
 import {
   endConnectors,
-  getExtensionTable,
-  getStyleTable,
+  katalogLookToAppearance,
   offsetPolyline,
   pointsAlongLine,
-  resolveExtensionAppearance,
-  usesDialectStyle,
   labelForAttribute,
-  resolveAppearance,
-  resolveKatalogAppearance,
-  resolveKatalogRepresentativeAppearance,
-  resolveRepresentativeAppearance,
+  resolveLook,
+  resolveRepresentativeLook,
   type Appearance,
+  type LookOptions,
+  type ResolvedLook,
   type StyleTable,
 } from 'jvf-parser';
-import type { Geometry, GmlPolygon, JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
+import {
+  dialectOf,
+  type DialectId,
+  type Geometry,
+  type GmlPolygon,
+  type JvfDtm,
+  type ObjektovyTyp,
+  type ZaznamObjektu,
+} from 'jvf-dtm-types';
 import { DxfDocument, type DxfVersion, type EntityStyle, type Vertex2 } from './dxf/document.js';
 import { CAD_SYMBOLS, blockNameFor, symbolColorFor, type CadSymbolPrimitive } from './symbols.js';
 import { textHeightFor, isTextObject } from './text.js';
@@ -78,7 +83,10 @@ function lineweight(widthMm: number | undefined): number {
   return LINEWEIGHTS.reduce((best, v) => (Math.abs(v - target) < Math.abs(best - target) ? v : best), 25);
 }
 
-/** Název typu čáry z čárkování (mm papíru), např. `UDM_3-0p5-0p2-0p5` (Katalog DTM ČR `DTM_…`). */
+/** Prefix názvu typu čáry podle dialektu souboru (čisté JVF = Katalog DTM ČR). */
+const LINETYPE_PREFIX: Record<DialectId | 'jvf', string> = { udm: 'UDM_', zxml: 'ZXML_', jvf: 'DTM_' };
+
+/** Název typu čáry z čárkování (mm papíru), např. `UDM_3-0p5-0p2-0p5` (ŽXML `ZXML_…`, čisté JVF `DTM_…`). */
 function linetypeName(dashMm: readonly number[], prefix: string): string {
   return prefix + dashMm.map((d) => String(d).replace('.', 'p')).join('-');
 }
@@ -127,30 +135,41 @@ function toPoints(flat: readonly number[], dim: number, flatten: boolean): [numb
   return pts;
 }
 
+/** Vzhled ze sdíleného pořadí → obecný model CAD (Katalog převodem `katalogLookToAppearance`). */
+function toAppearance(r: ResolvedLook | undefined): Appearance | undefined {
+  if (!r) return undefined;
+  return r.source === 'katalog' ? katalogLookToAppearance(r.look) : r.appearance;
+}
+
+/**
+ * Export JVF DTM / dialektu do DXF. Synchronní (R6).
+ *
+ * **Předpoklad:** data verze `dtm.verze` (katalog, číselníky, styly) jsou
+ * v `jvf-parser` načtená — `await loadVersionData(dtm.verze)` nebo soubor
+ * načtený přes `parseJvfDtmWithData`; jinak export vyhodí chybu
+ * `jvf-parser: data verze … nejsou načtena`. Viewer je má načtená už při
+ * načtení souboru (`ensureVersionData`).
+ */
 export function exportDxf(dtm: JvfDtm, options: ExportDxfOptions = {}): ExportDxfResult {
   const version = options.version ?? 'R2013';
   const flatten = options.flatten2D ?? false;
   const doc = new DxfDocument(version);
   const fillAreas = options.fillAreas ?? true;
-  // Dialekt (nebo zadaná tabulka) → jeho styly, čisté JVF DTM → Katalog DTM ČR.
-  // ŽXML: objekty JVF bez vlastního vzhledu Katalogem — stejně jako viewer.
-  const styles = options.styles ?? getStyleTable(dtm.verze);
-  const dialectFor = (ot: ObjektovyTyp): boolean =>
-    Boolean(styles) && (options.styles !== undefined || usesDialectStyle(dtm.verze, ot));
+  // Vzhled stejným pořadím jako viewer (`resolveLook` z jvf-parser): dialekt
+  // (nebo zadaná tabulka) → rozšíření číselníku dialektu → Katalog DTM ČR.
+  const lookOpts: LookOptions | undefined = options.styles ? { styles: options.styles } : undefined;
   const representative = (ot: ObjektovyTyp): Appearance | undefined =>
-    dialectFor(ot) ? resolveRepresentativeAppearance(styles!, ot) : resolveKatalogRepresentativeAppearance(ot);
-  // ŽXML: záznam objektu JVF s hodnotou z rozšíření číselníku SŽ podle SLD (jako viewer).
-  const extensions = options.styles ? undefined : getExtensionTable(dtm.verze);
+    toAppearance(resolveRepresentativeLook(dtm.verze, ot, lookOpts));
   const appearance = (ot: ObjektovyTyp, zaznam: ZaznamObjektu): Appearance | undefined =>
-    dialectFor(ot)
-      ? resolveAppearance(styles!, ot, zaznam)
-      : (extensions && resolveExtensionAppearance(extensions, ot, zaznam)) || resolveKatalogAppearance(ot, zaznam);
+    toAppearance(resolveLook(dtm.verze, ot, zaznam, lookOpts));
+  // Prefix typu čáry podle dialektu souboru: UDM `UDM_`, ŽXML `ZXML_`, čisté JVF `DTM_`.
+  const linetypePrefix = LINETYPE_PREFIX[dialectOf(dtm.verze)?.id ?? 'jvf'];
   let entities = 0;
   let skipped = 0;
 
   const ensureLinetype = (dashMm: readonly number[] | undefined): string | undefined => {
     if (!dashMm?.length) return undefined;
-    const name = linetypeName(dashMm, styles ? 'UDM_' : 'DTM_');
+    const name = linetypeName(dashMm, linetypePrefix);
     if (!doc.hasLinetype(name)) {
       doc.addLinetype(name, `${dashMm.join(' ')} mm (1:500)`, dashMm.map((d) => d * MM_TO_M));
     }

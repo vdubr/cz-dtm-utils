@@ -5,8 +5,9 @@
  * velkou ikonou geometrie (`buildGeometryIcon`).
  */
 import { endConnectors, offsetPolyline, pointsAlongLine, type ObjektovyTyp } from 'jvf-parser';
-import { resolveDataStyle, tickWidthPx, type ResolvedStyle } from '../map/jvfLayers.js';
-import { LINE_SYMBOLS } from '../map/lineSymbols.generated.js';
+import { resolveDataStyle, type ResolvedStyle } from '../style/resolveStyle.js';
+import { tickWidthPx } from '../map/olStyles.js';
+import { LINE_SYMBOLS } from '../style/lineSymbols.generated.js';
 import { loadLineSymbol, partStrokePx } from '../map/lineSymbolShapes.js';
 import { SVG_BASE } from '../util/symbols.js';
 

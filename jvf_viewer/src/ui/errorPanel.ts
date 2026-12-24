@@ -1,11 +1,10 @@
 import type { TopologyError } from 'jvf-topology';
-import type OlMap from 'ol/Map.js';
-import type { JvfVectorLayer } from '../map/jvfLayers.js';
-import { findFeature } from '../map/jvfLayers.js';
-import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
-import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature } from '../viewer3d/threeScene.js';
-import { getIs3dActive, notifyMapAreaResized } from './toggle3d.js';
+import { notifyMapAreaResized } from '../viewer3d/canvasResize.js';
+import { clearAllHighlights, highlightRef } from '../view/highlight.js';
+import { clearSelection, setSelection } from '../state/selection.js';
 import { plural } from '../util/text.js';
+import { attachRovingFocus, type RovingFocus } from './rovingFocus.js';
+import { attachPanelResize } from './panelResize.js';
 
 type FilterType = 'all' | 'error' | 'warning';
 
@@ -20,11 +19,16 @@ const filterBtns = panel.querySelectorAll<HTMLButtonElement>('.filter-btn');
 let currentErrors: TopologyError[] = [];
 let currentFilter: FilterType = 'all';
 let activeRow: HTMLElement | null = null;
-let activeError: TopologyError | null = null;
-let getJvfLayers: (() => JvfVectorLayer[]) | null = null;
-let olMap: OlMap | null = null;
 let onHideCallback: (() => void) | null = null;
 const expandedGroups = new Set<string>();
+/** Pohyb šipkami v seznamu nálezů (`initErrorPanel`). */
+let roving: RovingFocus | null = null;
+
+/** Klíč prvního ovladatelného řádku skupiny `code`, nebo `null`. */
+function firstRowKey(code: string): string | null {
+  return errorList.querySelector<HTMLElement>(`.error-row[data-group="${CSS.escape(code)}"][data-focus-key]`)
+    ?.dataset['focusKey'] ?? null;
+}
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 function renderSummary(): void {
@@ -54,6 +58,7 @@ function toggleGroup(code: string): void {
 
   const headerEl = errorList.querySelector<HTMLElement>(`.error-group-header[data-code="${CSS.escape(code)}"]`);
   if (headerEl) {
+    headerEl.setAttribute('aria-expanded', String(expanded));
     const chevron = headerEl.querySelector<HTMLElement>('.group-chevron');
     if (chevron) {
       chevron.textContent = expanded ? '▾' : '▸';
@@ -64,60 +69,61 @@ function toggleGroup(code: string): void {
   errorList
     .querySelectorAll<HTMLElement>(`.error-row[data-group="${CSS.escape(code)}"]`)
     .forEach((r) => { r.style.display = expanded ? '' : 'none'; });
+  // Sbalená skupina skryla aktuální řádek → zastávka tabulátoru na hlavičku.
+  roving?.sync();
 }
 
 // ── Row click ─────────────────────────────────────────────────────────────────
+/** Označí vybraný řádek (`active`, `aria-current`), zruší označení předchozího. */
+function setActiveRow(row: HTMLElement | null): void {
+  if (activeRow && activeRow !== row) {
+    activeRow.classList.remove('active');
+    activeRow.removeAttribute('aria-current');
+  }
+  activeRow = row;
+  row?.classList.add('active');
+  row?.setAttribute('aria-current', 'true');
+}
+
 function handleRowClick(row: HTMLElement, err: TopologyError): void {
   // Druhý klik na stejný řádek → zrušit výběr (toggle off).
   if (activeRow === row) {
-    row.classList.remove('active');
-    activeRow = null;
-    activeError = null;
-    clearHighlight();
-    clearThreeHighlight();
+    setActiveRow(null);
+    clearSelection('errors');
+    clearAllHighlights();
     return;
   }
 
-  // Deactivate previous
-  if (activeRow) activeRow.classList.remove('active');
-  activeRow = row;
-  activeError = err;
-  row.classList.add('active');
-
+  setActiveRow(row);
   applyHighlight(err);
 }
 
-/** Apply highlight + zoom for the given error in the currently active view (2D or 3D). */
+/**
+ * Vybraný nález: výběr do `state/selection.ts` a zvýraznění s přiblížením
+ * v aktivním zobrazení. Nález bez objektu (`objectId`) výběr v mapě zruší,
+ * zvýraznění nechá (jako dřív — nález se nedá lokalizovat).
+ */
 function applyHighlight(err: TopologyError): void {
-  if (!err.objectId || !olMap || !getJvfLayers) return;
-
-  if (getIs3dActive()) {
-    highlightThreeFeature(err.objektovyTyp, err.objectId);
-    zoomToThreeFeature(err.objektovyTyp, err.objectId);
+  if (!err.objectId) {
+    clearSelection('errors');
     return;
   }
-
-  const feature = findFeature(getJvfLayers(), err.objektovyTyp, err.objectId);
-  if (!feature) return;
-
-  highlightFeature(feature);
-  zoomToFeature(olMap, feature);
-}
-
-/**
- * Re-apply highlight + zoom for the currently selected error in the active view.
- * Called after switching 2D ↔ 3D so selection persists across view modes.
- */
-export function reapplyActiveHighlight(): void {
-  if (!activeError) return;
-  applyHighlight(activeError);
+  const ref = { elementName: err.objektovyTyp, objectId: err.objectId };
+  setSelection({ ...ref, source: 'errors' });
+  highlightRef(ref, { zoom: true });
 }
 
 // ── Render rows ───────────────────────────────────────────────────────────────
+/** Překreslí seznam nálezů; fokus v seznamu zůstane na položce se stejným klíčem (R5). */
 function renderRows(): void {
+  if (roving) roving.preserve(renderRowsContent);
+  else renderRowsContent();
+}
+
+function renderRowsContent(): void {
   errorList.innerHTML = '';
   activeRow = null;
-  activeError = null;
+  clearSelection('errors');
 
   const filtered =
     currentFilter === 'all'
@@ -139,20 +145,28 @@ function renderRows(): void {
     list.push(err);
     groups.set(err.code, list);
   }
+  // Klíč řádku pro pohyb šipkami = pořadí nálezu v kontrole (nemění se filtrem).
+  const errorIndex = new Map(currentErrors.map((e, i) => [e, i]));
 
   for (const [code, errors] of groups) {
     const expanded = expandedGroups.has(code);
     const severity = errors.some((e) => e.severity === 'error') ? 'error' : 'warning';
 
     // ── Group header ──────────────────────────────────────────────────────────
-    const header = document.createElement('div');
+    // Celá hlavička je tlačítko (nemá vnořené ovládací prvky, R1).
+    const header = document.createElement('button');
+    header.type = 'button';
+    header.tabIndex = -1;
     header.className = `error-group-header error-group-${severity}`;
     header.dataset['code'] = code;
+    header.dataset['focusKey'] = `g:${code}`;
+    header.setAttribute('aria-expanded', String(expanded));
     header.title = 'Kliknout pro rozbalení / sbalení';
 
     const chevron = document.createElement('span');
     chevron.className = `group-chevron${expanded ? ' expanded' : ''}`;
     chevron.textContent = expanded ? '▾' : '▸';
+    chevron.setAttribute('aria-hidden', 'true'); // stav nese aria-expanded
 
     const badge = document.createElement('span');
     badge.className = `severity-badge severity-${severity}`;
@@ -173,10 +187,19 @@ function renderRows(): void {
     // ── Detail rows ───────────────────────────────────────────────────────────
     for (const err of errors) {
       const hasTarget = !!err.objectId;
+      // Řádek není `<button>` — ID se z něj kopíruje výběrem textu (R2).
       const row = document.createElement('div');
       row.className = `error-row error-row-${err.severity}${hasTarget ? ' has-target' : ' no-target'}`;
       row.dataset['group'] = code;
       row.style.display = expanded ? '' : 'none';
+      if (hasTarget) {
+        row.setAttribute('role', 'button');
+        row.tabIndex = -1;
+        row.dataset['focusKey'] = `r:${errorIndex.get(err)}`;
+      } else {
+        // Nález bez objektu nejde přiblížit: mimo pořadí fokusu i šipky.
+        row.setAttribute('aria-disabled', 'true');
+      }
 
       const typeSpan = document.createElement('span');
       typeSpan.className = 'error-row-type';
@@ -228,14 +251,17 @@ export function showErrors(errors: TopologyError[]): void {
 }
 
 export function hideErrors(): void {
+  // Fokus v panelu (Esc v seznamu, křížek) by se zavřením ztratil — vrátit
+  // ho na tlačítko „Zkontrolovat“, které panel otevírá.
+  const hadFocus = panel.contains(document.activeElement);
   panel.style.display = 'none';
-  clearHighlight();
-  clearThreeHighlight();
-  if (activeRow) { activeRow.classList.remove('active'); activeRow = null; }
-  activeError = null;
+  clearAllHighlights();
+  setActiveRow(null);
+  clearSelection('errors');
   onHideCallback?.();
   // Stejně tak při zavření — viz showErrors.
   notifyMapAreaResized();
+  if (hadFocus) document.getElementById('btn-validate')?.focus();
 }
 
 export function isPanelVisible(): boolean {
@@ -243,14 +269,35 @@ export function isPanelVisible(): boolean {
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
-export function initErrorPanel(
-  map: OlMap,
-  getLayers: () => JvfVectorLayer[],
-  opts: { onHide?: () => void } = {},
-): void {
-  olMap = map;
-  getJvfLayers = getLayers;
+export function initErrorPanel(opts: { onHide?: () => void } = {}): void {
   onHideCallback = opts.onHide ?? null;
+  // Výběr nálezu po přepnutí 2D ↔ 3D obnovuje view/viewSync.ts ze state/selection.
+
+  // Pohyb šipkami (R4): hlavičky a řádky nálezů = jedna zastávka tabulátoru;
+  // šipka vpravo / vlevo rozbalí / sbalí skupinu, z řádku skočí na hlavičku;
+  // Enter / mezerník na řádku = klik (přiblížit na prvek).
+  roving = attachRovingFocus(errorList, {
+    itemSelector: '[data-focus-key]',
+    onExpand: (item) => {
+      const code = item.dataset['code'];
+      if (!code) return false;
+      if (!expandedGroups.has(code)) {
+        toggleGroup(code);
+        return true;
+      }
+      return firstRowKey(code) ?? false;
+    },
+    onCollapse: (item) => {
+      const code = item.dataset['code'];
+      if (code) {
+        if (!expandedGroups.has(code)) return false;
+        toggleGroup(code);
+        return true;
+      }
+      const group = item.dataset['group'];
+      return group ? `g:${group}` : false;
+    },
+  });
 
   // Escape key
   document.addEventListener('keydown', (e) => {
@@ -264,24 +311,6 @@ export function initErrorPanel(
     });
   });
 
-  // Resize handle — drag left edge of panel
-  resizeHandle.addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = panel.offsetWidth;
-
-    function onMove(ev: MouseEvent): void {
-      const delta = startX - ev.clientX;
-      const newWidth = Math.max(240, Math.min(window.innerWidth * 0.6, startWidth + delta));
-      panel.style.width = `${newWidth}px`;
-    }
-
-    function onUp(): void {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    }
-
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-  });
+  // Úchyt šířky na levé hraně — myš i šipky (240 px až 60 % okna).
+  attachPanelResize(resizeHandle, panel, { minWidth: 240, label: 'Šířka panelu kontroly' });
 }

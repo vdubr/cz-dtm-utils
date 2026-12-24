@@ -6,6 +6,26 @@ nepublikuje ani neodesílá automaticky.
 
 Stav: `[ ]` TODO · `[x]` hotovo.
 
+- [ ] **M1 — Vypnout GitHub Pages** (zapsáno 2026-12-22, zadání
+  [`ci-pred-nasazenim`](./ci-pred-nasazenim/README.md))
+  - V nastavení repozitáře (Settings → Pages) vypnout publikování. Workflow,
+    který na Pages nasazoval, je smazaný, ale stará stránka jinak zůstane
+    viset ve stavu posledního nasazení.
+
+- [ ] **M2 — Node ve Vercelu** (zapsáno 2026-12-22, zadání
+  [`ci-pred-nasazenim`](./ci-pred-nasazenim/README.md))
+  - V projektu Vercelu (Settings → General → Node.js Version) ověřit, že
+    odpovídá `24.x` (kořenový `package.json` má `engines.node: 24.x`), a po
+    prvním nasazení `main` zkontrolovat v logu sestavení skutečnou verzi.
+
+- [ ] **M3 — Tvrdá pojistka před produkcí (volitelné)** (zapsáno 2026-12-22,
+  zadání [`ci-pred-nasazenim`](./ci-pred-nasazenim/README.md))
+  - Buď v GitHubu ochrana větve `main` s povinnými checky `kontroly` a `e2e`
+    (pak se vydání musí dělat pull requestem `develop → main`), nebo ve
+    Vercelu vypnout automatické nasazení `main` a nasazovat až po zeleném CI.
+  - Rozhodnutí je na uživateli; bez něj platí měkké pravidlo z `CLAUDE.md`
+    (do `main` jen commit se zeleným CI na `develop`).
+
 - [x] **Článek na LinkedIn** (zapsáno 2026-11-04)
   - O aplikaci JVF DTM Prohlížeč: co umí (prohlížení a kontrola JVF DTM,
     UDM, ŽXML, 2D/3D, překryvy DTM ČR a katastru, export do CAD ve vzhledu

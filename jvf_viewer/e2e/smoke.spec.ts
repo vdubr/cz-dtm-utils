@@ -1,10 +1,19 @@
 import { test, expect, type Page } from '@playwright/test';
-import { loadSample, fixturePath, openDtmCard, openKnCard, openTool, switchMode } from './helpers';
+import { loadSample, fixturePath, openDtmCard, openKnCard, openTool, switchMode, type JvfDebug } from './helpers';
+
+/**
+ * Modul měření načtený v prohlížeči z dev serveru (`import('/src/…')` uvnitř
+ * `page.evaluate`). Cesta je adresa dev serveru, ne cesta k souboru, takže ji
+ * TypeScript nerozliší (`as string`) — typ dodá tento alias.
+ */
+type MeasureMath = typeof import('../src/map/measureMath');
 
 /**
  * Kolik prvků 2D mapy style funkce vrstev opravdu kreslí, seskupeno podle
- * vlastnosti prvku (`jvfPart`, `jvfLevel`, …). Odfiltrovaný prvek má styl
- * `undefined` → nepočítá se. Vyžaduje dev háček `window.__jvfDebug`.
+ * vlastnosti prvku (`jvfElementName`, `jvfZapisObjektu`, …) nebo značky
+ * záznamu (`tags.part`, `tags.level` — objekt `jvfTags`, viz
+ * `state/recordVisibility.ts`). Odfiltrovaný prvek má styl `undefined` →
+ * nepočítá se. Vyžaduje dev háček `window.__jvfDebug`.
  */
 function drawnBy(page: Page, prop: string): Promise<Record<string, number>> {
   return page.evaluate((prop) => {
@@ -20,7 +29,9 @@ function drawnBy(page: Page, prop: string): Promise<Record<string, number>> {
       for (const f of olLayer.getSource()!.getFeatures()) {
         const style = fn(f, res);
         if (Array.isArray(style) ? style.length > 0 : !!style) {
-          const key = String(f.get(prop));
+          const key = prop.startsWith('tags.')
+            ? String((f.get('jvfTags') as Record<string, unknown> | undefined)?.[prop.slice(5)])
+            : String(f.get(prop));
           out[key] = (out[key] ?? 0) + 1;
         }
       }
@@ -737,7 +748,7 @@ test.describe('Sekce Projekty', () => {
     type Dbg = { olMap: import('ol/Map').default; getJvfLayers: () => Array<{ olLayer: import('ol/layer/Vector').default }> };
     const centerInProject = () => page.evaluate(() => {
       const d = (window as unknown as { __jvfDebug: Dbg }).__jvfDebug;
-      const ext = d.getJvfLayers()[0]!.olLayer.getSource()!.getExtent();
+      const ext = d.getJvfLayers()[0]!.olLayer.getSource()!.getExtent()!;
       const c = d.olMap.getView().getCenter()!;
       const pad = 200;
       return c[0]! >= ext[0]! - pad && c[0]! <= ext[2]! + pad && c[1]! >= ext[1]! - pad && c[1]! <= ext[3]! + pad;
@@ -748,6 +759,58 @@ test.describe('Sekce Projekty', () => {
     expect(await centerInProject()).toBe(false);
     await row.locator('.project-zoom-btn').click();
     await expect.poll(centerInProject, { timeout: 3000 }).toBe(true);
+  });
+
+  test('přidání a odebrání projektu nepřestaví vrstvy ostatních (klíče se mění jen při 1 ↔ 2 projektech)', async ({ page }) => {
+    type Layer = { olLayer: import('ol/layer/Vector').default };
+    type Dbg = { getJvfLayers: () => Layer[] };
+    const addProject = async (name: string, count: number): Promise<void> => {
+      await page.setInputFiles('#file-input', fixturePath(name));
+      await page.locator('#confirm-modal-footer button', { hasText: 'Přidat' }).click();
+      await expect(page.locator('.project-item')).toHaveCount(count);
+    };
+    /** Kolik vrstev uložených pod `tag` je pořád v mapě (tentýž objekt) a id prvních prvků. */
+    const kept = (tag: string) => page.evaluate((t) => {
+      const w = window as unknown as Record<string, Layer[]> & { __jvfDebug: Dbg };
+      const now = new Set(w.__jvfDebug.getJvfLayers().map((l) => l.olLayer));
+      return w[t]!.filter((l) => now.has(l.olLayer)).length;
+    }, tag);
+    const remember = (tag: string, from: number, to?: number) => page.evaluate(([t, a, b]) => {
+      const w = window as unknown as Record<string, unknown> & { __jvfDebug: Dbg };
+      w[t] = w.__jvfDebug.getJvfLayers().slice(a, b ?? undefined);
+      return (w[t] as Layer[]).length;
+    }, [tag, from, to] as const);
+    const firstIds = () => page.evaluate(() => {
+      const d = (window as unknown as { __jvfDebug: Dbg }).__jvfDebug;
+      return d.getJvfLayers().map((l) => String(l.olLayer.getSource()!.getFeatures()[0]!.get('jvfObjectId')));
+    });
+
+    await loadSample(page, 'ukazka_DI.xml');
+    expect((await firstIds()).every((id) => !id.startsWith('P'))).toBe(true);
+    await addProject('ukazka_ZPS.xml', 2);
+    // Dva projekty: klíče s prefixem projektu.
+    expect((await firstIds()).every((id) => /^P\d+:/.test(id))).toBe(true);
+    const n2 = await remember('__twoProjects', 0);
+    expect(n2).toBeGreaterThan(0);
+
+    // Třetí projekt: vrstvy prvních dvou zůstanou (tytéž objekty v mapě).
+    await addProject('ukazka_KI.xml', 3);
+    expect(await kept('__twoProjects')).toBe(n2);
+
+    // Odebrání třetího: první dva pořád tytéž vrstvy a kreslí se.
+    await page.locator('.project-remove-btn').nth(2).click();
+    await page.locator('#confirm-modal-footer').getByRole('button', { name: 'Odebrat' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(2);
+    expect(await kept('__twoProjects')).toBe(n2);
+    const drawn = await drawnBy(page, 'jvfElementName');
+    expect(Object.values(drawn).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+
+    // Zpět na jeden projekt: vrstvy se přestaví s klíči bez prefixu.
+    await page.locator('.project-remove-btn').nth(1).click();
+    await page.locator('#confirm-modal-footer').getByRole('button', { name: 'Odebrat' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(1);
+    expect(await kept('__twoProjects')).toBe(0);
+    expect((await firstIds()).every((id) => !id.startsWith('P'))).toBe(true);
   });
 
   test('sekce Projekty neroztlačuje panel — vrstvy jdou hned pod ni', async ({ page }) => {
@@ -834,6 +897,165 @@ test.describe('Přepínání 2D / 3D', () => {
     await expect(page.locator('#map-container')).toBeVisible();
     await expect(page.locator('#btn-view-2d')).toHaveClass(/active/);
     await expect(page.locator('#btn-terrain')).toBeHidden();
+  });
+
+  // Výběr přežije přepnutí 2D → 3D → 2D: zvýraznění ve 3D a po návratu do 2D
+  // znovu zvýraznění i přiblížení (mapa odsunutá pryč se vrátí na výběr).
+  for (const kind of ['prvek', 'chyba'] as const) {
+    test(`vybraný ${kind === 'prvek' ? 'prvek' : 'nález kontroly'} se přenese do 3D a zpět do 2D`, async ({ page }) => {
+      await loadSample(page);
+      const viewState = () => page.evaluate(() => {
+        const v = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug.olMap.getView();
+        return { center: v.getCenter()!, animating: v.getAnimating() };
+      });
+      // Doběhne úvodní přiblížení na data (fit 600 ms po načtení) — souběžná
+      // animace by jinak mohla přebít přiblížení na výběr.
+      await expect.poll(async () => (await viewState()).animating).toBe(false);
+      const before = (await viewState()).center;
+      if (kind === 'prvek') {
+        await page.locator('#btn-features').click();
+        await page.locator('.feature-row').first().click();
+        await expect(page.locator('.feature-row.active')).toHaveCount(1);
+      } else {
+        await page.locator('#btn-validate').click();
+        await expect(page.locator('#error-panel')).toBeVisible();
+        // Skupiny nálezů jsou sbalené — rozbalit všechny a vybrat první nález s cílem.
+        for (const h of await page.locator('.error-group-header').all()) await h.click();
+        await page.locator('.error-row.has-target').first().click();
+        await expect(page.locator('.error-row.active')).toHaveCount(1);
+      }
+      await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.highlight2d())).toBeGreaterThan(0);
+      const centerOf = async () => (await viewState()).center;
+      // Počkat na konec animace přiblížení na výběr: pohled se pohnul a už se
+      // neanimuje (dva stejné vzorky středu by prošly i před jejím začátkem).
+      await expect.poll(async () => {
+        const s = await viewState();
+        return !s.animating && Math.hypot(s.center[0]! - before[0]!, s.center[1]! - before[1]!) > 0.01;
+      }).toBe(true);
+      const selected = await centerOf();
+      await page.evaluate(() => {
+        const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
+        const v = d.olMap.getView();
+        v.setCenter([v.getCenter()![0]! + 5000, v.getCenter()![1]!]);
+      });
+
+      await page.locator('#btn-3d').click();
+      await expect(page.locator('#three-canvas')).toBeVisible();
+      await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.highlight3d())).toBeGreaterThan(0);
+
+      await page.locator('#btn-view-2d').click();
+      await expect(page.locator('#map-container')).toBeVisible();
+      await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.highlight2d())).toBeGreaterThan(0);
+      await expect.poll(async () => {
+        const c = await centerOf();
+        return Math.hypot(c[0]! - selected[0]!, c[1]! - selected[1]!);
+      }).toBeLessThan(1);
+    });
+  }
+
+  test('vrstva skrytá ve 2D zůstane skrytá ve 3D i po přestavbě scény; nová data ji zobrazí', async ({ page }) => {
+    await loadSample(page, 'ukazka_DI.xml');
+    const item = page.locator('#jvf-layers-list .layer-item').first();
+    const key = (await item.getAttribute('data-layer-key'))!;
+    const keys3d = () => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.visibleRecordKeys3d());
+    /** Počet záznamů vrstvy `layer` viditelných ve 3D (vrstva = elementName). */
+    const shown3d = async (layer: string) =>
+      ((await keys3d()) ?? []).filter((k) => k.startsWith(`${layer}::`)).length;
+    const drawn2d = async () => (await drawnBy(page, 'jvfElementName'))[key] ?? 0;
+    expect(await drawn2d()).toBeGreaterThan(0);
+
+    // Skrýt vrstvu v panelu vrstev ve 2D.
+    await item.click();
+    await expect(item).toHaveClass(/inactive/);
+    expect(await drawn2d()).toBe(0);
+
+    // 3D: vrstva skrytá, ostatní vidět.
+    await page.locator('#btn-3d').click();
+    await expect.poll(async () => ((await keys3d()) ?? []).length).toBeGreaterThan(0);
+    expect(await shown3d(key)).toBe(0);
+
+    // Přestavba scény (převýšení 2×) — vrstva dál skrytá.
+    await page.locator('.btn-z-exag[data-exag="2"]').click();
+    await expect(page.locator('.btn-z-exag[data-exag="2"]')).toHaveClass(/active/);
+    await expect.poll(async () => ((await keys3d()) ?? []).length).toBeGreaterThan(0);
+    expect(await shown3d(key)).toBe(0);
+
+    // Zobrazit ve 3D a znovu skrýt — scéna sleduje panel vrstev.
+    await item.click();
+    await expect.poll(() => shown3d(key)).toBeGreaterThan(0);
+    await item.click();
+    await expect.poll(() => shown3d(key)).toBe(0);
+
+    // Zpět do 2D: pořád skrytá.
+    await page.locator('#btn-view-2d').click();
+    await expect(page.locator('#map-container')).toBeVisible();
+    expect(await drawn2d()).toBe(0);
+
+    // Nová data (přidaný projekt) → všechny vrstvy zase vidět, i ve 3D.
+    await page.setInputFiles('#file-input', fixturePath('ukazka_ZPS.xml'));
+    await page.locator('#confirm-modal-footer button', { hasText: 'Přidat' }).click();
+    await expect(page.locator('.project-item')).toHaveCount(2);
+    await expect(page.locator('#jvf-layers-list .layer-item.inactive')).toHaveCount(0);
+    expect(await drawn2d()).toBeGreaterThan(0);
+    await page.locator('#btn-3d').click();
+    await expect.poll(() => shown3d(key)).toBeGreaterThan(0);
+  });
+
+  test('ve 3D otevření a zavření postranního panelu přepočítá plátno', async ({ page }) => {
+    await loadSample(page);
+    await page.locator('#btn-3d').click();
+    const canvas = page.locator('#three-canvas');
+    await expect(canvas).toBeVisible();
+    const sizes = () => page.evaluate(() => {
+      const c = document.getElementById('three-canvas') as HTMLCanvasElement;
+      const a = document.getElementById('map-area')!;
+      return { canvas: c.width, area: a.clientWidth };
+    });
+    const full = (await sizes()).area;
+
+    await page.locator('#btn-features').click();
+    await expect(page.locator('#features-panel')).toBeVisible();
+    await expect.poll(async () => {
+      const s = await sizes();
+      return s.area < full && s.canvas === s.area;
+    }).toBe(true);
+
+    await page.locator('#btn-features').click();
+    await expect(page.locator('#features-panel')).toBeHidden();
+    await expect.poll(async () => {
+      const s = await sizes();
+      return s.area === full && s.canvas === full;
+    }).toBe(true);
+  });
+
+  test('3D se kreslí jen po změně: v klidu stojí, pohyb kamery i skrytí vrstvy překreslí', async ({ page }) => {
+    await loadSample(page);
+    await page.locator('#btn-3d').click();
+    await expect(page.locator('#three-canvas')).toBeVisible();
+    const frames = () => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: { scene3dStats: () => { frames: number } | null } }).__jvfDebug.scene3dStats()?.frames ?? -1);
+    await expect.poll(frames).toBeGreaterThan(0);
+    await page.waitForTimeout(800); // dojedou načítané textury a značky
+
+    // V klidu (bez vstupu) se nekreslí — dřív každý snímek (~60 / s).
+    const idle = await frames();
+    await page.waitForTimeout(1000);
+    expect(await frames()).toBe(idle);
+
+    // Pohyb kamery (zoom tlačítkem) → aspoň jeden nový snímek.
+    await page.locator('[data-nav="zoom-in"]').click();
+    await expect.poll(frames).toBeGreaterThan(idle);
+
+    // Skrytí vrstvy v panelu vrstev → překreslení.
+    const afterZoom = await frames();
+    const item = page.locator('#jvf-layers-list .layer-item').first();
+    await item.click();
+    await expect(item).toHaveClass(/inactive/);
+    await expect.poll(frames).toBeGreaterThan(afterZoom);
   });
 });
 
@@ -1038,7 +1260,8 @@ test.describe('Modály a ovládání', () => {
         for (const f of olLayer.getSource()!.getFeatures()) {
           const style = fn(f, res);
           if (Array.isArray(style) ? style.length > 0 : !!style) {
-            out.push(String((f.get('jvfAttrs') as Record<string, unknown> | undefined)?.[attr] ?? ''));
+            const attrs = (f.get('jvfTags') as { attrs?: Record<string, unknown> } | undefined)?.attrs;
+            out.push(String(attrs?.[attr] ?? ''));
           }
         }
       }
@@ -1129,22 +1352,60 @@ test.describe('Modály a ovládání', () => {
     await loadSample(page, 'ukazka_KI.xml');
     await page.locator('#btn-features').click();
     const chips = page.locator('#features-level-filter .level-chip');
-    await expect(chips).toHaveText(['-1', '0']);
-    const all = await drawnBy(page, 'jvfLevel');
+    // Popisek čipu s typografickým minus (U+2212), klíč úrovně zůstává `-1`.
+    await expect(chips).toHaveText(['−1', '0']);
+    const all = await drawnBy(page, 'tags.level');
     expect(all['-1']).toBeGreaterThan(0);
     expect(all['0']).toBeGreaterThan(0);
     const rowsAll = await page.locator('.feature-row').count();
 
     // Skrýt úroveň -1 → zmizí z mapy i z tabulky.
-    await chips.filter({ hasText: '-1' }).click();
-    await expect(chips.filter({ hasText: '-1' })).not.toHaveClass(/active/);
-    const filtered = await drawnBy(page, 'jvfLevel');
+    await chips.filter({ hasText: '−1' }).click();
+    await expect(chips.filter({ hasText: '−1' })).not.toHaveClass(/active/);
+    const filtered = await drawnBy(page, 'tags.level');
     expect(filtered['-1']).toBeUndefined();
     expect(filtered['0']).toBe(all['0']);
     expect(await page.locator('.feature-row').count()).toBeLessThan(rowsAll);
 
-    await chips.filter({ hasText: '-1' }).click();
-    expect(await drawnBy(page, 'jvfLevel')).toEqual(all);
+    await chips.filter({ hasText: '−1' }).click();
+    expect(await drawnBy(page, 'tags.level')).toEqual(all);
+  });
+
+  test('filtr se propíše do 2D i 3D i bez otevření Přehledu prvků', async ({ page }) => {
+    // Ukázka KI: úrovně 0 a -1 (podzemí). Panel Přehled prvků zůstane zavřený.
+    await loadSample(page, 'ukazka_KI.xml');
+    await expect(page.locator('#features-panel')).toBeHidden();
+    const setLevel = (key: string, visible: boolean) => page.evaluate(([k, v]) =>
+      (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.setLevelVisible(k as string, v as boolean), [key, visible]);
+    const levels3d = () => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.visibleRecordTags3d('level'));
+    const all = await drawnBy(page, 'tags.level');
+    expect(all['-1']).toBeGreaterThan(0);
+    expect(all['0']).toBeGreaterThan(0);
+
+    // 2D: skrýt úroveň -1 → zmizí z mapy; odznak filtru na tlačítku panelu.
+    await setLevel('-1', false);
+    const filtered = await drawnBy(page, 'tags.level');
+    expect(filtered['-1']).toBeUndefined();
+    expect(filtered['0']).toBe(all['0']);
+    await expect(page.locator('#features-filter-badge')).toBeVisible();
+    await expect(page.locator('#features-panel')).toBeHidden();
+
+    // 3D: scéna postavená s filtrem; změna filtru ve 3D se promítne hned.
+    await page.locator('#btn-3d').click();
+    await expect.poll(async () => ((await levels3d()) ?? []).length).toBeGreaterThan(0);
+    expect(new Set(await levels3d())).toEqual(new Set(['0']));
+    await setLevel('-1', true);
+    await expect.poll(async () => new Set(await levels3d())).toEqual(new Set(['-1', '0']));
+    await setLevel('0', false);
+    await expect.poll(async () => new Set(await levels3d())).toEqual(new Set(['-1']));
+
+    // Zpět do 2D: mapa odpovídá filtru.
+    await page.locator('#btn-view-2d').click();
+    await expect(page.locator('#map-container')).toBeVisible();
+    const back = await drawnBy(page, 'tags.level');
+    expect(back['0']).toBeUndefined();
+    expect(back['-1']).toBe(all['-1']);
   });
 
   test('oko u kategorie a panel vrstev sdílejí viditelnost (tabulka ↔ panel ↔ mapa)', async ({ page }) => {
@@ -1197,7 +1458,7 @@ test.describe('Modály a ovládání', () => {
     await expect(page.locator('#btn-features')).toBeEnabled({ timeout: 30_000 });
     await page.locator('#btn-features').click();
 
-    const drawnByPart = () => drawnBy(page, 'jvfPart');
+    const drawnByPart = () => drawnBy(page, 'tags.part');
     const all = await drawnByPart();
     expect(all['ZPS']).toBeGreaterThan(0);
     expect(all['DIUDM']).toBeGreaterThan(0);
@@ -1230,16 +1491,44 @@ test.describe('Modály a ovládání', () => {
 
     const box = (await page.locator('#map-container').boundingBox())!;
     for (let n = 0; n < 4; n++) {
-      // Vystředit mapu na n-tou budovu a kliknout doprostřed.
+      // Vystředit mapu na n-tou budovu a kliknout doprostřed. Pevné měřítko
+      // (0,5 m/px) a zastavená animace úvodního přiblížení: budovy mají 20 m
+      // s 20m mezerami — při hrubém měřítku (> 7,5 m/px) by tolerance zásahu
+      // 4 px sáhla i na sousední budovu a klik by otevřel kartu „Prvky v tomto
+      // místě" místo přímého výběru.
       await page.evaluate((n) => {
         const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
-        d.olMap.getView().setCenter([-520790 + n * 40, -1164190]);
+        const view = d.olMap.getView();
+        view.cancelAnimations();
+        view.setResolution(0.5);
+        view.setCenter([-520790 + n * 40, -1164190]);
         d.olMap.renderSync();
       }, n);
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await expect(page.locator(`.feature-row.active[data-id="${ids[n]}"]`)).toHaveCount(1);
       await page.waitForTimeout(350); // oddělit kliky (OL by je spojil v dvojklik)
     }
+  });
+
+  test('Přehled prvků: řádky mimo pohled mají zástupnou výšku jako vykreslený řádek', async ({ page }) => {
+    // Řádky mimo viditelnou část se nerozvrhují (`content-visibility: auto`);
+    // jiná zástupná výška by posunula posuvník i odrolování na vybraný řádek.
+    await loadSample(page, 'ukazka_ZPS.xml');
+    await page.locator('#btn-features').click();
+    await expect(page.locator('#features-list .feature-row').first()).toBeVisible();
+    const heights = await page.evaluate(() => {
+      const list = document.getElementById('features-list')!;
+      const rows = list.querySelectorAll('.feature-row').length;
+      const lazy = list.scrollHeight;
+      const style = document.createElement('style');
+      style.textContent = '.feature-row { content-visibility: visible !important; }';
+      document.head.append(style);
+      const full = list.scrollHeight;
+      style.remove();
+      return { rows, lazy, full };
+    });
+    expect(heights.rows).toBeGreaterThan(100);
+    expect(heights.lazy).toBe(heights.full);
   });
 
   test('klik v mapě nascrolluje řádek v Přehledu prvků do 0,3 s', async ({ page }) => {
@@ -1359,6 +1648,8 @@ test.describe('Modály a ovládání', () => {
     await page.locator('#btn-legend').click();
     await expect(page.locator('#legend-modal')).toBeVisible();
     await expect(page.locator('.legend-cast-name', { hasText: 'PSPI' })).toBeVisible();
+    await expect(page.locator('.legend-cast-name', { hasText: 'PSPI' }).locator('.part-title'))
+      .toHaveText('Plánované stavební práce infrastruktury');
 
     await page.locator('#legend-modal-close').click();
   });
@@ -1392,8 +1683,8 @@ test.describe('Modály a ovládání', () => {
     ] as const;
     // Očekávané hodnoty ze stejných funkcí (modul načtený z dev serveru).
     const expected = (n: number) => page.evaluate(async ({ px, n }) => {
-      const m = await import('/src/map/measureMath.ts');
-      const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
+      const m: MeasureMath = await import('/src/map/measureMath.ts' as string);
+      const d =(window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
       const coords = px.slice(0, n).map((p) => d.olMap.getCoordinateFromPixel([p[0], p[1]])!);
       return {
         length: m.formatLength(m.polylineLength(coords)),
@@ -1455,7 +1746,7 @@ test.describe('Modály a ovládání', () => {
     await expect(card.locator('[data-measure="points"]')).toHaveText('3 (uzavřeno)');
 
     const r = await page.evaluate(async () => {
-      const m = await import('/src/map/measureMath.ts');
+      const m: MeasureMath = await import('/src/map/measureMath.ts' as string);
       const pts = (window as unknown as { __jvfDebug: { measurePoints: () => number[][] } }).__jvfDebug.measurePoints();
       return {
         n: pts.length,
@@ -1587,7 +1878,7 @@ test.describe('Modály a ovládání', () => {
 
     // Hodnoty v kartě odpovídají bodům (stejné funkce z dev serveru).
     const exp = await page.evaluate(async () => {
-      const m = await import('/src/map/measureMath.ts');
+      const m: MeasureMath = await import('/src/map/measureMath.ts' as string);
       const pts = (window as unknown as { __jvfDebug: Dbg }).__jvfDebug.measurePoints();
       return {
         len3d: m.formatLength(m.polylineLength3d(pts)),
@@ -1976,6 +2267,29 @@ test.describe('Modály a ovládání', () => {
     // Jedno GetMap na službu, všechny na stejný bbox terénu.
     const bboxes = new Set(wms.map((u) => /BBOX=([^&]+)/.exec(u)?.[1]));
     expect(bboxes.size).toBeGreaterThanOrEqual(1);
+  });
+
+  test('katastr ve 3D: tmavý motiv přeskládá přehoz s inverzními (bílými) vrstvami', async ({ page }) => {
+    // Katastr stubovaný; terén (DMR5G) se stahuje skutečně přes dev proxy.
+    test.setTimeout(90_000);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    const getMaps: string[] = [];
+    await page.route('**/services.cuzk.gov.cz/wms/**', (route) => {
+      const u = decodeURIComponent(route.request().url());
+      if (u.includes('REQUEST=GetMap')) getMaps.push(u);
+      void route.fulfill({ status: 200, contentType: 'image/png', body: png, headers: { 'access-control-allow-origin': '*' } });
+    });
+    await loadSample(page, 'ukazka_ZPS.xml');
+    await openKnCard(page);
+    await page.locator('#toggle-kn').check();
+    await page.locator('#btn-3d').click();
+    await expect(page.locator('#btn-terrain')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+    const bboxReqs = () => getMaps.filter((u) => u.includes('BBOX=') && u.includes('CRS=EPSG:5514'));
+    await expect.poll(() => bboxReqs().some((u) => u.includes('LAYERS=hranice_parcel,')), { timeout: 60_000 }).toBe(true);
+
+    await page.locator('#btn-theme').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect.poll(() => bboxReqs().some((u) => u.includes('LAYERS=hranice_parcel_i,')), { timeout: 60_000 }).toBe(true);
   });
 
   test('posuvník sytosti podkladu jde až na 0 (podklad úplně průhledný)', async ({ page }) => {

@@ -8,14 +8,18 @@
 import { formatVersionLabel, getEntityCatalog, getStyleTable } from 'jvf-parser';
 import type { ObjektovyTyp } from 'jvf-dtm-types';
 import { getActiveVersion, onActiveVersionChange } from '../state/activeVersion.js';
+import { ensureVersionData, isVersionDataLoaded } from '../state/versionData.js';
+import { showConfirm } from './confirmModal.js';
+import { openModalFocus } from './modalFocus.js';
+import { escapeHtml } from '../util/text.js';
+import { LAYER_COLORS } from '../map/jvfLayers.js';
 import {
-  LAYER_COLORS,
   resolveRepresentativeStyle,
   resolveVariantStyles,
   type ResolvedStyle,
   type VariantStyle,
-} from '../map/jvfLayers.js';
-import { markDialectObjekty } from '../map/dialectStyle.js';
+} from '../style/resolveStyle.js';
+import { markDialectObjekty } from '../style/dialectStyle.js';
 import { compareContentParts, contentPartTitle } from '../state/contentParts.js';
 import { attachSearchClear, matchesSearch, normalizeSearch } from './searchField.js';
 import { buildGeometryIcon, type SwatchKind } from './symbolSwatch.js';
@@ -344,7 +348,46 @@ export function setupLegendModal(): void {
     rendered = false;
   });
 
-  const open = (): void => {
+  /**
+   * Legenda čte katalog a styly aktivní verze synchronně — dokud data verze
+   * nejsou stažená (`prefetchVersionData` po startu / přepnutí režimu),
+   * počká na ně pod překryvem „načítání". Selhání → hláška, legenda se
+   * neotevře. `false` = neotevírat.
+   */
+  const ensureActiveVersionData = async (): Promise<boolean> => {
+    if (isVersionDataLoaded(getActiveVersion())) return true;
+    const overlay = document.getElementById('loading-overlay');
+    if (overlay) overlay.style.display = 'flex';
+    try {
+      // Aktivní verze se mohla během čekání změnit — čekat na tu aktuální.
+      for (let v = getActiveVersion(); !isVersionDataLoaded(v); v = getActiveVersion()) {
+        await ensureVersionData(v);
+      }
+      return true;
+    } catch (err) {
+      if (overlay) overlay.style.display = 'none';
+      console.error('[legendModal]', err);
+      await showConfirm({
+        title: 'Legendu se nepodařilo otevřít',
+        bodyHtml: `<p>${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`,
+        buttons: [{ label: 'Rozumím', variant: 'primary' }],
+      });
+      return false;
+    } finally {
+      if (overlay) overlay.style.display = 'none';
+    }
+  };
+
+  /** Zachycení fokusu otevřené Legendy (`null` = zavřená). */
+  let releaseFocus: (() => void) | null = null;
+  const close = (): void => {
+    modal.style.display = 'none';
+    releaseFocus?.();
+    releaseFocus = null;
+  };
+
+  const open = async (): Promise<void> => {
+    if (!(await ensureActiveVersionData())) return;
     if (!rendered) {
       render();
       rendered = true;
@@ -356,6 +399,11 @@ export function setupLegendModal(): void {
     if (dl) dl.hidden = !dialect;
     modal.style.display = 'flex';
     if (nav) syncActivePart(nav, body);
+    // Fokus do hledání; Escape zavře jen Legendu (ne panely pod ní).
+    releaseFocus ??= openModalFocus(modal.querySelector<HTMLElement>('[role="dialog"]') ?? modal, {
+      initialFocus: search,
+      onEscape: close,
+    });
   };
 
   dl?.addEventListener('click', () => {
@@ -372,19 +420,11 @@ export function setupLegendModal(): void {
     })();
   });
 
-  const close = (): void => {
-    modal.style.display = 'none';
-  };
-
-  btn.addEventListener('click', open);
+  btn.addEventListener('click', () => void open());
   closeBtn.addEventListener('click', close);
 
   modal.addEventListener('click', (e) => {
     if (e.target === modal) close();
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.style.display !== 'none') close();
   });
 
   // Inkrementální filtrování (debounce by tu bylo overkill — 358 položek).

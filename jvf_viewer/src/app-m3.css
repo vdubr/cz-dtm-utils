@@ -545,6 +545,19 @@ html, body {
   border-radius: 0;
 }
 .layer-item:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
+/* Položka je tlačítko (aria-pressed) — bez vzhledu tlačítka prohlížeče,
+   vypadá jako dřívější řádek. Fokus z klávesnice: obrys dovnitř (seznam
+   ho jinak ořízne). */
+button.layer-item {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+.layer-item:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
 /* Ikona stylu svisle na střed řádku (název + popisek). */
 .layer-item-left { gap: 12px; align-items: center; }
 .layer-name {
@@ -893,6 +906,23 @@ html, body {
   letter-spacing: 0.1px;
 }
 .error-group-code { font-family: var(--md-sys-typescale-mono); font-size: 12px; }
+/* Hlavička skupiny nálezů je tlačítko — bez vzhledu tlačítka prohlížeče
+   (horní dělicí čára a pozadí podle závažnosti zůstávají z tříd). */
+button.error-group-header {
+  width: 100%;
+  border-left: 0;
+  border-right: 0;
+  color: inherit;
+  text-align: left;
+}
+.error-group-header:focus-visible,
+.error-row:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+/* Úchyt šířky panelu s fokusem z klávesnice (šipky vlevo / vpravo). */
+.panel-resize-handle:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 30%, transparent);
+}
 .error-row,
 .feature-row {
   min-height: 40px;
@@ -1272,7 +1302,7 @@ html, body {
 .feature-group-header.legend-item {
   margin: 0;
   min-height: 44px;
-  padding: 4px 8px 4px 16px;
+  padding: 0 8px 0 0; /* levý a svislý okraj nese .feature-group-toggle */
   gap: 10px;
   border: none;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -1284,6 +1314,31 @@ html, body {
 .feature-group-header.legend-item:hover {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--md-sys-color-surface-container-low));
 }
+/* Tlačítko rozbalení (šipka, náhled, název, počet) přes celou volnou šířku
+   hlavičky vedle oka; levý a svislý okraj hlavičky nese tlačítko, aby obrys
+   fokusu obepínal celou hlavičku kromě oka. Vzhled jako dřív (bez vzhledu
+   tlačítka prohlížeče). */
+.feature-group-toggle {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: inherit;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0 4px 16px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+.feature-group-toggle:focus-visible,
+.feature-row:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+/* Řádek s fokusem z klávesnice nesmí zajet pod přišpendlenou hlavičku. */
+.feature-row { scroll-margin-top: 52px; }
 .feature-group-header .legend-item-info { flex: 1; min-width: 0; }
 .feature-group-header .group-chevron { width: 12px; color: var(--md-sys-color-on-surface-variant); }
 .group-visibility-btn {

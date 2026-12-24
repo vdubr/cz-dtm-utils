@@ -7,6 +7,111 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 
 ## [Unreleased]
 
+### Přidáno
+- **Seznamy ovladatelné klávesnicí** — seznam je jedna zastávka
+  tabulátoru, šipkami nahoru / dolů (Home / End) se v něm přechází mezi
+  položkami a obrys ukazuje, kde je fokus. Panel vrstev: mezerník nebo
+  Enter vrstvu skryje / zobrazí (čtečka obrazovky ohlásí přepínací
+  tlačítko). Přehled prvků: Enter nebo šipka vpravo / vlevo rozbalí
+  a sbalí skupinu (čtečka ohlásí stav), Enter nebo mezerník na řádku
+  prvek vybere a přiblíží, šipka vlevo z řádku skočí na hlavičku skupiny,
+  oko kategorie je hned za hlavičkou; fokus zůstává na místě i při
+  překreslení seznamu (rozbalení, filtr, hledání). Esc panel zavře
+  a vrátí fokus na tlačítko „Přehled prvků“. ID záznamu jde dál označit
+  myší a zkopírovat. Panel kontroly: stejně — Enter / šipky rozbalí
+  skupinu nálezů, Enter na nálezu přiblíží na prvek. Šířku Přehledu prvků
+  i panelu kontroly jde měnit i z klávesnice — úchyt na levém okraji
+  panelu, šipka vlevo / vpravo po 24 px.
+- **Okna ovladatelná klávesnicí** — O aplikaci, Legenda, potvrzovací
+  dialogy, protokol chyb a zpětná vazba po otevření převezmou fokus
+  (Legenda do hledání, dialog na hlavní tlačítko), tabulátor zůstává
+  v okně a po zavření se fokus vrátí na tlačítko, které okno otevřelo.
+  Escape zavře jen okno — Přehled prvků ani panel kontroly pod ním už
+  nezavře. Křížky oken mají přístupný název pro čtečky obrazovky.
+
+### Změněno
+- **Rychlejší načtení aplikace** — katalogy objektů, číselníky a vzhled
+  jednotlivých verzí datového modelu (JVF 1.5.x, ŽXML, UDM) se stahují, až
+  když jsou potřeba (po načtení souboru dané verze, legenda). Hlavní soubor
+  aplikace je o 47 % menší (2,98 → 1,58 MB), stahuje se o 18 % méně dat
+  (komprimovaně 523 → 427 kB). Když se data verze nepodaří stáhnout,
+  aplikace to ohlásí místo prázdné nebo zaseknuté obrazovky.
+- **Rychlejší opakované načtení aplikace** — prohlížeč si soubory aplikace
+  (skripty, styly, data verzí) pamatuje a při další návštěvě je znovu
+  nestahuje, dokud nevyjde nová verze; značky mapy si pamatuje den, ukázkové
+  soubory a náhledy podkladů hodinu.
+- **Rychlejší práce s velkými soubory** (změřeno na ukázce ŽXML s 9 915
+  záznamy) — 3D scéna se kreslí jen po změně (pohyb kamery, filtr,
+  zvýraznění, terén…), v klidu nezatěžuje grafiku ani procesor (dřív se
+  kreslila s každým snímkem obrazovky i bez pohybu) a otáčení je plynulejší (nejpomalejší
+  snímky 25 → 17 ms). Přehled prvků rozbalí skupinu s 5 000 řádky za
+  0,13 s místo 0,4 s (atributy záznamu se sestaví až při jeho rozbalení)
+  a hledání nebrzdí psaní — seznam se zúží po krátké pauze (stisk klávesy
+  0,36 s → 0,01 s). Přidání dalšího projektu nepřestavuje mapové vrstvy už
+  načtených projektů (třetí projekt 0,16 → 0,07 s).
+- Interní: značky výkonu `jvf:*` (`performance.measure`) a měřicí test
+  `e2e/perf.spec.ts` (`PERF=1`, build `VITE_PERF=1`).
+- Interní: kontroly v CI na pull requestech a větvi develop (sestavení,
+  testy, lint, klikací testy), připnutá verze Node 24.
+- Interní: sestavené knihovny nejsou v repozitáři — vznikají při instalaci
+  a před typecheckem, testy a spuštěním vývojového serveru.
+- Interní: proxy terénu nevrací hlavičku CORS (slouží jen vlastní stránce),
+  trvalá přesměrování starých adres jednotně 308, typová kontrola i konfigurací,
+  e2e testů a skriptů, ukázkové soubory v repozitáři jen jednou, připnuté
+  závislosti generátorů v Pythonu.
+
+### Opraveno
+- **Přiblížení na vybraný prvek hned po načtení souboru** — klik na řádek
+  Přehledu prvků během úvodního přiblížení na data (asi 0,6 s po načtení)
+  mohl skončit na celém rozsahu dat místo na prvku; přiblížení na výběr
+  teď běžící animaci pohledu zruší.
+- **Pravdivá hláška při neúspěšném načtení souboru** — aplikace rozlišuje
+  neplatný soubor (ukáže i zprávu parseru s řádkem a sloupcem vadného XML)
+  od chyby zobrazení, kdy je soubor v pořádku a selhala aplikace. Dřív se
+  vždy hlásil neplatný soubor bez podrobností.
+- **„Nahradit" při chybě zobrazení nesmaže načtená data** — když se nový
+  soubor nepodaří zobrazit, vrátí se původní projekty a mapa je dál kreslí
+  (dřív zůstal seznam projektů prázdný, zatímco mapa kreslila staré
+  vrstvy). Stejně tak neúspěšné „Přidat" po sobě nový projekt uklidí.
+- **Terén ve 3D při rychlém načítání souborů** — terén, který dorazil
+  pro předchozí scénu, se už nepřidá do nové scény (dřív v ní mohly zůstat
+  díly terénu jiných dat). Když se terén po načtení dalšího souboru ve 3D
+  nepodaří stáhnout, aplikace to ohlásí a tlačítko Terén se vypne (dřív
+  selhání zůstalo tiché a tlačítko svítilo dál).
+- **3D po ztrátě grafického kontextu** — když prohlížeč 3D zobrazení
+  přeruší (uspání počítače, přetížená grafika, mnoho záložek), aplikace
+  nabídne obnovení 3D nebo návrat do 2D. Dřív zůstalo plátno černé bez
+  jakékoli zprávy.
+- **Kontrola DEL oblastí u souborů JVF 1.5.x a ŽXML 1.5** — používala
+  páry definiční bod ↔ plocha z JVF 1.4.3, takže nehlásila definiční bod
+  rozestavěné plochy uvnitř oblasti označené ke zmenšení. Teď bere páry
+  podle verze souboru stejně jako kontrola „definiční bod leží v ploše".
+- Čipy úrovní umístění v Přehledu prvků píšou záporné úrovně se znaménkem
+  minus („−1") místo spojovníku.
+- Obsahová část PSPI má v legendě, panelu vrstev a filtru Přehledu prvků
+  český název „Plánované stavební práce infrastruktury" (dřív jen kód).
+- Měření délky těsně pod 1 km (např. 999,999 m) ukáže „1,000 km" místo
+  „1 000,00 m" — jednotka se volí až po zaokrouhlení.
+- Historie verzí v O aplikaci: vnořené odrážky se zobrazí jako vnořený
+  seznam (dřív splynuly s nadřazenými), poznámky jako odsazený blok bez
+  znaku „>" a text v `kódu` se už neformátuje.
+- **Zvýraznění nálezu kontroly po kartě „Prvky v tomto místě"** — když
+  je v panelu kontroly vybraný nález a karta po kliknutí do mapy se zavře
+  bez výběru, zvýraznění se vrátí na nález (ve 2D i 3D). Dřív zmizelo,
+  i když nález zůstal v panelu označený.
+- **Export do CAD u ŽXML** — typy čar v DXF mají prefix `ZXML_` (dřív
+  `UDM_`, jako by šlo o soubor UDM). Prefix se řídí datovým modelem
+  souboru: `DTM_` čisté JVF, `UDM_` UDM, `ZXML_` ŽXML.
+- **Karty nad mapou z klávesnice** — Podkladová mapa, DTM, Katastr a Změny
+  otevřené Enterem převezmou fokus (podklad na zvolené položce), takže jejich
+  obsah je dosažitelný tabulátorem; Esc kartu zavře a vrátí fokus na
+  tlačítko. Dřív fokus zůstal na tlačítku a další Tab kartu přeskočil.
+  Otevření myší beze změny.
+- Pole hledání v Přehledu prvků, v hodnotách filtru atributu a v Legendě
+  mají přístupný název pro čtečky obrazovky (dřív jen zástupný text).
+- Interní: přehled `/analytics` u neúspěšného načtení souboru rozlišuje
+  „chybu stažení dat verze" (dřív „chyba zpracování").
+
 ### Nevydané — UDM
 > Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý
 > (`RELEASED_APP_MODES` ve `jvf_viewer/vite.config.ts`, zadání #11

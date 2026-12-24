@@ -20,16 +20,15 @@ import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import {
   addSceneOverlay,
-  getThreeCanvasSize,
-  getZExaggeration,
   projectSceneToClient,
-  raycastForMeasure,
-  rayPlaneFromClient,
   removeSceneOverlay,
   sceneToSjtsk,
   sjtskToScene,
-} from './threeScene.js';
+} from './sceneProjection.js';
+import { getThreeCanvasSize, getZExaggeration } from './sceneState.js';
+import { raycastForMeasure, rayPlaneFromClient } from './picking3d.js';
 import { isQuickClick } from './quickClick.js';
+import { requestThreeRender, setLineResolution } from './renderRequest.js';
 import {
   dedupeConsecutive,
   isClosedRing,
@@ -247,6 +246,7 @@ function liveCoords(): Coord[] {
 function rebuild(): void {
   if (!group) return;
   disposeGroup();
+  requestThreeRender();
   textures();
   labelSpecs = [];
   const coords = liveCoords();
@@ -366,7 +366,7 @@ function frame(): void {
     positionLabels();
   }
   const size = getThreeCanvasSize();
-  if (size) for (const m of lineMaterials) m.resolution.set(size.width, size.height);
+  if (size) setLineResolution(lineMaterials, size);
 }
 
 // ── Vstup ─────────────────────────────────────────────────────────────────────

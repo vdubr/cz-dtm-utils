@@ -7,15 +7,18 @@ Vzhled se volí podle verze souboru (`dtm.verze`) a odpovídá vieweru:
 čisté JVF DTM → Katalog kartografických symbolů DTM ČR (ČÚZK; bloky
 `DTM_<soubor SVG>` ze značek kartografického balíčku, plochy vyplněné
 barvou Katalogu), UDM → vzhled UDM z knihovny ČKZ (bloky `UDM_<kód>`),
-ŽXML → znaky SŽ vektorizované z fotokatalogu MOZeK (bloky `SZ_<id>`,
-natočení podle atributu `Natoceni`). Jinou tabulku vzhledu lze předat
+ŽXML → znaky SŽ podle oficiálních stylů SLD z exportu datového modelu
+DTMŽ (bloky `SZ_<id>`, natočení podle atributu `Natoceni`; objekty JVF
+v ŽXML podle Katalogu DTM ČR). Jinou tabulku vzhledu lze předat
 volbou `styles`, výplně ploch vypnout volbou `fillAreas: false`.
 
 ```ts
-import { parseJvfDtm } from 'jvf-parser';
+import { parseJvfDtmWithData } from 'jvf-parser';
 import { exportDxf } from 'jvf-cad';
 
-const { dxf } = exportDxf(parseJvfDtm(xml), { version: 'R2013' });
+// exportDxf je synchronní a čte data verze souboru (katalog, číselníky,
+// styly) — parser je načítá líně, proto parseJvfDtmWithData / loadVersionData.
+const { dxf } = exportDxf(await parseJvfDtmWithData(xml), { version: 'R2013' });
 ```
 
 ## Co výkres obsahuje
@@ -23,6 +26,9 @@ const { dxf } = exportDxf(parseJvfDtm(xml), { version: 'R2013' });
 - **Hladiny** podle objektových typů (`ZPS_HraniceBudovy`, `ZPSUDM_Strom`, …;
   mazané záznamy `…_DEL` jen s `includeDeleted`), barva / tloušťka / typ čáry
   hladiny dle vzhledu objektu; vzhled podle hodnot číselníků jako přepis entity.
+- **Typy čar** z čárkování (mm papíru při 1:500) s prefixem podle dialektu
+  souboru: `DTM_…` čisté JVF, `UDM_…` UDM, `ZXML_…` ŽXML (např.
+  `ZXML_10-3-1-3`; desetinná tečka jako `p`).
 - **Linie** → LWPOLYLINE (konstantní výška) nebo 3D POLYLINE, **plochy** →
   uzavřené obvody; plochy Katalogu DTM ČR navíc plná výplň (HATCH pod obrysy,
   bílá výplň = papír se vynechá; UDM a ŽXML plochy nevyplňují), **body** →

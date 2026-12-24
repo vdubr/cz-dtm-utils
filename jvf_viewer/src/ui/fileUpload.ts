@@ -8,14 +8,16 @@ import {
 } from 'jvf-parser';
 import type { JvfDtm, ErrorProtocol } from 'jvf-parser';
 import { getActiveVersion, setActiveVersion } from '../state/activeVersion.js';
+import { ensureVersionData } from '../state/versionData.js';
 import { showConfirm } from './confirmModal.js';
 import { ensureAppModeForFile } from './appModeSwitch.js';
 import { getAppMode } from '../state/appMode.js';
-import { clearProjects, getProjects } from '../state/projects.js';
+import { getProjects } from '../state/projects.js';
 import { extentProps, sizeBucket, track } from '../analytics.js';
 import { readConsent } from '../state/measureConsent.js';
 import { projectExtents } from '../state/projectExtents.js';
 import { escapeHtml } from '../util/text.js';
+import { timed } from '../util/perf.js';
 
 /**
  * Validace verze souboru (1.5.0.1+ chování):
@@ -110,17 +112,97 @@ async function chooseAddMode(name: string, preset: AddMode | undefined): Promise
   return choice === 'Přidat' ? 'add' : choice === 'Nahradit' ? 'replace' : null;
 }
 
-/** Callback po úspěšném parsování — dostává i název souboru (nový projekt). */
-export type JvfLoadCallback = (data: JvfDtm, fileName: string) => void;
+/**
+ * Callback po úspěšném parsování — dostává název souboru (nový projekt)
+ * a režim: `replace` = načtená data nahradit (smaže je až volající, aby šlo
+ * při chybě zobrazení vrátit původní projekty), `add` = přidat.
+ */
+export type JvfLoadCallback = (data: JvfDtm, fileName: string, mode: AddMode) => void;
 
 /** Callback pro protokol chyb (ServisJVFDTM) — zobrazí se jako report, ne data. */
 export type JvfErrorProtocolCallback = (proto: ErrorProtocol, fileName: string) => void;
 
 /**
+ * Fáze, ve které načtení selhalo (R1): `read` = soubor nejde přečíst / stáhnout,
+ * `parse` = neplatný soubor (vše do úspěšného návratu parseru včetně),
+ * `data` = soubor je v pořádku, ale nepodařilo se stáhnout data jeho verze
+ * (katalog, číselníky, vzhled — síť), `render` = soubor je v pořádku, ale
+ * nepodařilo se ho zobrazit (chyba aplikace).
+ */
+type LoadStage = 'read' | 'parse' | 'data' | 'render';
+
+/** Chyba načtení s fází — původní výjimka je v `cause`. */
+class LoadError extends Error {
+  constructor(readonly stage: Exclude<LoadStage, 'read'>, cause: unknown) {
+    super(errorMessage(cause), { cause });
+    this.name = 'LoadError';
+  }
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Spustí `fn` a její výjimku označí fází `stage`. */
+function inStage<T>(stage: Exclude<LoadStage, 'read'>, fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    throw new LoadError(stage, err);
+  }
+}
+
+/** Počká na data verze souboru; selhání (síť) je fáze `data`. */
+async function ensureFileVersionData(data: JvfDtm): Promise<void> {
+  try {
+    await ensureVersionData(data.verze);
+  } catch (err) {
+    throw new LoadError('data', err);
+  }
+}
+
+/**
+ * Ohlásí neúspěšné načtení souboru / ukázky: událost `file_error` (bez názvu
+ * souboru i zprávy chyby — ta může obsahovat úryvky ze souboru) a hláška
+ * podle fáze. Fáze se bere z `LoadError`, jinak `fallback`. Vrací se až po
+ * zavření hlášky, aby se hlášky dávky souborů nepřekrývaly.
+ */
+async function reportLoadError(
+  name: string,
+  err: unknown,
+  size: string,
+  fallback: LoadStage,
+): Promise<void> {
+  console.error(`Soubor „${name}“ se nepodařilo načíst:`, err);
+  const stage = err instanceof LoadError ? err.stage : fallback;
+  track('file_error', { mode: getAppMode(), size, stage });
+  const file = `<strong>${escapeHtml(name)}</strong>`;
+  const detail = escapeHtml(errorMessage(err));
+  const [title, bodyHtml] =
+    stage === 'read'
+      ? ['Soubor se nepodařilo přečíst', `<p>Soubor ${file} se nepodařilo přečíst.</p><p>Podrobnosti: ${detail}</p>`]
+      : stage === 'parse'
+        ? [
+            'Neplatný soubor',
+            `<p>Soubor ${file} se nepodařilo načíst. Zkontrolujte, že jde o platný JVF DTM soubor.</p>` +
+              `<p>Podrobnosti: ${detail}</p>`,
+          ]
+        : stage === 'data'
+          ? ['Data verze se nepodařilo načíst', `<p>Soubor ${file} je v pořádku, ale nezobrazil se. ${detail}</p>`]
+          : [
+            'Soubor se nepodařilo zobrazit',
+            `<p>Soubor ${file} se podařilo přečíst, ale nepodařilo se ho zobrazit. Jde o chybu aplikace — ${detail}</p>`,
+          ];
+  await showConfirm({ title, bodyHtml, buttons: [{ label: 'Rozumím', variant: 'primary' }] });
+}
+
+/**
  * Zpracuje načtené XML — jediný postup pro lokální soubor i ukázku:
  * protokol chyb → report; jinak přidat / nahradit, parser, režim aplikace,
- * verze a teprve pak (u „Nahradit") smazání načtených dat. Vrací použitý
- * režim, nebo `null` (data se nenačetla). Výjimky parseru propouští volajícímu.
+ * verze a teprve pak předání dat (`onLoad` s režimem — u „Nahradit" smaže
+ * načtená data až on, vratně). Vrací použitý
+ * režim, nebo `null` (data se nenačetla). Výjimky propouští volajícímu jako
+ * `LoadError` s fází: parser = `parse`, zobrazení (`onLoad`) = `render`.
  */
 async function ingestXml(
   xml: string,
@@ -131,18 +213,21 @@ async function ingestXml(
 ): Promise<{ mode: AddMode; data: JvfDtm } | null> {
   // Protokol chyb (ServisJVFDTM) není mapová data — zobraz jako report.
   if (onErrorProtocol && isErrorProtocolXml(xml)) {
-    onErrorProtocol(parseErrorProtocol(xml), name);
+    const proto = inStage('parse', () => parseErrorProtocol(xml));
+    inStage('render', () => onErrorProtocol(proto, name));
     return null;
   }
   const chosen = await chooseAddMode(name, mode);
   if (!chosen) return null;
-  const data = parseJvfDtm(xml);
+  const data = inStage('parse', () => timed('parse', () => parseJvfDtm(xml)));
+  // Data verze souboru (katalog, číselníky, vzhled) stahuje parser až teď —
+  // dřív, než soubor přepne aktivní verzi a než se cokoli vykreslí.
+  await ensureFileVersionData(data);
   // Soubor jiného režimu (UDM v JVF a naopak) → nabídnout přepnutí.
   if (!(await ensureAppModeForFile(data, name))) return null;
   if (!(await validateFileVersion(data, name))) return null;
   // Nahradit až po úspěšném načtení — chybný soubor data nesmaže.
-  if (chosen === 'replace') clearProjects();
-  onLoad(data, name);
+  inStage('render', () => onLoad(data, name, chosen));
   return { mode: chosen, data };
 }
 
@@ -179,19 +264,18 @@ export function loadJvfFile(
           ...loadedExtent(res.data),
         });
       } catch (err) {
-        console.error('Failed to parse JVF file:', err);
-        track('file_error', { mode: getAppMode(), size: sizeBucket(file.size), stage: 'parse' });
-        alert(`Soubor „${file.name}“ se nepodařilo načíst. Zkontrolujte, že jde o platný JVF DTM soubor.`);
+        // Overlay pryč dřív, než se ukáže hláška (jinak by ji zakrýval).
+        loadingOverlay.style.display = 'none';
+        await reportLoadError(file.name, err, sizeBucket(file.size), 'parse');
       } finally {
         loadingOverlay.style.display = 'none';
         resolve(used);
       }
     };
 
-    reader.onerror = () => {
-      track('file_error', { mode: getAppMode(), size: sizeBucket(file.size), stage: 'read' });
+    reader.onerror = async () => {
       loadingOverlay.style.display = 'none';
-      alert('Chyba při čtení souboru.');
+      await reportLoadError(file.name, reader.error ?? 'Chyba při čtení souboru.', sizeBucket(file.size), 'read');
       resolve(null);
     };
 
@@ -299,18 +383,25 @@ async function loadSample(
 ): Promise<void> {
   loadingOverlay.style.display = 'flex';
   try {
-    // Absolutně od `BASE_URL` — stránka může být na /udm, /zxml.
-    const resp = await fetch(`${import.meta.env.BASE_URL}fixtures/${name}`);
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status} — soubor nenalezen`);
+    // Stažení ukázky — chyba sítě / HTTP je chyba čtení (`read`).
+    let xml: string;
+    try {
+      // Absolutně od `BASE_URL` — stránka může být na /udm, /zxml.
+      const resp = await fetch(`${import.meta.env.BASE_URL}fixtures/${name}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} — soubor nenalezen`);
+      xml = await resp.text();
+    } catch (err) {
+      loadingOverlay.style.display = 'none';
+      await reportLoadError(name, err, 'sample', 'read');
+      return;
     }
-    if (await ingestXml(await resp.text(), name, undefined, onLoad, onErrorProtocol)) {
+    if (await ingestXml(xml, name, undefined, onLoad, onErrorProtocol)) {
       // Ukázky jsou veřejná demo data — extent se neposílá (jen uživatelské projekty).
       track('sample_load', { sample: name, mode: getAppMode() });
     }
   } catch (err) {
-    console.error('Failed to load sample:', err);
-    alert(`Ukázkový soubor „${name}“ se nepodařilo načíst.`);
+    loadingOverlay.style.display = 'none';
+    await reportLoadError(name, err, 'sample', 'parse');
   } finally {
     loadingOverlay.style.display = 'none';
   }

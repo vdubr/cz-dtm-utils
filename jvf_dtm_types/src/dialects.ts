@@ -42,6 +42,11 @@ export interface DialectDef {
   latest: DialectVersion;
   /** Verze JVF DTM, nad kterou je daná verze dialektu postavena. */
   baseJvfVersion: Readonly<Partial<Record<DialectVersion, JvfBaseVersion>>>;
+  /**
+   * Spouštět u souborů dialektu meziobjektové kontroly topologie (páry
+   * def. bod ↔ plocha, osa ↔ obvod, volné konce) podle základní verze JVF?
+   */
+  crossObjectTopology: boolean;
 }
 
 export const DIALECTS: readonly DialectDef[] = [
@@ -53,6 +58,9 @@ export const DIALECTS: readonly DialectDef[] = [
     versions: UDM_VERSIONS,
     latest: 'udm-2.1.1',
     baseJvfVersion: { 'udm-2.1.1': '1.5.0.2' },
+    // UDM nepracuje s plošnou mapou ani nevyhodnocuje vazbu def. bod ↔ plocha
+    // (Popis struktury UDM 2.1.1, kap. 5.2) — páry DTM by dávaly false positives.
+    crossObjectTopology: false,
   },
   {
     id: 'zxml',
@@ -62,6 +70,8 @@ export const DIALECTS: readonly DialectDef[] = [
     versions: ZXML_VERSIONS,
     latest: 'zxml-1.5.1.6',
     baseJvfVersion: { 'zxml-1.4.2.1': '1.4.3', 'zxml-1.5.1.6': '1.5.0.2' },
+    // Objekty SŽ do párů nevstupují, objekty JVF se kontrolují jako v JVF.
+    crossObjectTopology: true,
   },
 ];
 

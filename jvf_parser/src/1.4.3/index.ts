@@ -54,6 +54,8 @@ export { ENUM_LABELS } from './generated/enum-labels.js';
 
 export {
   JVF_VERSIONS,
+  JVF_VERSION_STRUCTURE,
+  structureOf,
   DEFAULT_VERSION,
   LATEST_JVF_VERSION,
   isSupportedVersion,
@@ -73,6 +75,7 @@ export {
 export type {
   JvfVersion,
   JvfBaseVersion,
+  JvfStructure,
   UdmVersion,
   ZxmlVersion,
   DialectVersion,

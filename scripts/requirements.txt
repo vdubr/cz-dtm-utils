@@ -1,0 +1,12 @@
+# Balíky Pythonu pro generátory ve scripts/ (jen pro vývojáře, ne runtime).
+# Verze, se kterými generátory dávají výstup commitnutý v repu (ověřeno
+# s Pythonem 3.14). Ostatní skripty si vystačí se standardní knihovnou.
+#   python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements.txt
+# Popis skriptů: scripts/README.md.
+
+# scripts/cad/build-dxf-templates.py (šablony DXF pro jvf-cad)
+ezdxf==1.4.5
+# scripts/udm/extract-line-patterns.py (vzory linií UDM z PDF vzorníku ČKZ)
+pymupdf==1.28.2
+# scripts/zxml/build-zxml-styles.py (styly a značky ŽXML ze SLD)
+svgelements==1.9.6

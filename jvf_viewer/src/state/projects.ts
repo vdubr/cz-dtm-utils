@@ -18,7 +18,7 @@ import type { JvfDtm, ObjektovyTyp, ZaznamObjektu } from 'jvf-parser';
  *
  * Stav je modul-level singleton, konzistentní se vzorem
  * `state/featureFilter.ts` / `state/changesetToggle.ts`. Orchestraci
- * (rebuild vrstev, panelů, 3D) řídí `main.ts` — modul samotný žádné
+ * (rebuild vrstev, panelů, 3D) řídí `app/projectsController.ts` — modul samotný žádné
  * posluchače nepotřebuje.
  */
 
@@ -121,6 +121,16 @@ export function clearProjects(): void {
 }
 
 /**
+ * Vrátí kolekci do dříve uloženého stavu (`[...getProjects()]`) — návrat po
+ * neúspěšném „Nahradit" / „Přidat". Provenience objektů ve `WeakMap`
+ * zůstala, znovu se neregistruje.
+ */
+export function restoreProjects(snapshot: readonly JvfProject[]): void {
+  projects.length = 0;
+  projects.push(...snapshot);
+}
+
+/**
  * Vrátí id projektu, ze kterého daný `ObjektovyTyp` / `ZaznamObjektu`
  * pochází, nebo `null` (objekt bez zaregistrované provenience).
  */
@@ -142,7 +152,7 @@ export function getProjectPrefix(x: ObjektovyTyp | ZaznamObjektu): string {
 }
 
 /**
- * Klíč vrstvy pro viditelnost ve 3D scéně (`hiddenLayers`): `elementName`
+ * Klíč vrstvy pro viditelnost (`state/layerVisibility.ts`): `elementName`
  * kvalifikovaný projektem. Při jednom projektu = čistý `elementName`
  * (beze změny chování), při více projektech `P2:BudovaPlocha` — skrytí
  * vrstvy jednoho projektu neskryje stejný typ v ostatních.

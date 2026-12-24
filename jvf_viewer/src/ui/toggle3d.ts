@@ -7,34 +7,35 @@ import {
   disposeThreeScene,
   resizeThreeScene,
   rebuildSceneGeometry,
-  walk3d,
-  zoom3d,
-  rotate3d,
-  resetThreeCamera,
-  setPivot,
-  pickPointFromClient,
   setThreeBackground,
   setUseSvgSymbols,
-  getUseSvgSymbols,
+  onTerrainLoadFailed,
+  onContextLost,
+  onContextRestored,
+  requestThreeContextRestore,
+} from '../viewer3d/threeScene.js';
+import { walk3d, zoom3d, rotate3d, resetThreeCamera, setPivot } from '../viewer3d/camera3d.js';
+import { pickPointFromClient } from '../viewer3d/picking3d.js';
+import { getUseSvgSymbols, isTerrainVisible, getBasemap } from '../viewer3d/sceneState.js';
+import {
   setTerrainVisible,
-  isTerrainVisible,
   invalidateTerrainCache,
   setBasemap,
-  getBasemap,
   setBasemapOpacity,
   refreshTerrainTexture,
-} from '../viewer3d/threeScene.js';
+} from '../viewer3d/terrainController.js';
+import { showConfirm } from './confirmModal.js';
+import { escapeHtml } from '../util/text.js';
 import { getOverlayStates, subscribeOverlays } from '../state/overlays.js';
 import { clearHighlight } from '../map/highlight.js';
-import { reapplyActiveHighlight } from './errorPanel.js';
-import { reapplyActiveFeatureHighlight } from './featuresPanel.js';
 import {
   getBasemapChoice,
   getBasemapChoiceOpacity,
   subscribeBasemapChoice,
 } from '../state/basemapChoice.js';
+import { getIs3dActive, notifyViewModeApplied, setIs3dActive } from '../state/viewMode.js';
+import { getTheme, setTheme, subscribeTheme, type Theme } from '../state/theme.js';
 
-let is3dActive = false;
 let currentZExaggeration = 1;
 
 /**
@@ -48,7 +49,7 @@ let currentZExaggeration = 1;
  *   jinak by vstup do 3D vždy „rozsvítil" scénu světlou mapou.
  */
 async function apply3dBasemapFromChoice(autoEnableTerrain: boolean): Promise<void> {
-  if (!is3dActive) return;
+  if (!getIs3dActive()) return;
   const kind = getBasemapChoice();
   // Změna jen sytosti (slider) — nepřenačítat texturu.
   if (kind === getBasemap()) {
@@ -90,7 +91,7 @@ async function apply3dBasemapFromChoice(autoEnableTerrain: boolean): Promise<voi
  * jako u podkladu).
  */
 async function apply3dOverlays(): Promise<void> {
-  if (!is3dActive) return;
+  if (!getIs3dActive()) return;
   const wantsOverlay = getOverlayStates().some((s) => s.isActive());
   const spinner = document.getElementById('basemap-spinner');
   spinner?.removeAttribute('hidden');
@@ -118,57 +119,7 @@ async function apply3dOverlays(): Promise<void> {
 
 let currentObjekty: ObjektovyTyp[] = [];
 
-/** Posluchači přepnutí 2D ↔ 3D (např. měření se při přepnutí ukončí). */
-const viewModeListeners = new Set<(is3d: boolean) => void>();
-
-export function onViewModeChange(listener: (is3d: boolean) => void): () => void {
-  viewModeListeners.add(listener);
-  return () => viewModeListeners.delete(listener);
-}
-
-function notifyViewMode(): void {
-  for (const l of viewModeListeners) l(is3dActive);
-}
-
-export function getIs3dActive(): boolean {
-  return is3dActive;
-}
 let resizeObserver: ResizeObserver | null = null;
-
-/**
- * Vynutí resize 3D canvasu na aktuální velikost `#map-area`.
- *
- * Volá se z míst, kde se layout změní v synchronní cestě (např. otevření /
- * zavření postranního error panelu), protože `ResizeObserver` u některých
- * prohlížečů nestřílí spolehlivě, když se sourozenecký flex element
- * skryje/zobrazí přes `display: none`. No-op když 3D není aktivní.
- *
- * Double-rAF: první rAF nás dostane za style/layout fázi, druhý za paint —
- * teprve potom má `clientWidth` opravdu nové rozměry. Single rAF občas
- * vrací staré hodnoty (Chrome batchuje reflow).
- *
- * Canvas má v CSS `width/height: 100%` a `renderer.setSize(.., .., false)`
- * (ne-style mode), takže prohlížeč mu po reflowu sám přidělí cílovou
- * velikost. Atribut canvas.width/.height jen synchronizuje framebuffer
- * s display velikostí.
- */
-export function notifyMapAreaResized(): void {
-  if (!is3dActive) return;
-  const canvas = document.getElementById('three-canvas') as HTMLCanvasElement | null;
-  const mapArea = document.getElementById('map-area');
-  if (!canvas || !mapArea) return;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (!is3dActive) return;
-      const w = mapArea.clientWidth;
-      const h = mapArea.clientHeight;
-      if (w === 0 || h === 0) return;
-      canvas.width = w;
-      canvas.height = h;
-      resizeThreeScene(canvas);
-    });
-  });
-}
 
 /**
  * Reload 3D scene with new data. Called after JVF upload while the user is
@@ -176,11 +127,11 @@ export function notifyMapAreaResized(): void {
  * No-op when 3D is inactive.
  *
  * Terén: cache rasteru se invaliduje (jiný bbox = jiný terén). Pokud byl
- * checkbox zapnutý, po re-init scény se terén načte znovu pro nový bbox
- * (ensureTerrainLoaded v initThreeScene).
+ * zapnutý, po re-init scény se terén načte znovu pro nový bbox
+ * (ensureTerrainLoaded v initThreeScene); selhání ohlásí `onTerrainLoadFailed`.
  */
 export function reloadThreeSceneData(objekty: ObjektovyTyp[]): void {
-  if (!is3dActive) return;
+  if (!getIs3dActive()) return;
   currentObjekty = objekty;
   const canvas = document.getElementById('three-canvas') as HTMLCanvasElement | null;
   if (!canvas) return;
@@ -214,7 +165,7 @@ export function setup3dToggle(
 
   // Přepínač „2D | 3D" nad mapou: 3D přepíná tam i zpět, 2D vrací do mapy.
   btn.addEventListener('click', () => {
-    if (is3dActive) {
+    if (getIs3dActive()) {
       switchTo2d(olMap, mapContainer, threeCanvas);
     } else {
       currentObjekty = getObjekty();
@@ -222,7 +173,7 @@ export function setup3dToggle(
     }
   });
   btn2d?.addEventListener('click', () => {
-    if (is3dActive) switchTo2d(olMap, mapContainer, threeCanvas);
+    if (getIs3dActive()) switchTo2d(olMap, mapContainer, threeCanvas);
   });
 
   // Přiblížení „+ | −" nad mapou: ve 2D o jeden stupeň mapy, ve 3D kamera
@@ -235,7 +186,7 @@ export function setup3dToggle(
       zoomBtn.classList.add('is-flash');
       clearTimeout(flashTimer);
       flashTimer = setTimeout(() => zoomBtn.classList.remove('is-flash'), 250);
-      if (is3dActive) {
+      if (getIs3dActive()) {
         zoom3d(dir);
         return;
       }
@@ -256,6 +207,7 @@ export function setup3dToggle(
   // scénu i pro 2D mapu (pozadí #map-area viditelné pod vrstvami při
   // podkladu „Prázdná" a prosvítá při snížené sytosti podkladu): ve světlém
   // motivu bílé, v tmavém černé. Ikona ukazuje režim, NA který se přepne.
+  // Stav motivu drží state/theme; tady se jen promítá do DOM a 3D scény.
   const BG_COLORS: Record<string, string> = {
     dark: '#000000',
     light: '#ffffff',
@@ -263,7 +215,7 @@ export function setup3dToggle(
   const mapArea = document.getElementById('map-area') as HTMLElement | null;
   const themeBtn = document.getElementById('btn-theme') as HTMLButtonElement | null;
 
-  function applyTheme(theme: 'light' | 'dark'): void {
+  function applyTheme(theme: Theme): void {
     // Motiv celé aplikace (tokeny M3 v m3.css podle `data-theme` na <html>).
     document.documentElement.dataset['theme'] = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
@@ -283,14 +235,15 @@ export function setup3dToggle(
     }
   }
 
+  subscribeTheme(applyTheme);
   themeBtn?.addEventListener('click', () => {
-    const next = themeBtn.dataset['theme'] === 'light' ? 'dark' : 'light';
-    applyTheme(next);
+    const next = getTheme() === 'light' ? 'dark' : 'light';
+    setTheme(next);
     track('theme_change', { theme: next });
   });
 
   // Aplikovat výchozí (světlý) režim hned při startu — i ve 2D.
-  applyTheme((themeBtn?.dataset['theme'] as 'light' | 'dark') ?? 'light');
+  applyTheme(getTheme());
 
   // SVG symboly toggle (jen 3D)
   const svgCheckbox = document.getElementById('toggle-svg-symbols') as HTMLInputElement | null;
@@ -339,6 +292,37 @@ export function setup3dToggle(
     });
   }
 
+  // Automatické načtení terénu po startu scény (terén zapnutý z dřívějška,
+  // nový soubor ve 3D) selhalo — terén je vypnutý: srovnat tlačítko a ohlásit
+  // stejným textem jako u ručního zapnutí (dialog, ne `alert` — běží na pozadí).
+  onTerrainLoadFailed((err) => {
+    terrainSpinner?.setAttribute('hidden', '');
+    syncTerrainButton();
+    void showConfirm({
+      title: 'Terén se nepodařilo načíst',
+      bodyHtml: `<p>Nepodařilo se načíst terén z ČÚZK DMR5G:</p><p>${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`,
+      buttons: [{ label: 'Rozumím', variant: 'primary' }],
+    });
+  });
+
+  // Ztráta WebGL kontextu (R9): plátno je černé — nabídnout návrat do 2D,
+  // nebo obnovení 3D. Obnova kontextu (vyžádaná, nebo od prohlížeče) postaví
+  // scénu znovu stejně jako nový soubor ve 3D. O obnovu se žádá i při návratu
+  // do 2D — plátno je sdílené a další vstup do 3D potřebuje živý kontext.
+  onContextLost(() => {
+    void showConfirm({
+      title: '3D zobrazení se přerušilo',
+      bodyHtml: '<p>3D zobrazení se přerušilo (grafická karta uvolnila prostředky).</p>',
+      buttons: [{ label: 'Zpět do 2D' }, { label: 'Obnovit 3D', variant: 'primary' }],
+    }).then((choice) => {
+      requestThreeContextRestore();
+      if (choice === 'Zpět do 2D' && getIs3dActive()) switchTo2d(olMap, mapContainer, threeCanvas);
+    });
+  });
+  onContextRestored(() => {
+    if (getIs3dActive()) reloadThreeSceneData(currentObjekty);
+  });
+
   // Podklad na terénu (ČÚZK ZM / Ortofoto jako textura na DMR): volbu i
   // sytost řídí sdílený stav basemapChoice z levého panelu (jeden zdroj
   // pravdy pro 2D vrstvy i 3D texturu) — tady jsme jen konzument.
@@ -352,7 +336,7 @@ export function setup3dToggle(
   // při každém pohybu.
   let overlayTimer: ReturnType<typeof setTimeout> | null = null;
   subscribeOverlays(() => {
-    if (!is3dActive) return;
+    if (!getIs3dActive()) return;
     if (overlayTimer) clearTimeout(overlayTimer);
     overlayTimer = setTimeout(() => {
       overlayTimer = null;
@@ -371,7 +355,7 @@ export function setup3dToggle(
       exBtn.classList.add('active');
 
       // Rebuild geometry with new exaggeration — camera stays
-      if (is3dActive) {
+      if (getIs3dActive()) {
         rebuildSceneGeometry(currentZExaggeration);
       }
     });
@@ -384,7 +368,7 @@ export function setup3dToggle(
 
   navBtns.forEach((navBtn) => {
     navBtn.addEventListener('click', () => {
-      if (!is3dActive) return;
+      if (!getIs3dActive()) return;
       const action = navBtn.dataset['nav'] ?? '';
       switch (action) {
         case 'walk-forward': walk3d('forward'); break;
@@ -414,7 +398,7 @@ export function setup3dToggle(
   }
 
   threeCanvasEl?.addEventListener('click', (e) => {
-    if (!is3dActive || !pivotMode) return;
+    if (!getIs3dActive() || !pivotMode) return;
     if (!isQuickClick(e)) return; // tažení / posun scény není klik
     const pt = pickPointFromClient(e.clientX, e.clientY);
     if (pt) setPivot(pt.x, pt.y, pt.z);
@@ -451,7 +435,7 @@ export function setup3dToggle(
   const heldKeys = new Set<string>();
 
   window.addEventListener('keydown', (e) => {
-    if (!is3dActive) return;
+    if (!getIs3dActive()) return;
     const tag = (e.target as HTMLElement | null)?.tagName ?? '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const key = e.key.toLowerCase();
@@ -495,13 +479,13 @@ function syncTerrainButton(): void {
 
 /** Přepínač „2D | 3D" nad mapou a tlačítko „Terén" (jen ve 3D) podle pohledu. */
 function syncViewControls(): void {
-  for (const [id, active] of [['btn-view-2d', !is3dActive], ['btn-3d', is3dActive]] as const) {
+  for (const [id, active] of [['btn-view-2d', !getIs3dActive()], ['btn-3d', getIs3dActive()]] as const) {
     const b = document.getElementById(id);
     b?.classList.toggle('active', active);
     b?.setAttribute('aria-pressed', String(active));
   }
   const terrainControl = document.getElementById('terrain-control');
-  if (terrainControl) terrainControl.hidden = !is3dActive;
+  if (terrainControl) terrainControl.hidden = !getIs3dActive();
   syncTerrainButton();
 }
 
@@ -510,8 +494,9 @@ function switchTo3d(
   canvas: HTMLCanvasElement,
   objekty: ObjektovyTyp[]
 ): void {
-  is3dActive = true;
-  notifyViewMode();
+  // Okamžik „příznak se změnil" — před stavbou scény (měření a dotaz na
+  // parcelu se ukončí).
+  setIs3dActive(true);
   syncViewControls();
 
   // 2D highlight přestává být viditelný (mapa je skrytá); 3D highlight
@@ -543,9 +528,9 @@ function switchTo3d(
   });
   resizeObserver.observe(mapArea);
 
-  // Přenést výběr z 2D → 3D (highlight + zoom na objekt)
-  reapplyActiveHighlight();
-  reapplyActiveFeatureHighlight();
+  // Okamžik „nové zobrazení je připravené" (3D scéna postavená) — panely
+  // chyb a prvků přenesou výběr z 2D → 3D (highlight + zoom na objekt).
+  notifyViewModeApplied();
 
   // Promítnout volbu podkladu z levého panelu do 3D (textura na terénu) —
   // jen pokud je terén zapnutý; vstup do 3D ho sám nezapíná.
@@ -562,8 +547,7 @@ function switchTo2d(
   mapContainer: HTMLDivElement,
   canvas: HTMLCanvasElement
 ): void {
-  is3dActive = false;
-  notifyViewMode();
+  setIs3dActive(false);
   syncViewControls();
 
   if (resizeObserver) {
@@ -585,10 +569,10 @@ function switchTo2d(
   mapContainer.style.display = 'block';
 
   // Trigger OL map to update its size, then reapply selection (3D → 2D).
-  // OL vyžaduje platnou velikost viewportu, jinak by zoom/fit selhal.
+  // OL vyžaduje platnou velikost viewportu, jinak by zoom/fit selhal —
+  // okamžik „nové zobrazení je připravené" proto až po updateSize.
   setTimeout(() => {
     olMap.updateSize();
-    reapplyActiveHighlight();
-    reapplyActiveFeatureHighlight();
+    notifyViewModeApplied();
   }, 50);
 }

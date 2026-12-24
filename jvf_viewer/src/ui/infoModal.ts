@@ -5,6 +5,7 @@ import { JVF_VERSIONS, UDM_VERSIONS, ZXML_VERSIONS, formatVersionLabel } from 'j
 import { buildChangelogHtml } from './changelog.js';
 import { APP_MODES, isAppModeEnabled, type AppMode } from '../state/appMode.js';
 import { joinCs } from '../util/text.js';
+import { openModalFocus } from './modalFocus.js';
 
 const VERSIONS_DISPLAY = JVF_VERSIONS.join(', ');
 const UDM_DISPLAY = UDM_VERSIONS.map(formatVersionLabel).join(', ');
@@ -78,7 +79,10 @@ export const INFO_CONTENT_HTML = `
       souboru stejně jako <em>Nahrát soubor</em>). Parsování probíhá v prohlížeči. Vedle
       tlačítka je šipka s rychlým výběrem přiložených
       <strong>ukázkových souborů</strong> (ZPS, DI, KI, OPL${when(UDM, ', UDM')}${when(ZXML_ON, ', ŽXML')}${when(DIALECTS, ` —
-      nabídka ukazuje ukázky aktivního režimu`)}).
+      nabídka ukazuje ukázky aktivního režimu`)}). Když se soubor nepodaří
+      načíst, hláška rozliší <em>neplatný soubor</em> (s podrobnostmi
+      z parseru, např. řádek a sloupec vadného XML) od <em>chyby
+      zobrazení</em> (soubor je v pořádku, selhala aplikace).
     </li>
     <li>
       <strong>Více projektů naráz</strong> — každý načtený soubor se přidá
@@ -86,7 +90,8 @@ export const INFO_CONTENT_HTML = `
       data načtená, aplikace se zeptá, zda soubor <strong>přidat</strong>
       k nim, nebo jím data <strong>nahradit</strong> (u výběru více souborů
       jen jednou); soubor, který už je načtený, se podruhé nepřidá
-      (upozornění). Hodí se pro navazující projekty, které chcete vidět
+      (upozornění). Když se nový soubor nepodaří zobrazit, původní projekty
+      zůstanou načtené (i po volbě <em>nahradit</em>). Hodí se pro navazující projekty, které chcete vidět
       společně v jedné mapě. Levý panel zobrazuje sekci
       <em>Projekty</em> se seznamem souborů (barevná tečka, počet záznamů)
       a ikonou popelnice pro odebrání (po potvrzení v dialogu); odebráním posledního projektu se viewer
@@ -180,6 +185,29 @@ export const INFO_CONTENT_HTML = `
       jako spodní panel`)}.
     </li>
     <li>
+      <strong>Ovládání klávesnicí</strong> — tabulátorem
+      (<em>Shift+Tab</em> zpět) se přechází mezi ovládacími prvky a obrys
+      ukazuje, kde je fokus. Každý seznam — vrstvy výkresu, Přehled prvků,
+      nálezy kontroly — je jedna zastávka tabulátoru; uvnitř se pohybuje
+      <strong>šipkami nahoru / dolů</strong>, <em>Home</em> / <em>End</em>
+      skočí na první / poslední položku. <em>Enter</em> (nebo mezerník) na
+      hlavičce skupiny ji rozbalí / sbalí, na řádku prvku či nálezu ho vybere
+      a přiblíží na něj, na vrstvě ji skryje / zobrazí. <strong>Šipka
+      vpravo</strong> skupinu rozbalí (na rozbalené přejde na první řádek),
+      <strong>šipka vlevo</strong> ji sbalí a z řádku skočí na hlavičku jeho
+      skupiny. Oko kategorie v Přehledu prvků je v pořadí tabulátoru hned za
+      hlavičkou. Šířku Přehledu prvků a panelu kontroly mění i úchyt na
+      levém okraji panelu — šipkami vlevo / vpravo po 24 px. Karty nad
+      mapou (Podkladová mapa, DTM, Katastr, Změny) otevřené <em>Enterem</em>
+      převezmou fokus — tabulátor pokračuje jejich obsahem, <em>Esc</em>
+      kartu zavře a vrátí fokus na její tlačítko.
+      <em>Esc</em> zavře otevřené okno (O aplikaci, Legenda, dialog,
+      zpětná vazba), jinak otevřený boční panel; fokus z okna (nebo
+      z panelu) se pak vrátí na tlačítko, které ho otevřelo. Okna drží fokus v sobě
+      (tabulátor z nich neuteče); v Legendě skočí <code>/</code> do
+      hledání.
+    </li>
+    <li>
       <strong>Měření</strong> — tlačítko s pravítkem vlevo dole (ve 2D mapě
       i ve 3D scéně) zapne měření (podobně jako na mapy.cz). Klikáním
       přidáváte body; vzdálenost se počítá průběžně i k pozici kurzoru a od
@@ -221,7 +249,9 @@ export const INFO_CONTENT_HTML = `
       (1× / 2× / 5× / 10×) a možnost renderovat
       body jako SVG symboly (shodné s 2D; ikona menší než pár pixelů se při
       oddálení nahradí puntíkem a při přiblížení nepřeroste 20 px, jako ve 2D). Viditelnost vrstev se zachovává
-      mezi 2D a 3D režimem.
+      mezi 2D a 3D režimem. Když prohlížeč 3D zobrazení přeruší (uspání
+      počítače, přetížená grafika), aplikace nabídne <em>Obnovit 3D</em>
+      nebo <em>Zpět do 2D</em>.
     </li>
     <li>
       <strong>3D terén</strong> — tlačítko <em>Terén</em> nad mapou (vedle
@@ -238,7 +268,9 @@ export const INFO_CONTENT_HTML = `
       hypsometrie jako <strong>textura na povrch terénu</strong> — stejná
       volba i sytost jako ve 2D, jedno ovládání pro oba režimy; volba
       podkladu ve 3D automaticky zapne terén. Vypnutím podkladu se terén
-      vrátí k hypsometrickému obarvení.
+      vrátí k hypsometrickému obarvení. Zapnutý terén se po načtení dalšího
+      souboru ve 3D stáhne znovu; když se to nepodaří, aplikace to ohlásí
+      a tlačítko <em>Terén</em> se vypne.
     </li>
     <li>
       <strong>Topologická validace</strong> — spustí sadu kontrol nad
@@ -348,7 +380,8 @@ ${when(DIALECTS, `
       (JVF: ZPS / TI / DI / GAD / OPL${when(UDM, ', UDM navíc ZPSUDM / DIUDM / OST')}${when(ZXML_ON, `,
       ŽXML ZDT / ZDD / H3D / ODSZ / SKLEP`)}); lze jich zaškrtnout více
       (klik část přidá / odebere, „Vše" výběr zruší), souhrn pak ukazuje
-      vybrané části a počty ve filtru — a hledat v názvu, <code>elementName</code> nebo ID. Řádek
+      vybrané části a počty ve filtru — a hledat v názvu, <code>elementName</code> nebo ID
+      (seznam se zúží po krátké pauze v psaní). Řádek
       <em>Úroveň</em> ukazuje <em>úrovně umístění</em> přítomné v datech
       (LEVEL −3 až +3 z atributů <code>UrovenUmisteniObjektu*</code>, případně
       „bez úrovně") s přepínatelnými chipy — odškrtnuté úrovně se skryjí.
@@ -422,13 +455,15 @@ ${when(DIALECTS, `
     </li>
     <li>
       <strong>Meziobjektová topologie</strong> — definiční bod musí ležet
-      uvnitř své plochy (63 párů DefBod ↔ Plocha), osa pozemní komunikace
+      uvnitř své plochy (65 párů DefBod ↔ Plocha pro JVF 1.4.3, 66 pro
+      JVF 1.5.x — navíc rozestavěná plocha), osa pozemní komunikace
       musí ležet uvnitř odpovídajícího obvodu, detekce volných konců linií
       stejného typu.
     </li>
     <li>
       <strong>DEL oblasti</strong> — upozornění, pokud definiční bod ZPS
-      plochy leží v oblasti kompletní ZPS označené ke zmenšení.
+      plochy leží v oblasti kompletní ZPS označené ke zmenšení (páry
+      definiční bod ↔ plocha podle verze souboru).
     </li>
   </ul>
 
@@ -659,10 +694,25 @@ ${when(DIALECTS, `
   ${buildChangelogHtml()}
 `;
 
+/** Zrušení zachycení fokusu otevřeného dialogu (`null` = zavřený). */
+let releaseFocus: (() => void) | null = null;
+
 /** Otevře dialog O aplikaci (odkaz „O aplikaci a historie verzí" ve spouštěči nástrojů). */
 export function openInfoModal(): void {
   const modal = document.getElementById('info-modal');
-  if (modal) modal.style.display = 'flex';
+  if (!modal || releaseFocus) return;
+  modal.style.display = 'flex';
+  const dialog = modal.querySelector<HTMLElement>('[role="dialog"]') ?? modal;
+  // Escape = zavření (jen tento dialog, ne panely pod ním).
+  releaseFocus = openModalFocus(dialog, { onEscape: closeInfoModal });
+}
+
+/** Zavře dialog O aplikaci a vrátí fokus tam, odkud byl otevřen. */
+export function closeInfoModal(): void {
+  const modal = document.getElementById('info-modal');
+  if (modal) modal.style.display = 'none';
+  releaseFocus?.();
+  releaseFocus = null;
 }
 
 export function setupInfoModal(): void {
@@ -677,19 +727,10 @@ export function setupInfoModal(): void {
 
   body.innerHTML = INFO_CONTENT_HTML;
 
-  const close = (): void => {
-    modal.style.display = 'none';
-  };
-
-  closeBtn.addEventListener('click', close);
+  closeBtn.addEventListener('click', closeInfoModal);
 
   // Klik mimo dialog = zavření.
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) close();
-  });
-
-  // Escape = zavření.
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.style.display !== 'none') close();
+    if (e.target === modal) closeInfoModal();
   });
 }

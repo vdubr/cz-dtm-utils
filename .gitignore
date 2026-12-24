@@ -1,10 +1,5 @@
 node_modules/
 dist/
-# Keep workspace package dists for Vercel build (viewer depends on compiled types)
-!jvf_parser/dist/
-!jvf_dtm_types/dist/
-!jvf_topology/dist/
-!jvf_cad/dist/
 .vercel/
 *.js.map
 *.d.ts.map
@@ -25,9 +20,25 @@ dist/
 .history/
 
 
+# Ukázky vieweru — zdroj je jvf_parser/samples/, do public/fixtures/ je kopíruje
+# plugin copySamples ve jvf_viewer/vite.config.ts (dev server i build).
+/jvf_viewer/public/fixtures/ukazka_ZPS.xml
+/jvf_viewer/public/fixtures/ukazka_DI.xml
+/jvf_viewer/public/fixtures/ukazka_KI.xml
+/jvf_viewer/public/fixtures/ukazka_OPL.xml
+/jvf_viewer/public/fixtures/UDM_ukazka-1.xml
+/jvf_viewer/public/fixtures/udm_minimal.xml
+/jvf_viewer/public/fixtures/udm_pontonovy_most.xml
+/jvf_viewer/public/fixtures/zxml_minimal.xml
+/jvf_viewer/public/fixtures/zxml_nadrazi.xml
+/jvf_viewer/public/fixtures/zxml_vzornik.xml
+/jvf_viewer/public/fixtures/zxml-prvky-sz.xml
+
 # Python
 __pycache__/
 *.pyc
+.venv/
 
 # Pracovní kopie canvasu návrhu (claude.ai Design)
 .design-canvas/
+*.tsbuildinfo

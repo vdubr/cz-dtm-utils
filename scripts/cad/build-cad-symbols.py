@@ -46,6 +46,7 @@ import json
 import math
 import re
 import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -369,6 +370,18 @@ def norm_color(c: str) -> str | None:
     return c if re.fullmatch(r'#[0-9a-f]{6}', c) else None
 
 
+def dominant_color(found: list) -> str:
+    """Převažující barva tahů a výplní značky.
+
+    Při shodě četností vyhraje barevná před černou (černá je výchozí výplň,
+    barva značku odlišuje), mezi barevnými první výskyt. Deterministicky —
+    dřívější `max(set(found), …)` rozhodoval shodu podle pořadí množiny,
+    tedy podle PYTHONHASHSEED, a výstup se mezi běhy lišil.
+    """
+    counts = Counter(found)
+    return max(dict.fromkeys(found), key=lambda c: (counts[c], c != '#000000'))
+
+
 def frame(root, unit_mm: float) -> tuple[float, float, float, float, float]:
     """(x0, y0, šířka, výška rámce v jednotkách souřadnic, metry na jednotku)."""
     w, h = float(root.get('width')), float(root.get('height'))
@@ -467,7 +480,7 @@ def build(profile: str) -> None:
             found: list = []
             symbols[code] = convert(f, cfg['unit_mm'], cfg.get('svg_semantics', False), found)
             if found:
-                colors_by_code[code] = max(set(found), key=found.count)
+                colors_by_code[code] = dominant_color(found)
     else:
         used = sorted(set(re.findall(r'"symbol":"([^"]+)"', cfg['styles'].read_text(encoding='utf-8'))))
         for code in used:
@@ -478,7 +491,7 @@ def build(profile: str) -> None:
             found = []
             symbols[code] = convert(f, cfg['unit_mm'], cfg.get('svg_semantics', False), found)
             if found and cfg.get('colors_export'):
-                colors_by_code[code] = max(set(found), key=found.count)
+                colors_by_code[code] = dominant_color(found)
     lines = cfg['header'] + [
         '',
         "import type { CadSymbolPrimitive } from '../symbols.js';",

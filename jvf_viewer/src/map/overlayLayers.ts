@@ -1,12 +1,12 @@
 /**
- * Překryvné vrstvy ve 2D mapě (rastr ze služeb ČÚZK, viz overlayCatalog.ts).
+ * Překryvné vrstvy ve 2D mapě (rastr ze služeb ČÚZK, viz state/overlayCatalog.ts).
  *
  * Na službu dvě vrstvy, viditelná je nejvýš jedna:
  *   - vybraná CELÁ služba se šablonou WMTS → WMTS (cachované dlaždice),
  *   - jinak (část podvrstev, služba bez WMTS) → ImageWMS s `LAYERS=<výběr>`,
  *   - nic / překryv vypnutý → obě skryté.
  * Podvrstvy s variantou pro tmavý motiv (`darkName`, např. bílý katastr)
- * se přepnou při změně motivu (atribut data-theme na <html>).
+ * se přepnou při změně motivu (state/theme).
  * `maxResolution` podle měřítkového limitu vybraných podvrstev — nad ním
  * služba vrací prázdný obrázek, takže se nic zbytečně nestahuje.
  * Vrstvy jsou nad podkladem a pod daty JVF (zIndex 10).
@@ -18,9 +18,10 @@ import ImageWMS from 'ol/source/ImageWMS.js';
 import WMTSTileGrid from 'ol/tilegrid/WMTS.js';
 import type OlMap from 'ol/Map.js';
 import { CUZK_TILE_ORIGIN } from './cuzk.js';
-import { OGC_PIXEL_M } from './dtmCatalog.js';
-import { themedLayerNames, type OverlayService } from './overlayCatalog.js';
+import { OGC_PIXEL_M } from '../state/dtmCatalog.js';
+import { themedLayerNames, type OverlayService } from '../state/overlayCatalog.js';
 import type { OverlayState } from '../state/overlays.js';
+import { subscribeTheme } from '../state/theme.js';
 
 /** grid_5514 služeb ČÚZK: úroveň 0 = 1:7 315 200, 18 úrovní, dlaždice 256 px. */
 const WMTS_RESOLUTIONS = Array.from({ length: 18 }, (_, z) => (7315200 * OGC_PIXEL_M) / 2 ** z);
@@ -123,6 +124,6 @@ export function setupOverlayLayers(
 
   state.subscribe(sync);
   // Změna motivu → varianty podvrstev pro tmavý / světlý motiv.
-  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  subscribeTheme(sync);
   sync();
 }

@@ -13,17 +13,38 @@ AutoCAD spolehlivě otevírá; jvf-cad do šablony jen doplňuje hladiny, typy
   - textový styl „UDM" s fontem Arial Narrow (doporučení UDM, kap. 15.2),
   - R2000: kódová stránka ANSI_1250 (čeština; pro starší CAD).
 
-Potřebuje ezdxf (jen pro vývojáře, ne runtime):
-    python3 -m venv .venv && .venv/bin/pip install ezdxf
+Každé spuštění změní metadata výkresu, která ezdxf vyplňuje při vytvoření
+a zápisu: $TDCREATE, $TDUPDATE, $FINGERPRINTGUID, $VERSIONGUID a časovou
+značku ezdxf v DictionaryVariables (v každé šabloně). Jiný rozdíl
+v templates.ts znamená skutečnou změnu šablony. Commitovat jen při záměrné
+změně šablony (nová volba výše, jiná verze ezdxf).
+
+Potřebuje ezdxf (jen pro vývojáře, ne runtime; verze v scripts/requirements.txt):
+    python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements.txt
     .venv/bin/python scripts/cad/build-dxf-templates.py
 """
 import json
 from pathlib import Path
 
 import ezdxf
+from ezdxf.sections.classes import REQ_R2000
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'jvf_cad/src/generated/templates.ts'
+
+
+def fix_class_order(doc, version: str) -> None:
+    """Pevné pořadí sekce CLASSES (pořadí seznamu ezdxf pro R2000).
+
+    ezdxf přidává třídy podle typů entit v dokumentu z množiny (`set`), takže
+    pořadí (u R2013 např. LAYOUT × ACDBPLACEHOLDER) záviselo na
+    PYTHONHASHSEED. Při zápisu ezdxf už zaregistrované třídy nepřidává znovu.
+    """
+    doc.classes.add_required_classes(version)
+    order = {name: i for i, name in enumerate(REQ_R2000)}
+    doc.classes.classes = dict(
+        sorted(doc.classes.classes.items(), key=lambda kv: (order.get(kv[1].dxf.name, len(order)), kv[1].dxf.name))
+    )
 
 
 def template(version: str) -> str:
@@ -35,6 +56,7 @@ def template(version: str) -> str:
         doc.encoding = 'cp1250'
     doc.appids.add('UDM')
     doc.styles.add('UDM', font='arialn.ttf')
+    fix_class_order(doc, version)
     stream = __import__('io').StringIO()
     doc.write(stream)
     return stream.getvalue()

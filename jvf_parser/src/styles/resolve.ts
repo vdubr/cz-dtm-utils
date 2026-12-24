@@ -4,39 +4,28 @@
  */
 import { dialectOf } from 'jvf-dtm-types';
 import type { ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
-import { UDM_STYLES } from '../udm-2.1.1/generated/styles.js';
-import { ZXML_JVF_EXTENSIONS, ZXML_STYLES } from '../zxml-1.5.1.6/generated/styles.js';
+import { getVersionData } from '../versionData.js';
 import type { Appearance, CaseRule, ObjectStyle, StyleTable } from './types.js';
 
 type CodeKey = Pick<ObjektovyTyp, 'codeBase' | 'codeSuffix'>;
 
 /**
- * Tabulky stylů podle dialektu. Kódy objektů ŽXML jsou v 1.4.2.1 i 1.5.1.6
- * stejné, sdílí se tedy jedna tabulka (styly SLD z LDM 1.5.0.2).
+ * Tabulka stylů pro verzi datového modelu, nebo `undefined` (čisté JVF DTM).
+ * Tabulky jsou součástí dat verze (`loadVersionData`); obě verze ŽXML sdílí
+ * jednu (kódy objektů jsou stejné, styly SLD z LDM 1.5.0.2). Čisté JVF
+ * tabulku nemá a data verze nepotřebuje; nenačtený dialekt → chyba.
  */
-const STYLES_BY_DIALECT: Readonly<Record<string, StyleTable>> = {
-  udm: UDM_STYLES,
-  zxml: ZXML_STYLES,
-};
-
-/** Tabulka stylů pro verzi datového modelu, nebo `undefined` (čisté JVF DTM). */
 export function getStyleTable(version: string): StyleTable | undefined {
-  const d = dialectOf(version);
-  return d ? STYLES_BY_DIALECT[d.id] : undefined;
+  return dialectOf(version) ? getVersionData(version).styles : undefined;
 }
 
 /**
- * Rozšíření číselníků dialektu u objektů JVF (ŽXML: hodnoty, které SŽ přidala
- * k číselníkům JVF nebo atributy SŽ u objektů JVF) — jen v souborech dialektu.
+ * Tabulka rozšíření číselníků u objektů JVF pro verzi, nebo `undefined`
+ * (ŽXML: hodnoty, které SŽ přidala k číselníkům JVF nebo atributy SŽ
+ * u objektů JVF) — jen v souborech dialektu.
  */
-const EXTENSIONS_BY_DIALECT: Readonly<Record<string, StyleTable>> = {
-  zxml: ZXML_JVF_EXTENSIONS,
-};
-
-/** Tabulka rozšíření číselníků u objektů JVF pro verzi, nebo `undefined`. */
 export function getExtensionTable(version: string): StyleTable | undefined {
-  const d = dialectOf(version);
-  return d ? EXTENSIONS_BY_DIALECT[d.id] : undefined;
+  return dialectOf(version) ? getVersionData(version).extensions : undefined;
 }
 
 /**

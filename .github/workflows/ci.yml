@@ -1,0 +1,90 @@
+name: CI
+
+# Kontroly před nasazením: pull requesty, větve develop a main a tagy vydání.
+# Vercel nasazuje main sám a na CI nečeká — do main se proto merguje jen
+# commit, který na develop prošel (CLAUDE.md, „Workflow nasazení nové verze").
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kontroly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Instalace
+        run: npm ci
+
+      # Sestavení celé aplikace včetně vieweru (knihovny už sestavil `prepare`
+      # při npm ci; typecheck a testy si je přes pre* skripty sestaví znovu).
+      - name: Sestavení
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Testy
+        run: npm test
+
+      # Lint shazuje CI jen chybami, varování ne.
+      - name: Lint
+        run: npm run lint
+
+      - name: Generované typy odpovídají XSD
+        run: npm run check:generated
+
+      - name: Konzistence vydání (verze, lockfile, CHANGELOG, tag)
+        run: npm run check:release
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # Knihovny sestaví `prepare` při npm ci a `predev` dev serveru, který
+      # si Playwright pouští — samostatný krok sestavení není potřeba.
+      - name: Instalace
+        run: npm ci
+
+      - name: Prohlížeč pro Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: jvf_viewer
+
+      - name: E2E testy
+        run: npm run test:e2e -w jvf-viewer
+        env:
+          CI: 'true'
+
+      - name: Report při selhání
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            jvf_viewer/playwright-report
+            jvf_viewer/test-results
+          retention-days: 14

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ZaznamObjektu } from 'jvf-dtm-types';
@@ -11,6 +11,9 @@ import {
   resolveRepresentativeAppearance,
   usesDialectStyle,
 } from '../../src/index.js';
+import { loadAllVersionData } from '../loadAllVersionData.js';
+
+beforeAll(loadAllVersionData);
 
 const SYMBOL_DIR = resolve(import.meta.dirname, '../../../jvf_viewer/public/symboly/zxml');
 

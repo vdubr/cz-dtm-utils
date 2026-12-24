@@ -66,9 +66,12 @@ export function dedupeConsecutive(coords: readonly Coord[]): Coord[] {
 const fmt = (n: number, digits: number): string =>
   n.toLocaleString('cs-CZ', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-/** Vzdálenost: do 1 km v metrech na cm, jinak v km na metry. */
+/**
+ * Vzdálenost: do 1 km v metrech na cm, jinak v km na metry. O jednotce
+ * rozhoduje hodnota zaokrouhlená na cm (999,999 m → „1,000 km", ne „1 000,00 m").
+ */
 export function formatLength(m: number): string {
-  return m < 1000 ? `${fmt(m, 2)} m` : `${fmt(m / 1000, 3)} km`;
+  return Number(m.toFixed(2)) < 1000 ? `${fmt(m, 2)} m` : `${fmt(m / 1000, 3)} km`;
 }
 
 /** Šikmá (prostorová) délka lomené čáry v metrech — body s výškou Z. */

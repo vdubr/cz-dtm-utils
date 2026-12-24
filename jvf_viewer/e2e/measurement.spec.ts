@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { fixturePath } from './helpers';
 
 /**
  * Souhlas s anonymním ID, zpětná vazba a uživatelé v /analytics.
@@ -193,7 +195,78 @@ test.describe('Měření: souhlas s anonymním ID a zpětná vazba', () => {
   });
 });
 
+test.describe('Měření: chyby načtení souboru', () => {
+  test('chyba zobrazení pošle file_error se stage render bez názvu souboru', async ({ page }) => {
+    const events = await captureEvents(page);
+    await enableTestMeasuring(page);
+    await page.goto('./');
+    await page.locator('#consent-bar').getByRole('button', { name: 'Pouze anonymně', exact: true }).click();
+    await page.locator('#feedback-modal [data-fb="close"]').click();
+    await expect(page.locator('#feedback-modal')).toBeHidden();
+
+    await page.evaluate(() => (window as unknown as { __jvfDebug: { failNextRebuild: () => void } }).__jvfDebug.failNextRebuild());
+    const xml = readFileSync(fixturePath('ukazka_ZPS.xml'));
+    await page.setInputFiles('#file-input', { name: 'tajny-nazev-souboru.xml', mimeType: 'text/xml', buffer: xml });
+    await expect(page.locator('#confirm-modal-title')).toHaveText('Soubor se nepodařilo zobrazit');
+
+    await expect.poll(() => events.filter((e) => e.event === 'file_error').length).toBe(1);
+    const fe = events.find((e) => e.event === 'file_error')!;
+    expect(fe.properties['stage']).toBe('render');
+    expect(fe.properties['mode']).toBe('jvf');
+    // Název souboru ani zpráva chyby nesmí do analytiky — v žádné události.
+    expect(JSON.stringify(events)).not.toContain('tajny-nazev-souboru');
+    expect(JSON.stringify(events)).not.toContain('Vynucená chyba');
+    expect(events.some((e) => e.event === 'file_load')).toBe(false);
+  });
+
+  test('neplatná ukázka pošle file_error se size sample a stage parse', async ({ page }) => {
+    const events = await captureEvents(page);
+    await enableTestMeasuring(page);
+    await page.route('**/fixtures/ukazka_ZPS.xml', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/xml', body: '<JVFDTM><neuzavreny></JVFDTM>' }));
+    await page.goto('./');
+    await page.locator('#consent-bar').getByRole('button', { name: 'Pouze anonymně', exact: true }).click();
+    await page.locator('#feedback-modal [data-fb="close"]').click();
+
+    await page.locator('#btn-upload-menu').click();
+    await page.locator('.upload-menu-item[data-sample="ukazka_ZPS.xml"]').click();
+    await expect(page.locator('#confirm-modal-title')).toHaveText('Neplatný soubor');
+    await expect(page.locator('#confirm-modal-body')).toContainText('Podrobnosti');
+    await expect.poll(() => events.filter((e) => e.event === 'file_error').length).toBe(1);
+    const fe = events.find((e) => e.event === 'file_error')!;
+    expect(fe.properties['stage']).toBe('parse');
+    expect(fe.properties['size']).toBe('sample');
+    expect(events.some((e) => e.event === 'sample_load')).toBe(false);
+  });
+});
+
 test.describe('/analytics: uživatelé a zpětná vazba', () => {
+  test('chyba načtení: popisek podle fáze (čtení / zpracování / zobrazení / data verze)', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('cz-dtm-analytics:key', 'phx_test'));
+    await page.route('https://eu.posthog.com/api/**', async (route) => {
+      const q = (JSON.parse(route.request().postData() ?? '{}') as { query?: { query?: string } }).query?.query ?? '';
+      const results = q.includes('$survey_id')
+        ? []
+        : [
+            ['v1', '2026-12-02T10:00:00', 1764666000, 'pv / $direct', 'superjvf.cz', '', 'CZ:52'],
+            ['v1', '2026-12-02T10:01:00', 1764666060, 'fe jvf read', 'superjvf.cz', '', 'CZ:52'],
+            ['v1', '2026-12-02T10:02:00', 1764666120, 'fe jvf parse', 'superjvf.cz', '', 'CZ:52'],
+            ['v1', '2026-12-02T10:03:00', 1764666180, 'fe jvf render', 'superjvf.cz', '', 'CZ:52'],
+            ['v1', '2026-12-02T10:04:00', 1764666240, 'fe jvf data', 'superjvf.cz', '', 'CZ:52'],
+          ];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+    });
+    await page.goto('./analytics');
+    await expect(page.locator('#app')).toBeVisible({ timeout: 20_000 });
+    const days = page.locator('#days');
+    await expect(days).toContainText('chyba čtení');
+    await expect(days).toContainText('chyba zpracování');
+    await expect(days).toContainText('chyba zobrazení');
+    await expect(days).toContainText('chyba stažení dat verze');
+    // Jen fáze `parse` je „chyba zpracování" (`data` už ne).
+    await expect(days.getByText('chyba zpracování', { exact: true })).toHaveCount(1);
+  });
+
   test('přístupy jednoho uživatele mají ID kraje (HK-1), filtr podle uživatele, zpětná vazba', async ({ page }) => {
     // Podstrčená odpověď Query API: 2 přístupy uživatele z Královéhradeckého kraje,
     // 1 přístup bez souhlasu (stará data — klíč = distinct_id), 1 zpětná vazba.

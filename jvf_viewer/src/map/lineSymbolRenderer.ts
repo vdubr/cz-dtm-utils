@@ -1,6 +1,6 @@
 /**
  * Kreslení značek vložených do linií (Katalog DTM ČR) na canvas — vlastní
- * renderer stylu linie v mapě (map/jvfLayers.ts).
+ * renderer stylu linie v mapě (map/olStyles.ts).
  *
  * - Linie s čárkováním (elektrické vedení [36, 7] mm, plynovod [36, 8] mm,
  *   osa PK [60, 5] mm, …): značka do středu každé mezery vzoru, jako mapa ČÚZK.

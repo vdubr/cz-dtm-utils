@@ -8,17 +8,18 @@
  * Při validaci ručních úprav nebo při kontrole přejímky je užitečné vidět,
  * co dávka do DTM přidá / změní / odebere — odtud tři nezávislé přepínače.
  *
- * Stav je modul-level singleton (jeden viewer = jedna sada flagů). Posluchače
- * UI vrstvy (2D OL i 3D Three.js) se přihlásí přes `subscribeChangesetToggle`,
- * modul je zavolá pokaždé, když se některý flag změní přes `setShowZapis`.
+ * Stav je modul-level singleton (jeden viewer = jedna sada flagů). Posluchači
+ * (karta „Změny" a `view/viewSync.ts`, který stav propisuje do 2D i 3D) se
+ * přihlásí přes `subscribeChangesetToggle`, modul je zavolá pokaždé, když
+ * se některý flag změní přes `setShowZapis`.
  *
  * **Přístup k vykreslení**:
- * - 2D (OL): style function v `map/jvfLayers.ts` čte `isShowZapis(zo)` při
- *   každém renderu features. Po přepnutí flagu volá UI `layer.changed()` na
- *   všech vrstvách, aby se přepočítal styl.
- * - 3D (Three.js): scéna má per-objekt `userData['jvfZapisObjektu']`. Při
- *   flipu se traverzuje scéna a nastavuje se `obj.visible` + barva
- *   materiálu — žádný rebuild nutný.
+ * - 2D (OL): style function v `map/jvfLayers.ts` rozhoduje přes
+ *   `isRecordVisible` při každém renderu features. Po přepnutí flagu volá
+ *   `view/viewSync.ts` `layer.changed()` na všech vrstvách.
+ * - 3D (Three.js): objekt scény nese typ změny ve značkách záznamu
+ *   (`RecordTags.zapis`, `state/recordVisibility.ts`). Při flipu se
+ *   traverzuje scéna a nastavuje se `obj.visible` + lem — žádný rebuild nutný.
  */
 
 /** Typy `ZapisObjektu`, pro které existuje changeset přepínač. */

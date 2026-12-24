@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -8,6 +8,9 @@ import {
   sniffVersionByStructure,
   isErrorProtocolXml,
 } from '../../../src/index.js';
+import { loadAllVersionData } from '../../loadAllVersionData.js';
+
+beforeAll(loadAllVersionData);
 
 const S = (v: string, name: string): string =>
   readFileSync(resolve(import.meta.dirname, `../../../samples/${v}`, name), 'utf-8');

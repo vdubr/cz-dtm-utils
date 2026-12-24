@@ -2,9 +2,9 @@
  * Stav překryvných vrstev (DTM ČR, katastr) — zapnutí, vybrané podvrstvy
  * a sytost, jeden objekt na překryv. Jediný zdroj pravdy pro panel
  * (ui/overlayPanel.ts), 2D vrstvy (map/overlayLayers.ts) i 3D přehoz přes
- * terén (viewer3d/threeScene.ts). Jen v paměti (bez ukládání).
+ * terén (viewer3d/terrainController.ts). Jen v paměti (bez ukládání).
  */
-import { OVERLAYS, type OverlayDef } from '../map/overlayCatalog.js';
+import { OVERLAYS, type OverlayDef } from './overlayCatalog.js';
 
 export type OverlayListener = () => void;
 

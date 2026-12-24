@@ -8,21 +8,27 @@ Execute the release workflow defined in `CLAUDE.md` (section "Workflow nasazení
 ## Pre-flight (must pass before continuing)
 
 1. Verify current branch is `develop` and clean (`git status --short`).
-2. Run `/check` (typecheck + build + tests across all workspaces).
-3. Show `git log --oneline main..develop` so the user confirms what is being released.
+2. Verify CI passed for the commit being released on `develop`
+   (`gh run list --branch develop --limit 1` → `completed success`). Vercel does
+   not wait for CI — never release a commit with red or running CI.
+3. Run `/check` (typecheck + build + tests across all workspaces).
+4. Show `git log --oneline main..develop` so the user confirms what is being released.
 
 ## Confirm version
 
 Today's date in `YYYY.M.D` format (no leading zeros — npm semver requirement).
-If a release already exists for today, append `.N` suffix (`2026.4.30.2`).
+If a release already exists for today, append `-N` suffix (`2026.4.30-2`;
+four-part `2026.4.30.2` is not valid semver and npm rejects it).
 **Ask the user** for confirmation before bumping.
 
 ## Bump + commit on develop
 
 1. Update `CHANGELOG.md`: rename `[Unreleased]` to `[YYYY.M.D] - YYYY-MM-DD`,
    create a new empty `[Unreleased]` section above it.
-2. `npm version YYYY.M.D --workspaces --no-git-tag-version --allow-same-version`
-3. `git add CHANGELOG.md jvf_*/package.json jvf_*/package-lock.json`
+2. `npm version YYYY.M.D --workspaces --no-git-tag-version --allow-same-version`,
+   then `npm install` (syncs the root `package-lock.json`) and
+   `npm run check:release` (versions, lockfile and CHANGELOG heading agree).
+3. `git add CHANGELOG.md jvf_*/package.json package-lock.json`
 4. `git commit -m "chore(release): vYYYY.M.D"` (body explains what changed).
 5. `git push origin develop`.
 

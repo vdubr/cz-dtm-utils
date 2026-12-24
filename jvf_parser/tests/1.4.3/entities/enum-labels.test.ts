@@ -1,9 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseJvfDtm, labelForAttribute } from '../../../src/index.js';
 import { ENUM_LABELS } from '../../../src/1.4.3/generated/enum-labels.js';
 import * as ENUMS from '../../../src/1.4.3/generated/enums.js';
+import { loadAllVersionData } from '../../loadAllVersionData.js';
+
+beforeAll(loadAllVersionData);
 
 const SAMPLES = resolve(import.meta.dirname, '../../../samples/1.4.3');
 

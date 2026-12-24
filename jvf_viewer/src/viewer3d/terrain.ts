@@ -14,7 +14,7 @@
  *   - `opacity: 0.5`, `depthWrite: false` — vidíš skrz na data pod terénem
  *
  * Y-osa scény:
- *   - `y = (výška_m_n_m - cz) * zExag`  (stejně jako JVF geometrie v `threeScene.ts`)
+ *   - `y = (výška_m_n_m - cz) * zExag`  (stejně jako JVF geometrie v `sceneBuilder.ts`)
  *
  * Cache:
  *   - Modulová `Map<bboxKey, { heights, width, height, realBbox }>` přežije
@@ -297,7 +297,7 @@ function buildMeshFromRaster(raster: CachedRaster, opts: TerrainOptions): THREE.
       const worldX = realBbox.minX + (col + 0.5) * dx;
       const elev = (h === NODATA || !Number.isFinite(h)) ? minH : h;
 
-      // Scene coords: x = X-cx, z = cy-Y (Y-osa invertovaná, viz threeScene.ts —
+      // Scene coords: x = X-cx, z = cy-Y (Y-osa invertovaná, viz sceneBuilder.ts —
       // Three.js kamera shora má +Z dolů na obrazovce, takže pro sever-nahoru
       // musíme JVF Northing flipnout). Y-up zůstává (worldX-cx, (elev-cz)*zExag, cy-worldY).
       positions[idx * 3] = worldX - cx;

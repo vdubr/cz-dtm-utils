@@ -5,7 +5,7 @@
  * službou rovnou seznam podvrstev. Obsah se vytvoří do `#overlay-{id}`
  * (index.html); stav drží state/overlays.ts, vrstvy map/overlayLayers.ts.
  */
-import type { OverlayService } from '../map/overlayCatalog.js';
+import type { OverlayService } from '../state/overlayCatalog.js';
 import type { OverlayState } from '../state/overlays.js';
 import { track } from '../analytics.js';
 import { setSliderValue } from './m3Slider.js';
