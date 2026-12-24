@@ -31,7 +31,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
   - **Akceptace:** společná; v `threeScene.ts` nezůstala žádná proměnná
     `let` na úrovni modulu kromě těch, které patří jen k životnímu cyklu.
 
-- [ ] **T2 — `viewer3d/zapisHalo3d.ts` a `viewer3d/sprites3d.ts`** — R6
+- [~] **T2 — `viewer3d/zapisHalo3d.ts` a `viewer3d/sprites3d.ts`** — R6
   - **Závislosti:** T1.
   - **Akceptace:** společná; lemy změnových vět a značky ve 3D vypadají
     stejně (e2e testy změnových vět a značek zelené, ručně `zxml_nadrazi.xml`
