@@ -243,7 +243,9 @@ export function setupAppModeSwitch(): void {
       link.className = 'app-launcher-link';
       link.textContent = label;
       link.addEventListener('click', () => {
-        close();
+        // Fokus zpět na tlačítko spouštěče — otevřené okno (O aplikaci,
+        // Legenda, zpětná vazba) ho po zavření vrátí sem (ui/modalFocus.ts).
+        close(true);
         closeDrawer();
         action();
       });

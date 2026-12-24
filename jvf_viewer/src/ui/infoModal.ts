@@ -5,6 +5,7 @@ import { JVF_VERSIONS, UDM_VERSIONS, ZXML_VERSIONS, formatVersionLabel } from 'j
 import { buildChangelogHtml } from './changelog.js';
 import { APP_MODES, isAppModeEnabled, type AppMode } from '../state/appMode.js';
 import { joinCs } from '../util/text.js';
+import { openModalFocus } from './modalFocus.js';
 
 const VERSIONS_DISPLAY = JVF_VERSIONS.join(', ');
 const UDM_DISPLAY = UDM_VERSIONS.map(formatVersionLabel).join(', ');
@@ -670,10 +671,25 @@ ${when(DIALECTS, `
   ${buildChangelogHtml()}
 `;
 
+/** Zrušení zachycení fokusu otevřeného dialogu (`null` = zavřený). */
+let releaseFocus: (() => void) | null = null;
+
 /** Otevře dialog O aplikaci (odkaz „O aplikaci a historie verzí" ve spouštěči nástrojů). */
 export function openInfoModal(): void {
   const modal = document.getElementById('info-modal');
-  if (modal) modal.style.display = 'flex';
+  if (!modal || releaseFocus) return;
+  modal.style.display = 'flex';
+  const dialog = modal.querySelector<HTMLElement>('[role="dialog"]') ?? modal;
+  // Escape = zavření (jen tento dialog, ne panely pod ním).
+  releaseFocus = openModalFocus(dialog, { onEscape: closeInfoModal });
+}
+
+/** Zavře dialog O aplikaci a vrátí fokus tam, odkud byl otevřen. */
+export function closeInfoModal(): void {
+  const modal = document.getElementById('info-modal');
+  if (modal) modal.style.display = 'none';
+  releaseFocus?.();
+  releaseFocus = null;
 }
 
 export function setupInfoModal(): void {
@@ -688,19 +704,10 @@ export function setupInfoModal(): void {
 
   body.innerHTML = INFO_CONTENT_HTML;
 
-  const close = (): void => {
-    modal.style.display = 'none';
-  };
-
-  closeBtn.addEventListener('click', close);
+  closeBtn.addEventListener('click', closeInfoModal);
 
   // Klik mimo dialog = zavření.
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) close();
-  });
-
-  // Escape = zavření.
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.style.display !== 'none') close();
+    if (e.target === modal) closeInfoModal();
   });
 }

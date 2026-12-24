@@ -7,6 +7,14 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 
 ## [Unreleased]
 
+### Přidáno
+- **Okna ovladatelná klávesnicí** — O aplikaci, Legenda, potvrzovací
+  dialogy, protokol chyb a zpětná vazba po otevření převezmou fokus
+  (Legenda do hledání, dialog na hlavní tlačítko), tabulátor zůstává
+  v okně a po zavření se fokus vrátí na tlačítko, které okno otevřelo.
+  Escape zavře jen okno — Přehled prvků ani panel kontroly pod ním už
+  nezavře. Křížky oken mají přístupný název pro čtečky obrazovky.
+
 ### Změněno
 - **Rychlejší načtení aplikace** — katalogy objektů, číselníky a vzhled
   jednotlivých verzí datového modelu (JVF 1.5.x, ŽXML, UDM) se stahují, až

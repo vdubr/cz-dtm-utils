@@ -25,7 +25,7 @@ ovládání myší beze změny (R8).
     nedostupné prvky mimo rozsah R1–R9 jsou sepsané jako otevřené body
     (neřešit je zde).
 
-- [ ] **T2 — Pomocník pro modální okna a jeho nasazení** — README §A, §D, R6
+- [x] **T2 — Pomocník pro modální okna a jeho nasazení** — README §A, §D, R6
   - `src/ui/modalFocus.ts`; použít v `infoModal.ts`, `legendModal.ts`,
     `confirmModal.ts`, `errorProtocolModal.ts`, `feedbackModal.ts`;
     `aria-label="Zavřít"` na křížcích.

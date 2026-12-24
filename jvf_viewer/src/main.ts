@@ -27,7 +27,7 @@ import { initHighlightLayer, getHighlightCount, getHighlightedRef } from './map/
 import { setupMeasure, getMeasurePoints, onMeasureActiveChange } from './map/measure.js';
 import { setupParcelQuery } from './map/parcelQuery.js';
 import { getParcel3dRingCount } from './viewer3d/parcel3d.js';
-import { setupInfoModal } from './ui/infoModal.js';
+import { closeInfoModal, setupInfoModal } from './ui/infoModal.js';
 import { setupLegendModal } from './ui/legendModal.js';
 import { showErrorProtocol } from './ui/errorProtocolModal.js';
 import { setupM3Sliders } from './ui/m3Slider.js';
@@ -205,12 +205,12 @@ function addMeasurementActions(): void {
   };
   if (isMeasuring()) {
     box.append(mk('tune', 'Nastavení měření', 'Změnit volbu: Povolit / Pouze anonymně (anonymní ID)', () => {
-      document.getElementById('info-modal')!.style.display = 'none';
+      closeInfoModal();
       openConsentBar();
     }));
   }
   box.append(mk('rate_review', 'Zpětná vazba', 'Napsat zpětnou vazbu', () => {
-    document.getElementById('info-modal')!.style.display = 'none';
+    closeInfoModal();
     openFeedbackModal('about');
   }));
   body.prepend(box);

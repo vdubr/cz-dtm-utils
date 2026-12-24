@@ -9,6 +9,7 @@ import { isMeasuring, isMeasuringBlocked, sendFeedback, track, type AnalyticsEve
 import { markFeedbackSent } from '../state/feedbackSent.js';
 import { getAppMode } from '../state/appMode.js';
 import { getIs3dActive } from '../state/viewMode.js';
+import { openModalFocus } from './modalFocus.js';
 
 type Via = AnalyticsEvents['feedback_open']['via'];
 
@@ -138,17 +139,11 @@ function build(): HTMLDivElement {
     q<HTMLButtonElement>('done').focus();
   });
 
-  const close = (): void => {
-    el.style.display = 'none';
-  };
-  q('close').addEventListener('click', close);
-  q('cancel').addEventListener('click', close);
-  q('done').addEventListener('click', close);
+  q('close').addEventListener('click', closeFeedbackModal);
+  q('cancel').addEventListener('click', closeFeedbackModal);
+  q('done').addEventListener('click', closeFeedbackModal);
   el.addEventListener('click', (e) => {
-    if (e.target === el) close();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && el.style.display !== 'none') close();
+    if (e.target === el) closeFeedbackModal();
   });
 
   // Reset formuláře při každém otevření po odeslání.
@@ -170,11 +165,25 @@ function build(): HTMLDivElement {
   return el;
 }
 
+/** Zachycení fokusu otevřeného formuláře (`null` = zavřený). */
+let releaseFocus: (() => void) | null = null;
+
+function closeFeedbackModal(): void {
+  if (overlay) overlay.style.display = 'none';
+  releaseFocus?.();
+  releaseFocus = null;
+}
+
 /** Otevře formulář zpětné vazby (`via` = odkud, pro měření). */
 export function openFeedbackModal(via: Via): void {
   overlay ??= build();
   overlay.dispatchEvent(new Event('fb-open'));
   overlay.style.display = 'flex';
   track('feedback_open', { via });
-  overlay.querySelector<HTMLButtonElement>('.feedback-star[tabindex="0"]')?.focus();
+  // Fokus na hvězdičku s tabindex 0; tabulátor zůstává ve formuláři, Escape
+  // zavře jen formulář a fokus se vrátí na tlačítko, které ho otevřelo.
+  const dialog = overlay.querySelector<HTMLElement>('[role="dialog"]') ?? overlay;
+  const star = overlay.querySelector<HTMLButtonElement>('.feedback-star[tabindex="0"]');
+  if (releaseFocus) star?.focus();
+  else releaseFocus = openModalFocus(dialog, { initialFocus: star, onEscape: closeFeedbackModal });
 }

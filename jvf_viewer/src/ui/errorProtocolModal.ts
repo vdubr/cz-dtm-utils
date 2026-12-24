@@ -7,10 +7,14 @@
  * (`modal-overlay` / `modal-dialog` / `modal-body`), bez zásahu do index.html.
  */
 import type { ErrorProtocol, ProtokolKontrola } from 'jvf-parser';
+import { openModalFocus } from './modalFocus.js';
 
 let overlay: HTMLDivElement | null = null;
+let dialogEl: HTMLDivElement | null = null;
 let bodyEl: HTMLDivElement | null = null;
 let titleEl: HTMLHeadingElement | null = null;
+/** Zachycení fokusu otevřeného okna (`null` = zavřené). */
+let releaseFocus: (() => void) | null = null;
 
 function ensureModal(): void {
   if (overlay) return;
@@ -24,17 +28,22 @@ function ensureModal(): void {
   dialog.className = 'modal-dialog modal-dialog-lg';
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-labelledby', 'error-protocol-modal-title');
+  dialogEl = dialog;
 
   const header = document.createElement('div');
   header.className = 'modal-header';
 
   titleEl = document.createElement('h2');
+  titleEl.id = 'error-protocol-modal-title';
   titleEl.textContent = 'Protokol chyb';
 
   const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
   closeBtn.className = 'modal-close';
   closeBtn.title = 'Zavřít';
-  closeBtn.innerHTML = '<span class="material-symbols-outlined">close</span>';
+  closeBtn.setAttribute('aria-label', 'Zavřít');
+  closeBtn.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">close</span>';
   closeBtn.addEventListener('click', close);
 
   header.append(titleEl, closeBtn);
@@ -49,15 +58,14 @@ function ensureModal(): void {
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) close();
   });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay && overlay.style.display !== 'none') close();
-  });
 
   document.body.appendChild(overlay);
 }
 
 function close(): void {
   if (overlay) overlay.style.display = 'none';
+  releaseFocus?.();
+  releaseFocus = null;
 }
 
 function countErrors(kontroly: ProtokolKontrola[]): number {
@@ -135,4 +143,6 @@ export function showErrorProtocol(proto: ErrorProtocol, sourceLabel?: string): v
   bodyEl.appendChild(renderSekce('ZPS', proto.zps));
 
   overlay.style.display = 'flex';
+  // Fokus do okna (křížek); Escape zavře jen toto okno.
+  if (dialogEl) releaseFocus ??= openModalFocus(dialogEl, { onEscape: close });
 }

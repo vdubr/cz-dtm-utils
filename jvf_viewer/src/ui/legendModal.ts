@@ -10,6 +10,7 @@ import type { ObjektovyTyp } from 'jvf-dtm-types';
 import { getActiveVersion, onActiveVersionChange } from '../state/activeVersion.js';
 import { ensureVersionData, isVersionDataLoaded } from '../state/versionData.js';
 import { showConfirm } from './confirmModal.js';
+import { openModalFocus } from './modalFocus.js';
 import { escapeHtml } from '../util/text.js';
 import { LAYER_COLORS } from '../map/jvfLayers.js';
 import {
@@ -377,6 +378,14 @@ export function setupLegendModal(): void {
     }
   };
 
+  /** Zachycení fokusu otevřené Legendy (`null` = zavřená). */
+  let releaseFocus: (() => void) | null = null;
+  const close = (): void => {
+    modal.style.display = 'none';
+    releaseFocus?.();
+    releaseFocus = null;
+  };
+
   const open = async (): Promise<void> => {
     if (!(await ensureActiveVersionData())) return;
     if (!rendered) {
@@ -390,6 +399,11 @@ export function setupLegendModal(): void {
     if (dl) dl.hidden = !dialect;
     modal.style.display = 'flex';
     if (nav) syncActivePart(nav, body);
+    // Fokus do hledání; Escape zavře jen Legendu (ne panely pod ní).
+    releaseFocus ??= openModalFocus(modal.querySelector<HTMLElement>('[role="dialog"]') ?? modal, {
+      initialFocus: search,
+      onEscape: close,
+    });
   };
 
   dl?.addEventListener('click', () => {
@@ -406,19 +420,11 @@ export function setupLegendModal(): void {
     })();
   });
 
-  const close = (): void => {
-    modal.style.display = 'none';
-  };
-
   btn.addEventListener('click', () => void open());
   closeBtn.addEventListener('click', close);
 
   modal.addEventListener('click', (e) => {
     if (e.target === modal) close();
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.style.display !== 'none') close();
   });
 
   // Inkrementální filtrování (debounce by tu bylo overkill — 358 položek).
