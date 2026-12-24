@@ -62,7 +62,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     chyb, které by ve vieweru přineslo zapnutí `noUncheckedIndexedAccess`
     a `exactOptionalPropertyTypes` (jen číslo, bez oprav).
 
-- [ ] **T6 — `scripts/requirements.txt` a popis generátorů** — README §F, R8
+- [x] **T6 — `scripts/requirements.txt` a popis generátorů** — README §F, R8
   - Připnuté verze `ezdxf`, `pymupdf`, `svgelements`; `scripts/README.md`
     (skript → výstup → vstup → příkaz).
   - **Závislosti:** žádné.

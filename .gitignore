@@ -23,6 +23,7 @@ dist/
 # Python
 __pycache__/
 *.pyc
+.venv/
 
 # Pracovní kopie canvasu návrhu (claude.ai Design)
 .design-canvas/
