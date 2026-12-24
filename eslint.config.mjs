@@ -5,7 +5,9 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 // ── Směr závislostí ve vieweru (jvf_viewer/src) ─────────────────────────────
-// Vrstvy zdola nahoru: util → state → style → map / viewer3d → view → ui → main.ts.
+// Vrstvy zdola nahoru: util → state → style → map / viewer3d → view → ui → app → main.ts.
+// `app/` propojuje aplikaci (přestavba po změně projektů, výběr v mapě,
+// tlačítka v hlavičce) — smí vše kromě main.ts; importuje ho jen main.ts.
 // `style/` je vzhled prvku nezávislý na vykreslování (sdílí ho 2D i 3D) —
 // smí jen state/ a util/. `view/` propisuje stav do obou zobrazení
 // (synchronizace, zvýraznění) — smí map/ i viewer3d/, nesmí ui/; ui/ a main.ts ho smí.
@@ -39,6 +41,8 @@ const MSG_UTIL = 'util/ je nejspodnější vrstva — neimportuje nic z aplikace
 const MSG_STYLE = 'style/ je vzhled nezávislý na vykreslování — smí importovat jen state/, util/ a jvf-*; 2D patří do map/, 3D do viewer3d/.';
 const MSG_UP = 'map/ a viewer3d/ neimportují z ui/ ani view/ — stav patří do state/, ovládání do ui/, propisování do obou zobrazení do view/.';
 const MSG_VIEW = 'view/ je pod ui/ — neimportuje z ui/; ovládání patří do ui/, stav do state/.';
+const MSG_APP = 'app/ je propojení aplikace nad ui/ — importuje ho jen main.ts.';
+const DENY_APP = denyDirs(['app'], MSG_APP);
 const MSG_MAP_3D = 'Nová vazba map → viewer3d není povolená (R8); sdílenou logiku dát do neutrálního modulu.';
 const MSG_3D_MAP = 'Nová vazba viewer3d → map není povolená (R8); sdílený vzhled / matematiku dát do neutrálního modulu.';
 
@@ -61,38 +65,42 @@ const VIEWER3D_TO_MAP = {
 const layerRules = [
   {
     files: [`${VIEWER}/util/**`],
-    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d', 'style', 'state'], MSG_UTIL), DENY_MAIN),
+    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d', 'style', 'state'], MSG_UTIL), DENY_MAIN, DENY_APP),
   },
   {
     files: [`${VIEWER}/state/**`],
-    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d', 'style'], MSG_STATE), DENY_MAIN),
+    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d', 'style'], MSG_STATE), DENY_MAIN, DENY_APP),
   },
   {
     files: [`${VIEWER}/style/**`],
-    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d'], MSG_STYLE), DENY_MAIN),
+    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d'], MSG_STYLE), DENY_MAIN, DENY_APP),
   },
   {
     files: [`${VIEWER}/map/**`],
-    rules: restrict(denyDirs(['ui', 'view'], MSG_UP), DENY_MAIN, denyDirExcept('viewer3d', [], MSG_MAP_3D)),
+    rules: restrict(denyDirs(['ui', 'view'], MSG_UP), DENY_MAIN, DENY_APP, denyDirExcept('viewer3d', [], MSG_MAP_3D)),
   },
   ...Object.entries(MAP_TO_3D).map(([file, allowed]) => ({
     files: [`${VIEWER}/${file}`],
-    rules: restrict(denyDirs(['ui', 'view'], MSG_UP), DENY_MAIN, denyDirExcept('viewer3d', allowed, MSG_MAP_3D)),
+    rules: restrict(denyDirs(['ui', 'view'], MSG_UP), DENY_MAIN, DENY_APP, denyDirExcept('viewer3d', allowed, MSG_MAP_3D)),
   })),
   {
     files: [`${VIEWER}/viewer3d/**`],
-    rules: restrict(denyDirs(['ui', 'view'], MSG_UP), DENY_MAIN, denyDirExcept('map', [], MSG_3D_MAP)),
+    rules: restrict(denyDirs(['ui', 'view'], MSG_UP), DENY_MAIN, DENY_APP, denyDirExcept('map', [], MSG_3D_MAP)),
   },
   ...Object.entries(VIEWER3D_TO_MAP).map(([file, allowed]) => ({
     files: [`${VIEWER}/${file}`],
-    rules: restrict(denyDirs(['ui', 'view'], MSG_UP), DENY_MAIN, denyDirExcept('map', allowed, MSG_3D_MAP)),
+    rules: restrict(denyDirs(['ui', 'view'], MSG_UP), DENY_MAIN, DENY_APP, denyDirExcept('map', allowed, MSG_3D_MAP)),
   })),
   {
     files: [`${VIEWER}/view/**`],
-    rules: restrict(denyDirs(['ui'], MSG_VIEW), DENY_MAIN),
+    rules: restrict(denyDirs(['ui'], MSG_VIEW), DENY_MAIN, DENY_APP),
   },
   {
     files: [`${VIEWER}/ui/**`],
+    rules: restrict(DENY_MAIN, DENY_APP),
+  },
+  {
+    files: [`${VIEWER}/app/**`],
     rules: restrict(DENY_MAIN),
   },
   {

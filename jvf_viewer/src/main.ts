@@ -5,9 +5,8 @@ import { initAnalytics, isMeasuring, track, trackViewMode } from './analytics.js
 import { openConsentBar, setupConsentBar } from './ui/consentBar.js';
 import { openFeedbackModal } from './ui/feedbackModal.js';
 import { hasSentFeedback } from './state/feedbackSent.js';
-import { type JvfDtm, type ObjektovyTyp } from 'jvf-parser';
+import { type JvfDtm } from 'jvf-parser';
 import { runAllChecks } from 'jvf-topology';
-import { markDialectObjekty } from './style/dialectStyle.js';
 import { appModeDef, getAppMode, onAppModeChange } from './state/appMode.js';
 import { getActiveVersion, onActiveVersionChange, setActiveVersion } from './state/activeVersion.js';
 import { prefetchVersionData } from './state/versionData.js';
@@ -20,19 +19,13 @@ import { setupOverlayLayers } from './map/overlayLayers.js';
 import { setupOverlayPanel, setOverlayLoading } from './ui/overlayPanel.js';
 import { getOverlayStates } from './state/overlays.js';
 import {
-  buildJvfLayers,
-  addJvfLayersToMap,
   isJvfHaloLayer,
-  removeJvfLayersFromMap,
   displayedJvfFeatures,
-  type JvfVectorLayer,
 } from './map/jvfLayers.js';
 import { setupFileUpload, type AddMode } from './ui/fileUpload.js';
 import { openExportCadDialog } from './ui/exportCad.js';
 import { setupDragAndDrop } from './ui/dragDrop.js';
-import { renderLayerPanel } from './ui/layerPanel.js';
-import { renderProjectsPanel } from './ui/projectsPanel.js';
-import { setup3dToggle, reloadThreeSceneData } from './ui/toggle3d.js';
+import { setup3dToggle } from './ui/toggle3d.js';
 import { getIs3dActive, onViewModeChange } from './state/viewMode.js';
 import { initErrorPanel, showErrors, hideErrors, isPanelVisible } from './ui/errorPanel.js';
 import {
@@ -43,14 +36,13 @@ import {
   selectFeatureInPanel,
   restoreActiveHighlight,
 } from './ui/featuresPanel.js';
-import { setupHoverStatus, setHoverStatusEnabled, showHoverFeatures } from './ui/hoverStatus.js';
+import { setupHoverStatus, showHoverFeatures } from './ui/hoverStatus.js';
 import { openPickCard, closePickCard, type PickCardItem } from './ui/pickCard.js';
 import { dtmIdOf, featureRefKey, findZaznamByRef, type FeatureRef } from './state/zaznamId.js';
 import { initHighlightLayer, getHighlightCount, getHighlightedRef } from './map/highlight.js';
 import {
   setupMeasure,
   isMeasureActive,
-  refreshMeasureSnap,
   getMeasurePoints,
   onMeasureActiveChange,
 } from './map/measure.js';
@@ -61,24 +53,16 @@ import { setupInfoModal } from './ui/infoModal.js';
 import { setupLegendModal } from './ui/legendModal.js';
 import { showErrorProtocol } from './ui/errorProtocolModal.js';
 import { setupM3Sliders } from './ui/m3Slider.js';
-import {
-  setupChangesetToggle,
-  updateChangesetToggleVisibility,
-} from './ui/changesetToggle.js';
-import { resetFeatureFilter, setLevelVisible } from './state/featureFilter.js';
+import { setupChangesetToggle } from './ui/changesetToggle.js';
+import { setLevelVisible } from './state/featureFilter.js';
 import type { RecordTags } from './state/recordVisibility.js';
-import { resetLayerVisibility } from './state/layerVisibility.js';
 import { initViewSync } from './view/viewSync.js';
-import { clearAllHighlights, highlightRef, zoomToExtentInView } from './view/highlight.js';
+import { highlightRef } from './view/highlight.js';
 import {
-  addProject,
   clearProjects,
   getProjectCount,
   getProjects,
   isMultiProject,
-  MAX_PROJECTS,
-  removeProject,
-  restoreProjects,
 } from './state/projects.js';
 import {
   pickFeatureFromClient,
@@ -95,40 +79,16 @@ import {
   requestThreeContextRestore,
   getVisibleRecords3d,
 } from './viewer3d/threeScene.js';
-import { isEmpty, extend, type Extent } from 'ol/extent.js';
-import { createEmpty } from 'ol/extent.js';
 import type { Pixel } from 'ol/pixel.js';
-import { projectExtents } from './state/projectExtents.js';  // extenty projektů (zoom, měření)
-import { startMeasure, timed } from './util/perf.js';
-
-// Current state — odvozený stav z kolekce projektů (state/projects.ts).
-// Zdrojem pravdy je kolekce projektů; tyto proměnné se přepočítávají
-// v `rebuildAll()` po každé změně (přidání / odebrání projektu).
-let currentJvfLayers: JvfVectorLayer[] = [];
-let currentObjekty: ObjektovyTyp[] = [];
-/** Jen vývojový server (e2e): příští `rebuildAll` jednou vyhodí výjimku. */
-let failNextRebuildForTest = false;
-
-/**
- * Postavené 2D vrstvy projektu — `rebuildAll` staví znovu jen vrstvy
- * projektů, které ještě nemá (přidání třetího projektu nepřestaví první
- * dva). Klíče záznamů a vrstev ve vrstvách nesou prefix projektu jen při
- * více projektech (`isMultiProject`), proto vrstvy platí jen pro stejný
- * stav `multi` — přechod 1 ↔ 2 projekty přestaví všechny.
- */
-interface BuiltProjectLayers {
-  layers: JvfVectorLayer[];
-  extent: Extent;
-  multi: boolean;
-}
-const builtProjectLayers = new Map<string, BuiltProjectLayers>();
-
-/** Přiblíží pohled (2D i 3D podle aktivního zobrazení) na extent projektu. */
-function zoomToProjectExtent(projectId: string): void {
-  const extent = projectExtents.get(projectId);
-  if (!extent || isEmpty(extent)) return;
-  zoomToExtentInView(extent, { maxZoom: 18 });
-}
+import { timed } from './util/perf.js';
+import {
+  failNextRebuildOnce,
+  getCurrentJvfLayers,
+  getCurrentObjekty,
+  onJvfLoaded,
+  rebuildAll,
+  setupProjectsController,
+} from './app/projectsController.js';
 
 // Build info
 const buildInfoEl = document.getElementById('build-info');
@@ -155,7 +115,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_PERF === '1') {
         .getEntriesByType('measure')
         .filter((m) => m.name.startsWith('jvf:'))
         .map((m) => ({ name: m.name, start: m.startTime, duration: m.duration })),
-    getJvfLayers: () => currentJvfLayers,
+    getJvfLayers: () => getCurrentJvfLayers(),
     pick3d: (x: number, y: number) => pickFeatureFromClient(x, y),
     measurePoints: () => getMeasurePoints(),
     parcel3dRings: () => getParcel3dRingCount(),
@@ -175,7 +135,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_PERF === '1') {
     restoreContext3d: () => requestThreeContextRestore(),
     isContextLost3d: () => isThreeContextLost(),
     // Příští přestavba vieweru (`rebuildAll`) jednou selže — test chyby zobrazení.
-    failNextRebuild: () => { failNextRebuildForTest = true; },
+    failNextRebuild: () => { failNextRebuildOnce(); },
     // Hodnoty atributu `attr` u záznamů viditelných ve 3D (kontrola filtrů).
     visibleRecords3d: (attr: string) => {
       const m = getVisibleRecords3d();
@@ -199,15 +159,17 @@ if (import.meta.env.DEV || import.meta.env.VITE_PERF === '1') {
     },
   };
 }
+// Projekty → zobrazení: přestavba vieweru po změně projektů (app/projectsController.ts).
+setupProjectsController({ olMap, updateHeaderButtons });
 initHighlightLayer(olMap);
 // Stav → zobrazení: viditelnost vrstev, filtr prvků a typy změn se odsud
 // propisují do 2D mapy, 3D scény a přichytávání měření; po přepnutí 2D ↔ 3D
 // se obnoví zvýraznění výběru (view/viewSync.ts, state/selection.ts).
-initViewSync({ olMap, getLayers: () => currentJvfLayers });
+initViewSync({ olMap, getLayers: () => getCurrentJvfLayers() });
 initErrorPanel({
   onHide: () => btnValidate.classList.remove('active'),
 });
-initFeaturesPanel(() => currentJvfLayers, {
+initFeaturesPanel(() => getCurrentJvfLayers(), {
   onHide: () => btnFeatures.classList.remove('active'),
 });
 
@@ -216,8 +178,8 @@ initFeaturesPanel(() => currentJvfLayers, {
 // + changeset přepínače) — po každé změně těchto stavů je obnoví viewSync.
 setupMeasure(
   olMap,
-  () => displayedJvfFeatures(currentJvfLayers),
-  (elementName) => currentObjekty.find((ot) => ot.elementName === elementName)?.nazev || undefined,
+  () => displayedJvfFeatures(getCurrentJvfLayers()),
+  (elementName) => getCurrentObjekty().find((ot) => ot.elementName === elementName)?.nazev || undefined,
 );
 // Dotaz na vlastníka parcely (tlačítko jen se zapnutým katastrem).
 setupParcelQuery(olMap);
@@ -246,7 +208,7 @@ for (const overlay of getOverlayStates()) {
 }
 
 // Setup 3D toggle — getObjekty returns current loaded data (union všech projektů)
-setup3dToggle(olMap, () => currentObjekty);
+setup3dToggle(olMap, () => getCurrentObjekty());
 
 // Setup info modal (footer)
 setupInfoModal();
@@ -374,7 +336,7 @@ btnFeatures.addEventListener('click', () => {
     if (getProjectCount() === 0) return;
     // Mutual exclusion — pokud je otevřený error panel, zavři ho.
     if (isPanelVisible()) hideErrors();
-    showFeatures(currentObjekty);
+    showFeatures(getCurrentObjekty());
     btnFeatures.classList.add('active');
     track('features_panel', { via: 'button' });
   }
@@ -408,6 +370,22 @@ btnExportCad.addEventListener('click', () => {
   void openExportCadDialog(getProjects());
 });
 
+/** Tlačítka v hlavičce podle toho, jestli jsou načtená data (volá přestavba vieweru). */
+function updateHeaderButtons(hasData: boolean): void {
+  btnValidate.disabled = !hasData;
+  btnValidate.title = hasData
+    ? 'Spustit topologickou validaci dat a zobrazit panel s nálezy'
+    : 'Nejprve nahrajte JVF soubor';
+  btnFeatures.disabled = !hasData;
+  btnFeatures.title = hasData
+    ? 'Zobrazit přehled všech načtených objektů (klik na řádek = zoom + atributy)'
+    : 'Nejprve nahrajte JVF soubor';
+  btnExportCad.disabled = !hasData;
+  btnExportCad.title = hasData
+    ? `Exportovat projekt do AutoCADu (DXF) ve vzhledu ${appModeDef(getAppMode()).label} — hladiny, symboly, texty, atributy`
+    : 'Nejprve nahrajte JVF soubor';
+}
+
 // Setup file upload — každý vybraný soubor se přidá jako nový projekt.
 // Soubor s protokolem chyb (ServisJVFDTM) se místo mapy zobrazí jako report.
 setupFileUpload(
@@ -422,174 +400,13 @@ setupDragAndDrop(
   (proto, fileName) => showErrorProtocol(proto, fileName),
 );
 
-/**
- * Přepočítá odvozený stav vieweru z aktuální kolekce projektů — jediné
- * místo, kde se z projektů staví 2D vrstvy, union extent, panely a 3D
- * scéna. Volá se po každém přidání / odebrání projektu (i posledního —
- * prázdná kolekce vrací viewer do prázdného stavu).
- *
- * @param opts.fitView Po rebuildů přiblížit pohled na union extent
- *                     všech projektů (používá se po přidání projektu).
- */
-function rebuildAll(opts: { fitView?: boolean } = {}): void {
-  timed('rebuild', () => rebuildViewer(opts));
-}
-
-/** Tělo `rebuildAll` (ta ho jen měří značkou `jvf:rebuild`). */
-function rebuildViewer(opts: { fitView?: boolean }): void {
-  // 1. Odklidit předchozí stav — vrstvy, highlighty, per-data přepínače.
-  removeJvfLayersFromMap(olMap, currentJvfLayers);
-  clearAllHighlights();
-  // Viditelnost vrstev (panel vrstev / oko v Přehledu prvků) — nová data
-  // začínají se všemi vrstvami viditelnými.
-  resetLayerVisibility();
-  // Filtr prvků (úrovně + projekty) — filtr z předchozích dat nemá
-  // ovlivňovat nová data.
-  resetFeatureFilter();
-
-  // 2. Vrstvy per projekt (postavené dřív se jen vrátí do mapy — viz
-  // `builtProjectLayers`); extent = union přes všechny projekty.
-  const projects = getProjects();
-  const allLayers: JvfVectorLayer[] = [];
-  const totalExtent = createEmpty();
-  const allObjekty: ObjektovyTyp[] = [];
-  projectExtents.clear();
-  // Vrstvy odebraných projektů a vrstvy s klíči pro jiný počet projektů zahodit.
-  const multi = isMultiProject();
-  for (const [id, built] of builtProjectLayers) {
-    if (built.multi !== multi || !projects.some((p) => p.id === id)) builtProjectLayers.delete(id);
-  }
-  timed('layers2d', () => {
-    for (const project of projects) {
-      // Soubor dialektu (UDM, ŽXML) → objekty kreslit symbologií dialektu
-      // (2D, 3D, panely) podle verze projektu.
-      markDialectObjekty(project.dtm.objekty, project.dtm.verze);
-      let built = builtProjectLayers.get(project.id);
-      if (!built) {
-        built = { ...buildJvfLayers(project.dtm.objekty), multi };
-        builtProjectLayers.set(project.id, built);
-      }
-      const { layers, extent } = built;
-      allLayers.push(...layers);
-      if (!isEmpty(extent)) {
-        extend(totalExtent, extent);
-        projectExtents.set(project.id, extent);
-      }
-      allObjekty.push(...project.dtm.objekty);
-    }
-  });
-
-  currentJvfLayers = allLayers;
-  currentObjekty = allObjekty;
-  // Prvky pod kurzorem: karta patří ke starým datům, řádek jen s daty.
-  closePickCard();
-  setHoverStatusEnabled(allObjekty.length > 0);
-
-  addJvfLayersToMap(olMap, allLayers);
-  // První vykreslení nových vrstev (měření, značka `jvf:render2d`): první
-  // snímek mapy s nimi. Ne `rendercomplete` — ta čeká i na dlaždice podkladu
-  // a obrázky značek (síť) a při trvalém načítání nepřijde vůbec.
-  if (allLayers.length > 0) olMap.once('postrender', startMeasure('render2d'));
-  refreshMeasureSnap(); // nové vrstvy → nové zdroje přichytávání
-  if (import.meta.env.DEV && failNextRebuildForTest) {
-    failNextRebuildForTest = false;
-    throw new Error('Vynucená chyba přestavby (test)');
-  }
-
-  // 3. UI panely.
-  renderProjectsPanel({
-    onRemove: (projectId) => {
-      removeProject(projectId);
-      rebuildAll();
-    },
-    onZoom: (projectId) => {
-      zoomToProjectExtent(projectId);
-    },
-  });
-  renderLayerPanel(allLayers);
-
-  // Changeset sekce: sjednocení typů zápisu (i/u/d) přes všechny projekty.
-  updateChangesetToggleVisibility(projects.map((p) => p.dtm));
-
-  // 4. Tlačítka v hlavičce.
-  const hasData = projects.length > 0;
-  btnValidate.disabled = !hasData;
-  btnValidate.title = hasData
-    ? 'Spustit topologickou validaci dat a zobrazit panel s nálezy'
-    : 'Nejprve nahrajte JVF soubor';
-  btnFeatures.disabled = !hasData;
-  btnFeatures.title = hasData
-    ? 'Zobrazit přehled všech načtených objektů (klik na řádek = zoom + atributy)'
-    : 'Nejprve nahrajte JVF soubor';
-  btnExportCad.disabled = !hasData;
-  btnExportCad.title = hasData
-    ? `Exportovat projekt do AutoCADu (DXF) ve vzhledu ${appModeDef(getAppMode()).label} — hladiny, symboly, texty, atributy`
-    : 'Nejprve nahrajte JVF soubor';
-
-  // 5. Otevřené panely: validace se musí spustit znovu nad novými daty →
-  // zavřít; Přehled prvků překreslit (nebo zavřít, když nezbyla data).
-  if (isPanelVisible()) hideErrors();
-  if (isFeaturesPanelVisible()) {
-    if (hasData) showFeatures(currentObjekty);
-    else hideFeatures();
-  }
-
-  // 6. 3D scéna — rebuild s union dat (terén se stáhne pro union bbox).
-  if (getIs3dActive()) {
-    reloadThreeSceneData(allObjekty);
-  }
-
-  // 7. Volitelně přiblížit na union extent všech projektů.
-  if (opts.fitView && !isEmpty(totalExtent)) {
-    olMap.getView().fit(totalExtent, {
-      padding: [40, 40, 40, 40],
-      maxZoom: 18,
-      duration: 600,
-    });
-  }
-}
-
-/**
- * Zpracování naparsovaného JVF souboru — přidá ho jako nový projekt
- * ke stávajícím (do limitu `MAX_PROJECTS`), u `replace` místo nich, a
- * přestaví viewer. Smazání a přidání patří k sobě: když přestavba spadne,
- * vrátí se původní projekty (R4/R5), viewer se z nich přestaví a výjimka
- * jde dál volajícímu (hláška „chyba zobrazení" ve `fileUpload.ts`).
- */
-function onJvfLoaded(data: JvfDtm, fileName: string, mode: AddMode): void {
-  const snapshot = [...getProjects()];
-  if (mode === 'replace') clearProjects();
-  const project = addProject(fileName, data);
-  if (!project) {
-    alert(
-      `Je načteno maximum ${MAX_PROJECTS} projektů. ` +
-      `Pro přidání souboru „${fileName}" nejprve některý projekt odeberte ` +
-      `(sekce Projekty v levém panelu).`
-    );
-    return;
-  }
-  try {
-    rebuildAll({ fitView: true });
-  } catch (err) {
-    // Bez nového projektu (u „Přidat" = jeho odebrání, u „Nahradit" = návrat
-    // smazaných). Selže-li i obnova, jen zalogovat — hláška bude jedna.
-    restoreProjects(snapshot);
-    try {
-      rebuildAll();
-    } catch (err2) {
-      console.error('Obnova vieweru po chybě zobrazení selhala:', err2);
-    }
-    throw err;
-  }
-}
-
 // ── Map → panel: klik na prvek v mapě (2D / 3D) vybere prvek v „Přehledu prvků" ──
 // Je-li panel zavřený, klik na prvek ho automaticky otevře (sjednocená otevírací
 // logika s tlačítkem btn-features — DRY, R1).
 function ensureFeaturesPanelOpen(): void {
   if (isFeaturesPanelVisible()) return;
   if (isPanelVisible()) hideErrors(); // mutual exclusion s error panelem
-  showFeatures(currentObjekty);
+  showFeatures(getCurrentObjekty());
   btnFeatures.classList.add('active');
   track('features_panel', { via: 'map_click' });
 }
@@ -602,7 +419,7 @@ const PICK_LIMIT = 50;
 
 /** Český název typu objektu (z načtených dat), jinak elementName. */
 function typeNameOf(elementName: string): string {
-  return currentObjekty.find((ot) => ot.elementName === elementName)?.nazev || elementName;
+  return getCurrentObjekty().find((ot) => ot.elementName === elementName)?.nazev || elementName;
 }
 
 // 2D: všechny klikatelné prvky (s jvfElementName + jvfObjectId) pod pixelem,
@@ -634,9 +451,9 @@ function findFeaturesAt(pixel: Pixel): PickedRef[] {
 /** Položky výběrové karty: název typu, DTM ID a popis záznamu. */
 function toPickItems(refs: readonly PickedRef[]): PickCardItem[] {
   return refs.map(({ elementName, objectId }) => {
-    const found = findZaznamByRef(currentObjekty, elementName, objectId);
+    const found = findZaznamByRef(getCurrentObjekty(), elementName, objectId);
     // Bez nalezeného záznamu aspoň typ (první se shodným elementName) pro název.
-    const ot = found?.ot ?? currentObjekty.find((o) => o.elementName === elementName);
+    const ot = found?.ot ?? getCurrentObjekty().find((o) => o.elementName === elementName);
     const zaznam = found?.zaznam;
     return {
       elementName,

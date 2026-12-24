@@ -97,7 +97,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
     z mapy (odscrollování a rozbalení atributů), oko u kategorie fungují;
     `featuresPanel.ts` má pod 350 řádků.
 
-- [ ] **T12 — `app/projectsController.ts`** — R6
+- [x] **T12 — `app/projectsController.ts`** — R6
   - `rebuildAll`, `onJvfLoaded`, `zoomToProjectExtent`, odvozený stav.
   - **Závislosti:** T0.
   - **Akceptace:** společná; načtení souboru, přidání a nahrazení projektu,

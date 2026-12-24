@@ -278,7 +278,9 @@ three.js scénu, testuje e2e (`npm run test:e2e -w jvf-viewer`).
 nezávislý na vykreslování — `ResolvedStyle`, vzhled dialektu; smí jen
 `state/`, `util/`) → `map/`, `viewer3d/` → `view/`
 (propisuje stav do obou zobrazení; smí `map/` i `viewer3d/`, nesmí `ui/`)
-→ `ui/` → `main.ts` (nikdo ho neimportuje). `analytics.ts` a `feedbackSurvey.ts` jsou
+→ `ui/` → `app/` (propojení aplikace: přestavba po změně projektů, výběr
+v mapě, tlačítka v hlavičce; importuje ho jen `main.ts`) → `main.ts` (nikdo
+ho neimportuje). `analytics.ts` a `feedbackSurvey.ts` jsou
 průřezové — smí je importovat kdokoli, samy importují jen `state/`. Sdílený
 stav (2D / 3D `state/viewMode`, motiv `state/theme`, katalog překryvů
 `state/overlayCatalog`) patří do `state/`, ne do UI modulů; „nové zobrazení
