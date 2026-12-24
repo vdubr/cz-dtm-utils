@@ -91,7 +91,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
     a výšek) a čipy filtrů se chovají stejně; nové moduly nečtou stránku
     při importu (R8).
 
-- [ ] **T11 — `ui/featureList.ts`** — R6, R8
+- [x] **T11 — `ui/featureList.ts`** — R6, R8
   - **Závislosti:** T10.
   - **Akceptace:** společná; rozbalování skupin, hledání, výběr řádku, výběr
     z mapy (odscrollování a rozbalení atributů), oko u kategorie fungují;
