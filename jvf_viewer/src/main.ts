@@ -24,7 +24,6 @@ import {
   isJvfHaloLayer,
   removeJvfLayersFromMap,
   displayedJvfFeatures,
-  findFeature,
   type JvfVectorLayer,
 } from './map/jvfLayers.js';
 import { setupFileUpload, type AddMode } from './ui/fileUpload.js';
@@ -46,7 +45,7 @@ import {
 import { setupHoverStatus, setHoverStatusEnabled, showHoverFeatures } from './ui/hoverStatus.js';
 import { openPickCard, closePickCard, type PickCardItem } from './ui/pickCard.js';
 import { dtmIdOf, featureRefKey, findZaznamByRef, type FeatureRef } from './state/zaznamId.js';
-import { initHighlightLayer, highlightFeature, clearHighlight, getHighlightCount } from './map/highlight.js';
+import { initHighlightLayer, getHighlightCount, getHighlightedRef } from './map/highlight.js';
 import {
   setupMeasure,
   isMeasureActive,
@@ -69,6 +68,7 @@ import { resetFeatureFilter, setLevelVisible } from './state/featureFilter.js';
 import type { RecordTags } from './state/recordVisibility.js';
 import { resetLayerVisibility } from './state/layerVisibility.js';
 import { initViewSync } from './view/viewSync.js';
+import { clearAllHighlights, highlightRef, zoomToExtentInView } from './view/highlight.js';
 import {
   addProject,
   clearProjects,
@@ -80,16 +80,14 @@ import {
   restoreProjects,
 } from './state/projects.js';
 import {
-  clearThreeHighlight,
-  highlightThreeFeature,
   pickFeatureFromClient,
   pickFeaturesFromClient,
-  zoomToThreeExtent,
   sjtskToScene,
   projectSceneToClient,
   getLineSymbol3dCount,
   getScene3dStats,
   getThreeHighlightCount,
+  getThreeHighlightedRef,
   getVisibleTerrainCount,
   loseThreeContextForTest,
   isThreeContextLost,
@@ -113,15 +111,7 @@ let failNextRebuildForTest = false;
 function zoomToProjectExtent(projectId: string): void {
   const extent = projectExtents.get(projectId);
   if (!extent || isEmpty(extent)) return;
-  if (getIs3dActive()) {
-    zoomToThreeExtent(extent[0]!, extent[1]!, extent[2]!, extent[3]!);
-  } else {
-    olMap.getView().fit(extent, {
-      padding: [40, 40, 40, 40],
-      maxZoom: 18,
-      duration: 600,
-    });
-  }
+  zoomToExtentInView(extent, { maxZoom: 18 });
 }
 
 // Build info
@@ -151,6 +141,11 @@ if (import.meta.env.DEV) {
     // Počet zvýrazněných prvků (výběr chyby / prvku) ve 2D a ve 3D.
     highlight2d: () => getHighlightCount(),
     highlight3d: () => getThreeHighlightCount(),
+    // Který záznam je zvýrazněný (`{ elementName, objectId }` / null) ve 2D a ve 3D.
+    highlightedRef2d: () => getHighlightedRef(),
+    highlightedRef3d: () => getThreeHighlightedRef(),
+    // Prvky pod bodem 3D plátna (jako klik do 3D, bez výběru).
+    pick3dAll: (x: number, y: number) => pickFeaturesFromClient(x, y, PICK_LIMIT),
     getVisibleTerrainCount: () => getVisibleTerrainCount(),
     // Ztráta / obnova WebGL kontextu 3D scény (WEBGL_lose_context).
     loseContext3d: () => loseThreeContextForTest(),
@@ -183,14 +178,13 @@ if (import.meta.env.DEV) {
 }
 initHighlightLayer(olMap);
 // Stav → zobrazení: viditelnost vrstev, filtr prvků a typy změn se odsud
-// propisují do 2D mapy, 3D scény a přichytávání měření (view/viewSync.ts).
-initViewSync({ getLayers: () => currentJvfLayers });
-// Pořadí init určuje pořadí obnovení výběru po přepnutí 2D ↔ 3D
-// (`onViewModeApplied`): nejdřív chyby, pak prvky.
-initErrorPanel(olMap, () => currentJvfLayers, {
+// propisují do 2D mapy, 3D scény a přichytávání měření; po přepnutí 2D ↔ 3D
+// se obnoví zvýraznění výběru (view/viewSync.ts, state/selection.ts).
+initViewSync({ olMap, getLayers: () => currentJvfLayers });
+initErrorPanel({
   onHide: () => btnValidate.classList.remove('active'),
 });
-initFeaturesPanel(olMap, () => currentJvfLayers, {
+initFeaturesPanel(() => currentJvfLayers, {
   onHide: () => btnFeatures.classList.remove('active'),
 });
 
@@ -411,8 +405,7 @@ setupDragAndDrop(
 function rebuildAll(opts: { fitView?: boolean } = {}): void {
   // 1. Odklidit předchozí stav — vrstvy, highlighty, per-data přepínače.
   removeJvfLayersFromMap(olMap, currentJvfLayers);
-  clearHighlight();
-  clearThreeHighlight();
+  clearAllHighlights();
   // Viditelnost vrstev (panel vrstev / oko v Přehledu prvků) — nová data
   // začínají se všemi vrstvami viditelnými.
   resetLayerVisibility();
@@ -610,12 +603,10 @@ function selectPickedFeature(view: '2d' | '3d', { elementName, objectId }: Picke
   // Jen typ objektu z katalogu — ne ID ani atributy prvku.
   track('map_feature_click', { view, type: elementName });
   ensureFeaturesPanelOpen(); // otevřít panel, pokud byl zavřený (R2/R3)
-  // Highlight v mapě (bez zoomu — uživatel už klikl, neztrácet kontext)
-  if (view === '3d') highlightThreeFeature(elementName, objectId);
-  else {
-    const feature = findFeature(currentJvfLayers, elementName, objectId);
-    if (feature) highlightFeature(feature);
-  }
+  // Highlight v mapě (bez zoomu — uživatel už klikl, neztrácet kontext).
+  // Klik přichází jen z aktivního zobrazení (`view`), view/highlight se
+  // řídí state/viewMode — totéž.
+  highlightRef({ elementName, objectId }, { zoom: false });
   selectFeatureInPanel(elementName, objectId);
 }
 
@@ -632,11 +623,7 @@ function handleMapPick(view: '2d' | '3d', refs: PickedRef[], at: { clientX: numb
         restoreActiveHighlight();
         return;
       }
-      if (view === '3d') highlightThreeFeature(item.elementName, item.objectId);
-      else {
-        const feature = findFeature(currentJvfLayers, item.elementName, item.objectId);
-        if (feature) highlightFeature(feature);
-      }
+      highlightRef(item, { zoom: false });
     },
     onSelect: (item) => selectPickedFeature(view, item),
   });

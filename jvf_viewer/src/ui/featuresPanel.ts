@@ -1,13 +1,10 @@
 import type { ObjektovyTyp, ZaznamObjektu, ZapisObjektuType } from 'jvf-parser';
 import { labelForAttribute } from 'jvf-parser';
 import { getActiveVersion } from '../state/activeVersion.js';
-import type OlMap from 'ol/Map.js';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
-import { findFeature } from '../map/jvfLayers.js';
-import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
-import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature } from '../viewer3d/threeScene.js';
 import { notifyMapAreaResized } from '../viewer3d/canvasResize.js';
-import { getIs3dActive, onViewModeApplied } from '../state/viewMode.js';
+import { clearAllHighlights, highlightRef } from '../view/highlight.js';
+import { clearSelection, getSelection, setSelection, type Selection } from '../state/selection.js';
 import { dtmIdOf, findZaznamByRef, resolveZaznamId } from '../state/zaznamId.js';
 import { scrollIntoViewFast } from '../util/scroll.js';
 import { compareContentParts, contentPartTitle } from '../state/contentParts.js';
@@ -63,14 +60,17 @@ const filterBadgeEl = document.getElementById('features-filter-badge') as HTMLEl
 let currentObjekty: ObjektovyTyp[] = [];
 let currentSearch = '';
 let activeRow: HTMLElement | null = null;
-let activeTarget: { elementName: string; objectId: string } | null = null;
-let getJvfLayers: (() => JvfVectorLayer[]) | null = null;
-let olMap: OlMap | null = null;
 let onHideCallback: (() => void) | null = null;
 const expandedGroups = new Set<string>();
 const expandedRecords = new Set<string>();
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
+/** Vybraný prvek, pokud výběr drží tento panel (`state/selection.ts`). */
+function activeTarget(): Selection | null {
+  const selection = getSelection();
+  return selection?.source === 'features' ? selection : null;
+}
+
 function recordKey(elementName: string, objectId: string): string {
   return `${elementName}::${objectId}`;
 }
@@ -226,9 +226,8 @@ function handleRowClick(row: HTMLElement, elementName: string, objectId: string)
   if (activeRow === row) {
     row.classList.remove('active');
     activeRow = null;
-    activeTarget = null;
-    clearHighlight();
-    clearThreeHighlight();
+    clearSelection('features');
+    clearAllHighlights();
     // Sbalit detail
     expandedRecords.delete(recordKey(elementName, objectId));
     const detailEl = row.nextElementSibling;
@@ -240,7 +239,7 @@ function handleRowClick(row: HTMLElement, elementName: string, objectId: string)
 
   if (activeRow) activeRow.classList.remove('active');
   activeRow = row;
-  activeTarget = { elementName, objectId };
+  setSelection({ elementName, objectId, source: 'features' });
   row.classList.add('active');
 
   // Rozbalit detail tohoto záznamu
@@ -253,29 +252,9 @@ function handleRowClick(row: HTMLElement, elementName: string, objectId: string)
   applyHighlight(elementName, objectId);
 }
 
+/** Řádek v panelu: zvýraznit prvek a přiblížit na něj (klik do mapy zvýrazní bez přiblížení). */
 function applyHighlight(elementName: string, objectId: string): void {
-  if (!olMap || !getJvfLayers) return;
-
-  if (getIs3dActive()) {
-    highlightThreeFeature(elementName, objectId);
-    zoomToThreeFeature(elementName, objectId);
-    return;
-  }
-
-  const feature = findFeature(getJvfLayers(), elementName, objectId);
-  if (!feature) return;
-
-  highlightFeature(feature);
-  zoomToFeature(olMap, feature);
-}
-
-/**
- * Re-apply highlight + zoom for the currently selected feature in the active view.
- * Volá se po přepnutí 2D ↔ 3D, aby výběr přežil změnu pohledu.
- */
-function reapplyActiveFeatureHighlight(): void {
-  if (!activeTarget) return;
-  applyHighlight(activeTarget.elementName, activeTarget.objectId);
+  highlightRef({ elementName, objectId }, { zoom: true });
 }
 
 /**
@@ -284,16 +263,8 @@ function reapplyActiveFeatureHighlight(): void {
  * řádek výběrové karty „Prvky v tomto místě".
  */
 export function restoreActiveHighlight(): void {
-  if (getIs3dActive()) {
-    if (activeTarget) highlightThreeFeature(activeTarget.elementName, activeTarget.objectId);
-    else clearThreeHighlight();
-    return;
-  }
-  const feature = activeTarget && getJvfLayers
-    ? findFeature(getJvfLayers(), activeTarget.elementName, activeTarget.objectId)
-    : null;
-  if (feature) highlightFeature(feature);
-  else clearHighlight();
+  const target = activeTarget();
+  if (!target || !highlightRef(target, { zoom: false })) clearAllHighlights();
 }
 
 /** Formát výšky na 2 desetinná místa, česká desetinná čárka. */
@@ -454,6 +425,7 @@ function renderRowsContent(): void {
     return;
   }
 
+  const selected = activeTarget();
   for (const { ot, zaznamy } of filtered) {
     const gKey = groupKey(ot);
     const expanded = expandedGroups.has(gKey);
@@ -529,9 +501,9 @@ function renderRowsContent(): void {
       const hasDtmId = dtmIdOf(z) !== null;
       const hasTarget = (z.geometrie?.length ?? 0) > 0;
       const key = recordKey(ot.elementName, objectId);
-      const isActive = activeTarget !== null
-        && activeTarget.elementName === ot.elementName
-        && activeTarget.objectId === objectId;
+      const isActive = selected !== null
+        && selected.elementName === ot.elementName
+        && selected.objectId === objectId;
 
       const row = document.createElement('div');
       row.className = `feature-row${hasTarget ? ' has-target' : ' no-target'}${isActive ? ' active' : ''}${layerVisible ? '' : ' layer-hidden'}`;
@@ -664,10 +636,9 @@ export function showFeatures(objekty: ObjektovyTyp[]): void {
 
 export function hideFeatures(): void {
   panel.style.display = 'none';
-  clearHighlight();
-  clearThreeHighlight();
+  clearAllHighlights();
   if (activeRow) { activeRow.classList.remove('active'); activeRow = null; }
-  activeTarget = null;
+  clearSelection('features');
   onHideCallback?.();
   notifyMapAreaResized();
 }
@@ -737,8 +708,8 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
     }
   }
 
-  // Aktualizovat target před renderem, aby renderRows nastavil active class
-  activeTarget = { elementName, objectId };
+  // Aktualizovat výběr před renderem, aby renderRows nastavil active class
+  setSelection({ elementName, objectId, source: 'features' });
 
   const rowSelector =
     `.feature-row[data-element="${CSS.escape(elementName)}"][data-id="${CSS.escape(objectId)}"]`;
@@ -775,19 +746,13 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 export function initFeaturesPanel(
-  map: OlMap,
   getLayers: () => JvfVectorLayer[],
   opts: { onHide?: () => void } = {},
 ): void {
-  olMap = map;
-  getJvfLayers = getLayers;
   onHideCallback = opts.onHide ?? null;
 
-  // Po přepnutí 2D ↔ 3D (nové zobrazení připravené) obnovit výběr prvku —
-  // až po chybách (initErrorPanel se v main.ts volá dřív).
-  onViewModeApplied(reapplyActiveFeatureHighlight);
-
-  initAttributeFilter(map, getLayers);
+  // Výběr po přepnutí 2D ↔ 3D obnovuje view/viewSync.ts ze state/selection.
+  initAttributeFilter(getLayers);
 
   // Escape — zavřít
   document.addEventListener('keydown', (e) => {

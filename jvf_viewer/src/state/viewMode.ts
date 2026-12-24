@@ -8,9 +8,9 @@
  *    přepnutí, **před** stavbou 3D scény / obnovou velikosti 2D mapy
  *    (měření a dotaz na parcelu se na něm ukončí).
  * 2. `onViewModeApplied` — nové zobrazení je připravené (3D scéna postavená,
- *    resp. 2D mapa má po přepnutí platnou velikost). Na něm se obnovuje
- *    zvýraznění vybrané chyby / prvku. Posluchači se volají v pořadí
- *    přihlášení.
+ *    resp. 2D mapa má po přepnutí platnou velikost). Na něm
+ *    `view/viewSync.ts` obnovuje zvýraznění výběru (`state/selection.ts`).
+ *    Posluchači se volají v pořadí přihlášení.
  *
  * Stejný vzor singletonu jako `basemapChoice` / `changesetToggle`.
  */

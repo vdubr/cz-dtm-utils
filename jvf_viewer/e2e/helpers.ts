@@ -111,6 +111,11 @@ export interface JvfDebug {
   visibleRecordKeys3d: () => string[] | null;
   /** Hodnota značky (`level`, `part`, `zapis`, …) u záznamů viditelných ve 3D. */
   visibleRecordTags3d: (tag: string) => string[] | null;
+  /** Zvýrazněný záznam ve 2D / 3D (`null` = nic). */
+  highlightedRef2d: () => { elementName: string; objectId: string } | null;
+  highlightedRef3d: () => { elementName: string; objectId: string } | null;
+  /** Prvky pod bodem 3D plátna (jako klik, bez výběru). */
+  pick3dAll: (x: number, y: number) => Array<{ elementName: string; objectId: string }>;
   /** Filtr úrovní umístění přímo ve stavu (bez Přehledu prvků). */
   setLevelVisible: (key: string, visible: boolean) => void;
 }

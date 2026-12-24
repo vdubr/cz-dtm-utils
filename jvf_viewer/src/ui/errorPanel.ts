@@ -1,11 +1,7 @@
 import type { TopologyError } from 'jvf-topology';
-import type OlMap from 'ol/Map.js';
-import type { JvfVectorLayer } from '../map/jvfLayers.js';
-import { findFeature } from '../map/jvfLayers.js';
-import { highlightFeature, clearHighlight, zoomToFeature } from '../map/highlight.js';
-import { highlightThreeFeature, clearThreeHighlight, zoomToThreeFeature } from '../viewer3d/threeScene.js';
 import { notifyMapAreaResized } from '../viewer3d/canvasResize.js';
-import { getIs3dActive, onViewModeApplied } from '../state/viewMode.js';
+import { clearAllHighlights, highlightRef } from '../view/highlight.js';
+import { clearSelection, setSelection } from '../state/selection.js';
 import { plural } from '../util/text.js';
 
 type FilterType = 'all' | 'error' | 'warning';
@@ -21,9 +17,6 @@ const filterBtns = panel.querySelectorAll<HTMLButtonElement>('.filter-btn');
 let currentErrors: TopologyError[] = [];
 let currentFilter: FilterType = 'all';
 let activeRow: HTMLElement | null = null;
-let activeError: TopologyError | null = null;
-let getJvfLayers: (() => JvfVectorLayer[]) | null = null;
-let olMap: OlMap | null = null;
 let onHideCallback: (() => void) | null = null;
 const expandedGroups = new Set<string>();
 
@@ -73,52 +66,39 @@ function handleRowClick(row: HTMLElement, err: TopologyError): void {
   if (activeRow === row) {
     row.classList.remove('active');
     activeRow = null;
-    activeError = null;
-    clearHighlight();
-    clearThreeHighlight();
+    clearSelection('errors');
+    clearAllHighlights();
     return;
   }
 
   // Deactivate previous
   if (activeRow) activeRow.classList.remove('active');
   activeRow = row;
-  activeError = err;
   row.classList.add('active');
 
   applyHighlight(err);
 }
 
-/** Apply highlight + zoom for the given error in the currently active view (2D or 3D). */
+/**
+ * Vybraný nález: výběr do `state/selection.ts` a zvýraznění s přiblížením
+ * v aktivním zobrazení. Nález bez objektu (`objectId`) výběr v mapě zruší,
+ * zvýraznění nechá (jako dřív — nález se nedá lokalizovat).
+ */
 function applyHighlight(err: TopologyError): void {
-  if (!err.objectId || !olMap || !getJvfLayers) return;
-
-  if (getIs3dActive()) {
-    highlightThreeFeature(err.objektovyTyp, err.objectId);
-    zoomToThreeFeature(err.objektovyTyp, err.objectId);
+  if (!err.objectId) {
+    clearSelection('errors');
     return;
   }
-
-  const feature = findFeature(getJvfLayers(), err.objektovyTyp, err.objectId);
-  if (!feature) return;
-
-  highlightFeature(feature);
-  zoomToFeature(olMap, feature);
-}
-
-/**
- * Re-apply highlight + zoom for the currently selected error in the active view.
- * Called after switching 2D ↔ 3D so selection persists across view modes.
- */
-function reapplyActiveHighlight(): void {
-  if (!activeError) return;
-  applyHighlight(activeError);
+  const ref = { elementName: err.objektovyTyp, objectId: err.objectId };
+  setSelection({ ...ref, source: 'errors' });
+  highlightRef(ref, { zoom: true });
 }
 
 // ── Render rows ───────────────────────────────────────────────────────────────
 function renderRows(): void {
   errorList.innerHTML = '';
   activeRow = null;
-  activeError = null;
+  clearSelection('errors');
 
   const filtered =
     currentFilter === 'all'
@@ -230,10 +210,9 @@ export function showErrors(errors: TopologyError[]): void {
 
 export function hideErrors(): void {
   panel.style.display = 'none';
-  clearHighlight();
-  clearThreeHighlight();
+  clearAllHighlights();
   if (activeRow) { activeRow.classList.remove('active'); activeRow = null; }
-  activeError = null;
+  clearSelection('errors');
   onHideCallback?.();
   // Stejně tak při zavření — viz showErrors.
   notifyMapAreaResized();
@@ -244,19 +223,9 @@ export function isPanelVisible(): boolean {
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
-export function initErrorPanel(
-  map: OlMap,
-  getLayers: () => JvfVectorLayer[],
-  opts: { onHide?: () => void } = {},
-): void {
-  olMap = map;
-  getJvfLayers = getLayers;
+export function initErrorPanel(opts: { onHide?: () => void } = {}): void {
   onHideCallback = opts.onHide ?? null;
-
-  // Po přepnutí 2D ↔ 3D (nové zobrazení připravené) obnovit výběr chyby.
-  // Pořadí obnovení „chyby → prvky" dává pořadí init v main.ts
-  // (initErrorPanel před initFeaturesPanel) = pořadí přihlášení.
-  onViewModeApplied(reapplyActiveHighlight);
+  // Výběr nálezu po přepnutí 2D ↔ 3D obnovuje view/viewSync.ts ze state/selection.
 
   // Escape key
   document.addEventListener('keydown', (e) => {

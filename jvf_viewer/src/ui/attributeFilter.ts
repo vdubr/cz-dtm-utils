@@ -1,9 +1,7 @@
-import type OlMap from 'ol/Map.js';
 import { createEmpty, extend, isEmpty } from 'ol/extent.js';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
 import { displayedJvfFeatures } from '../map/jvfLayers.js';
-import { zoomToThreeExtent } from '../viewer3d/threeScene.js';
-import { getIs3dActive } from '../state/viewMode.js';
+import { zoomToExtentInView } from '../view/highlight.js';
 import {
   clearAttributeFilter,
   getAttributeFilter,
@@ -30,7 +28,6 @@ const MAX_RENDERED_VALUES = 200;
 
 const rootEl = document.getElementById('features-attr-filter') as HTMLDivElement;
 
-let olMap: OlMap | null = null;
 let getJvfLayers: (() => JvfVectorLayer[]) | null = null;
 
 /** Atribut zvolený v UI (filtr se zapne až výběrem hodnoty). */
@@ -42,8 +39,7 @@ let valueQuery = '';
 /** Data, ke kterým patří výběr v UI (řádek se ukazuje jen s daty). */
 let currentData: readonly unknown[] = [];
 
-export function initAttributeFilter(map: OlMap, getLayers: () => JvfVectorLayer[]): void {
-  olMap = map;
+export function initAttributeFilter(getLayers: () => JvfVectorLayer[]): void {
   getJvfLayers = getLayers;
 }
 
@@ -182,15 +178,14 @@ function buildZoomButton(): HTMLElement {
 
 /** Přiblíží 2D mapu / 3D scénu na rozsah prvků, které filtr zobrazuje. */
 function zoomToFiltered(): void {
-  if (!olMap || !getJvfLayers) return;
+  if (!getJvfLayers) return;
   const extent = createEmpty();
   for (const f of displayedJvfFeatures(getJvfLayers())) {
     const g = f.getGeometry();
     if (g) extend(extent, g.getExtent());
   }
   if (isEmpty(extent)) return;
-  if (getIs3dActive()) zoomToThreeExtent(extent[0]!, extent[1]!, extent[2]!, extent[3]!);
-  else olMap.getView().fit(extent, { padding: [40, 40, 40, 40], maxZoom: 20, duration: 600 });
+  zoomToExtentInView(extent, { maxZoom: 20 });
 }
 
 /** Seznam hodnot: hledání, akce, zaškrtávátka „hodnota — název (počet)“ a „jen tato“. */

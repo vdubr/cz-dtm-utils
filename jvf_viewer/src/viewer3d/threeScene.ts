@@ -1829,7 +1829,11 @@ function computeObjectsBox(objs: THREE.Object3D[]): THREE.Box3 | null {
 }
 
 /** Odstraní existující zvýrazňovací objekty ze scény. */
+/** Záznam, který je ve scéně právě zvýrazněný (pro e2e přes `__jvfDebug`). */
+let highlightedRef3d: FeatureRef | null = null;
+
 export function clearThreeHighlight(): void {
+  highlightedRef3d = null;
   if (!state) return;
   const toRemove: THREE.Object3D[] = [];
   state.scene.traverse((obj) => {
@@ -1858,6 +1862,7 @@ export function highlightThreeFeature(elementName: string, objectId: string): vo
   clearThreeHighlight();
   const objs = findSceneObjects(elementName, objectId);
   if (objs.length === 0) return;
+  highlightedRef3d = { elementName, objectId };
 
   // Sběrný box pro umístění marker-kroužku
   const overallBox = new THREE.Box3();
@@ -2012,6 +2017,11 @@ export function getScene3dStats(): {
     if (map && svgSizeOf(map) && (map.image as HTMLCanvasElement).width > 1) spritesLoaded++;
   });
   return { objects, drawCalls: state.renderer.info.render.calls, sprites, spritesLoaded, spritesVisible, dotsVisible, maxSpritePx };
+}
+
+/** Právě zvýrazněný záznam ve 3D scéně (pro e2e přes `__jvfDebug`); `null` bez scény / zvýraznění. */
+export function getThreeHighlightedRef(): FeatureRef | null {
+  return state ? highlightedRef3d : null;
 }
 
 /** Počet zvýrazňovacích objektů ve 3D scéně (pro e2e přes `__jvfDebug`); `null` bez scény. */

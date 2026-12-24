@@ -47,8 +47,14 @@ export function initHighlightLayer(map: Map): void {
   map.addLayer(highlightLayer);
 }
 
+/** Záznam právě zvýrazněného prvku (pro e2e přes `__jvfDebug`). */
+let highlightedRef: { elementName: string; objectId: string } | null = null;
+
 export function highlightFeature(feature: Feature): void {
   highlightSource.clear();
+  const elementName = feature.get('jvfElementName');
+  const objectId = feature.get('jvfObjectId');
+  highlightedRef = typeof elementName === 'string' && typeof objectId === 'string' ? { elementName, objectId } : null;
   // Clone the feature's geometry into a new feature for the highlight layer
   const geom = feature.getGeometry() as OlGeometry | undefined;
   if (!geom) return;
@@ -58,6 +64,12 @@ export function highlightFeature(feature: Feature): void {
 
 export function clearHighlight(): void {
   highlightSource.clear();
+  highlightedRef = null;
+}
+
+/** Záznam zvýrazněného prvku ve 2D (pro e2e přes `__jvfDebug`); `null` = nic. */
+export function getHighlightedRef(): { elementName: string; objectId: string } | null {
+  return highlightSource.getFeatures().length > 0 ? highlightedRef : null;
 }
 
 /** Počet zvýrazněných prvků ve 2D (pro e2e přes `__jvfDebug`). */

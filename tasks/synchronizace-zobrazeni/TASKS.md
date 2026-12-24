@@ -54,7 +54,7 @@ Vitest ve vieweru neexistují, zadání **nespouštět** a nahlásit.
     filtru proběhne jeden průchod 3D scénou (ověřit dočasným počitadlem,
     výsledek do resume); `npm run lint` zelený.
 
-- [ ] **T5 — Stav výběru a jedno zvýraznění** — README §D, R6/R7/R8
+- [x] **T5 — Stav výběru a jedno zvýraznění** — README §D, R6/R7/R8
   - `state/selection.ts` + testy; `view/highlight.ts`; nahradit sedm míst
     s větvením 2D / 3D; obnova po přepnutí zobrazení ve `viewSync`
     (panely přestanou odebírat `onViewModeApplied`).
