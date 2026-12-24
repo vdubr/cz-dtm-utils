@@ -18,6 +18,8 @@ const CONTENT_PART_TITLES: Record<string, string> = {
   DI: 'Dopravní infrastruktura',
   GAD: 'Geodetické a administrativní údaje',
   OPL: 'Ostatní prvky a linie',
+  // `KategorieObjektu` objektů `*PS` v XSD JVF DTM 1.5.0.1
+  PSPI: 'Plánované stavební práce infrastruktury',
   ZPSUDM: 'ZPS nad rámec DTM (UDM)',
   TIUDM: 'TI nad rámec DTM (UDM)',
   DIUDM: 'DI nad rámec DTM (UDM)',

@@ -1644,6 +1644,8 @@ test.describe('Modály a ovládání', () => {
     await page.locator('#btn-legend').click();
     await expect(page.locator('#legend-modal')).toBeVisible();
     await expect(page.locator('.legend-cast-name', { hasText: 'PSPI' })).toBeVisible();
+    await expect(page.locator('.legend-cast-name', { hasText: 'PSPI' }).locator('.part-title'))
+      .toHaveText('Plánované stavební práce infrastruktury');
 
     await page.locator('#legend-modal-close').click();
   });

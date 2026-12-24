@@ -13,7 +13,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     (čipy úrovní v Přehledu prvků, stavový řádek), že se klíč (`-1`) nemění.
   - **Akceptace:** test bez komentáře „dnešní chování"; e2e zelené.
 
-- [ ] **T2 — Český název obsahové části PSPI** — položka 2
+- [x] **T2 — Český název obsahové části PSPI** — položka 2
   - Přesné znění z `jvf_dtm_types` / XSD 1.5.0.1; `contentPartTitle('PSPI')`.
   - **Akceptace:** test upravený; `CHANGELOG` → Opraveno.
 

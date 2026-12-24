@@ -84,6 +84,8 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   podle verze souboru stejně jako kontrola „definiční bod leží v ploše".
 - Čipy úrovní umístění v Přehledu prvků píšou záporné úrovně se znaménkem
   minus („−1") místo spojovníku.
+- Obsahová část PSPI má v legendě, panelu vrstev a filtru Přehledu prvků
+  český název „Plánované stavební práce infrastruktury" (dřív jen kód).
 
 ### Nevydané — UDM
 > Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý

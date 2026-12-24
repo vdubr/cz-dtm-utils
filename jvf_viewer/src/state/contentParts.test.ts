@@ -30,9 +30,12 @@ describe('contentPartTitle', () => {
     expect(contentPartTitle('XYZ')).toBe('XYZ');
   });
 
-  it('PSPI je v pořadí, ale nemá český název', () => {
-    // dnešní chování — viz resume T3
+  it('PSPI je v pořadí a má český název (KategorieObjektu z XSD 1.5.0.1)', () => {
     expect(CONTENT_PART_ORDER).toContain('PSPI');
-    expect(contentPartTitle('PSPI')).toBe('PSPI');
+    expect(contentPartTitle('PSPI')).toBe('Plánované stavební práce infrastruktury');
+  });
+
+  it('každá část z CONTENT_PART_ORDER má český název', () => {
+    for (const part of CONTENT_PART_ORDER) expect(contentPartTitle(part)).not.toBe(part);
   });
 });
