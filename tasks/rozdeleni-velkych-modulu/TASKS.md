@@ -103,7 +103,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
   - **Akceptace:** společná; načtení souboru, přidání a nahrazení projektu,
     odebrání projektu a přepnutí nástroje fungují.
 
-- [~] **T13 — `app/pickInteraction.ts` a `app/headerActions.ts`** — R6
+- [x] **T13 — `app/pickInteraction.ts` a `app/headerActions.ts`** — R6
   - Klíče objektu `window.__jvfDebug` beze změny.
   - **Závislosti:** T12.
   - **Akceptace:** společná; kurzor „ruka", stavový řádek „Pod kurzorem",
