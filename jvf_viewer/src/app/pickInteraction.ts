@@ -13,10 +13,10 @@ import { isMeasureActive } from '../map/measure.js';
 import { isParcelQueryActive } from '../map/parcelQuery.js';
 import { installQuickClick, isQuickClick } from '../viewer3d/quickClick.js';
 import { pickFeaturesFromClient } from '../viewer3d/picking3d.js';
-import { highlightRef } from '../view/highlight.js';
+import { highlightRef, restoreSelectionHighlight } from '../view/highlight.js';
 import { getIs3dActive, onViewModeChange } from '../state/viewMode.js';
 import { dtmIdOf, featureRefKey, findZaznamByRef, type FeatureRef } from '../state/zaznamId.js';
-import { restoreActiveHighlight, selectFeatureInPanel } from '../ui/featuresPanel.js';
+import { selectFeatureInPanel } from '../ui/featuresPanel.js';
 import { setupHoverStatus, showHoverFeatures } from '../ui/hoverStatus.js';
 import { openPickCard, closePickCard, type PickCardItem } from '../ui/pickCard.js';
 import { getCurrentObjekty } from './projectsController.js';
@@ -102,8 +102,9 @@ export function setupPickInteraction({ olMap, ensureFeaturesPanelOpen }: PickInt
     }
     openPickCard(toPickItems(refs), at, {
       onPreview: (item) => {
+        // Konec náhledu → zpět na vybraný prvek nebo nález kontroly.
         if (!item) {
-          restoreActiveHighlight();
+          restoreSelectionHighlight();
           return;
         }
         highlightRef(item, { zoom: false });

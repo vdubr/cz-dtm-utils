@@ -5,7 +5,8 @@ import { fixturePath, loadSample, type JvfDebug } from './helpers';
  * Výběr prvku a zvýraznění ve 2D a 3D (zadání synchronizace-zobrazeni, R8):
  * (a) klik do mapy zvýrazní bez přiblížení, řádek v panelu s přiblížením,
  * (c) zavření panelu zruší zvýraznění, výběrová karta „Prvky v tomto místě"
- * — náhled řádku a návrat zvýraznění na původní výběr.
+ * — náhled řádku a návrat zvýraznění na původní výběr (prvek i nález
+ * kontroly).
  * Pravidlo (b) (přenos výběru 2D ↔ 3D s přiblížením) hlídá smoke.spec.ts
  * „vybraný prvek / nález kontroly se přenese do 3D a zpět do 2D".
  */
@@ -230,5 +231,111 @@ test.describe('Výběr prvku a zvýraznění (2D / 3D)', () => {
     expect(differs).toBe(true);
     await page.mouse.move(canvasBox.x + 10, canvasBox.y + canvasBox.height - 10);
     await expect.poll(() => debug(page, (d) => d.highlightedRef3d())).toEqual(a2d);
+  });
+
+  test('výběrová karta zavřená bez výběru vrátí zvýraznění vybraného nálezu kontroly (2D i 3D)', async ({ page }) => {
+    await loadSample(page, 'ukazka_ZPS.xml');
+    await settle2d(page);
+    const initial = await view2d(page);
+
+    // Panel kontroly s vybraným nálezem (zvýraznění + přiblížení na jeho prvek).
+    await page.locator('#btn-validate').click();
+    await expect(page.locator('#error-panel')).toBeVisible();
+    for (const h of await page.locator('.error-group-header').all()) await h.click();
+    await page.locator('.error-row.has-target').first().click();
+    await expect(page.locator('.error-row.active')).toHaveCount(1);
+    await expect.poll(() => debug(page, (d) => d.highlightedRef2d())).not.toBeNull();
+    const finding = (await debug(page, (d) => d.highlightedRef2d())) as Ref;
+
+    // Pohled zpět na celá data (zvýraznění zůstane) a místo s více prvky.
+    await page.evaluate(([cx, cy, res]) => {
+      const v = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug.olMap.getView();
+      v.cancelAnimations();
+      v.setCenter([cx!, cy!]);
+      v.setResolution(res!);
+    }, [initial.center[0]!, initial.center[1]!, initial.resolution]);
+    await settle2d(page);
+    const spot = await page.evaluate(() => {
+      const d = (window as unknown as { __jvfDebug: {
+        olMap: import('ol/Map').default;
+        getJvfLayers: () => Array<{ olLayer: import('ol/layer/Vector').default }>;
+      } }).__jvfDebug;
+      d.olMap.renderSync();
+      const [w, h] = d.olMap.getSize()!;
+      for (const { olLayer } of d.getJvfLayers()) {
+        for (const f of olLayer.getSource()!.getFeatures()) {
+          const g = f.getGeometry();
+          if (g?.getType() !== 'Point') continue;
+          const px = d.olMap.getPixelFromCoordinate((g as import('ol/geom/Point').default).getCoordinates());
+          if (!px || px[0]! < 40 || px[1]! < 40 || px[0]! > w! - 40 || px[1]! > h! - 40) continue;
+          const keys = new Set<string>();
+          d.olMap.forEachFeatureAtPixel(px, (feat) => {
+            const id = feat.get('jvfObjectId');
+            if (id) keys.add(`${feat.get('jvfElementName')}::${id}`);
+          }, { hitTolerance: 4, layerFilter: (l) => l.get('jvfHalo') !== true });
+          if (keys.size >= 2) return { x: px[0]!, y: px[1]! };
+        }
+      }
+      return null;
+    });
+    expect(spot).not.toBeNull();
+    const mapBox = (await page.locator('#map-container').boundingBox())!;
+    const card = page.locator('#pick-card');
+    const rows = card.locator('.pick-card-row');
+
+    // 2D: karta, náhled jiného řádku, zavření bez výběru → zpět nález.
+    const previewOther = async (view: 'highlightedRef2d' | 'highlightedRef3d') => {
+      const current = () => page.evaluate((v) =>
+        (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug[v](), view);
+      for (let i = 0; i < (await rows.count()); i++) {
+        await rows.nth(i).hover();
+        if (JSON.stringify(await current()) !== JSON.stringify(finding)) break;
+      }
+      const shown = await current();
+      expect(shown).not.toBeNull();
+      expect(shown).not.toEqual(finding);
+    };
+    await page.mouse.click(mapBox.x + spot!.x, mapBox.y + spot!.y);
+    await expect(card).toBeVisible();
+    await previewOther('highlightedRef2d');
+    await page.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+    await expect.poll(() => debug(page, (d) => d.highlightedRef2d())).toEqual(finding);
+    await expect(page.locator('#error-panel')).toBeVisible();
+    await expect(page.locator('.error-row.active')).toHaveCount(1);
+
+    // 3D: nález se přenese, karta zavřená bez výběru ho vrátí.
+    await page.locator('#btn-3d').click();
+    await expect(page.locator('#three-canvas')).toBeVisible();
+    await expect.poll(() => debug(page, (d) => d.highlightedRef3d())).toEqual(finding);
+    await page.waitForTimeout(800); // doběhne přiblížení na výběr
+    // Nález je osamělý definiční bod — pohled na celá data (zvýraznění zůstane).
+    await page.locator('.btn-nav3d[data-nav="reset"]').click();
+    await page.waitForTimeout(800);
+    expect(await debug(page, (d) => d.highlightedRef3d())).toEqual(finding);
+    const canvasBox = (await page.locator('#three-canvas').boundingBox())!;
+    const spot3d = await page.evaluate(([w, h, sel]) => {
+      const d = (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug;
+      const c = document.getElementById('three-canvas')!.getBoundingClientRect();
+      const selKey = JSON.stringify(sel);
+      for (let y = 40; y < h! - 40; y += 6) {
+        for (let x = 40; x < w! - 40; x += 6) {
+          const refs = d.pick3dAll(c.left + x, c.top + y);
+          // Aspoň dva prvky a mezi nimi jiný než nález (náhled ho změní).
+          if (refs.length >= 2 && refs.some((r) => JSON.stringify(r) !== selKey)) {
+            return { x: c.left + x, y: c.top + y };
+          }
+        }
+      }
+      return null;
+    }, [canvasBox.width, canvasBox.height, finding] as const);
+    expect(spot3d).not.toBeNull();
+    await page.mouse.click(spot3d!.x, spot3d!.y);
+    await expect(card).toBeVisible();
+    await previewOther('highlightedRef3d');
+    await page.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+    await expect.poll(() => debug(page, (d) => d.highlightedRef3d())).toEqual(finding);
+    await expect(page.locator('.error-row.active')).toHaveCount(1);
   });
 });

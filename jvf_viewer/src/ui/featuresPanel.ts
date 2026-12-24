@@ -1,7 +1,7 @@
 import type { ObjektovyTyp } from 'jvf-parser';
 import type { JvfVectorLayer } from '../map/jvfLayers.js';
 import { notifyMapAreaResized } from '../viewer3d/canvasResize.js';
-import { clearAllHighlights, highlightRef } from '../view/highlight.js';
+import { clearAllHighlights } from '../view/highlight.js';
 import { clearSelection, setSelection } from '../state/selection.js';
 import { findZaznamByRef } from '../state/zaznamId.js';
 import { scrollIntoViewFast } from '../util/scroll.js';
@@ -34,7 +34,6 @@ import {
   renderProjectChips,
 } from './featureFilterChips.js';
 import {
-  activeTarget,
   expandedGroups,
   expandedRecords,
   groupKey,
@@ -113,16 +112,6 @@ function renderSummary(): void {
       `${shownRecords} z ${totalRecords} ${zaznamu(totalRecords)}`;
   }
   summaryEl.className = 'features-summary summary-ok';
-}
-
-/**
- * Vrátí zvýraznění v mapě na prvek vybraný v panelu — **bez zoomu** (nic
- * vybráno → zvýraznění zruší). Pro dočasná zvýraznění, např. při najetí na
- * řádek výběrové karty „Prvky v tomto místě".
- */
-export function restoreActiveHighlight(): void {
-  const target = activeTarget();
-  if (!target || !highlightRef(target, { zoom: false })) clearAllHighlights();
 }
 
 // ── Panel open/close ──────────────────────────────────────────────────────────

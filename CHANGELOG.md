@@ -91,6 +91,10 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
 - Historie verzí v O aplikaci: vnořené odrážky se zobrazí jako vnořený
   seznam (dřív splynuly s nadřazenými), poznámky jako odsazený blok bez
   znaku „>" a text v `kódu` se už neformátuje.
+- **Zvýraznění nálezu kontroly po kartě „Prvky v tomto místě"** — když
+  je v panelu kontroly vybraný nález a karta po kliknutí do mapy se zavře
+  bez výběru, zvýraznění se vrátí na nález (ve 2D i 3D). Dřív zmizelo,
+  i když nález zůstal v panelu označený.
 
 ### Nevydané — UDM
 > Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý

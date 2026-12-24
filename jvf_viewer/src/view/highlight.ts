@@ -3,7 +3,8 @@
  *
  * Jediné místo, které se podle `state/viewMode` rozhoduje, jestli zvýraznit
  * prvek v mapě, nebo ve scéně — panely, klik do mapy i výběrová karta volají
- * jen `highlightRef` / `clearAllHighlights` / `zoomToExtentInView`.
+ * jen `highlightRef` / `clearAllHighlights` / `restoreSelectionHighlight` /
+ * `zoomToExtentInView`.
  * V každém okamžiku má zvýraznění jen aktivní zobrazení: přepnutí 2D → 3D
  * zvýraznění v mapě maže, 3D scéna při návratu do 2D zaniká.
  */
@@ -18,6 +19,7 @@ import {
   zoomToThreeFeature,
 } from '../viewer3d/highlight3d.js';
 import { getIs3dActive } from '../state/viewMode.js';
+import { getSelection } from '../state/selection.js';
 import type { FeatureRef } from '../state/zaznamId.js';
 
 let olMap: OlMap | null = null;
@@ -54,6 +56,17 @@ export function highlightRef(ref: FeatureRef, opts: { zoom: boolean }): boolean 
 export function clearAllHighlights(): void {
   clearHighlight();
   clearThreeHighlight();
+}
+
+/**
+ * Vrátí zvýraznění na aktuální výběr (`state/selection.ts` — prvek
+ * z Přehledu prvků i nález z panelu kontroly) **bez zoomu**; nic vybráno
+ * nebo prvek v mapě chybí → zvýraznění zruší. Pro konec dočasného
+ * zvýraznění, např. náhledu řádku výběrové karty „Prvky v tomto místě".
+ */
+export function restoreSelectionHighlight(): void {
+  const selection = getSelection();
+  if (!selection || !highlightRef(selection, { zoom: false })) clearAllHighlights();
 }
 
 /**

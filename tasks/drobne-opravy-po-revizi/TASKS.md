@@ -34,7 +34,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `flatCoordsToRing` s rozměrem ≤ 0 → prázdný výsledek nebo chyba.
   - **Akceptace:** unit testy; žádný volající se nemění.
 
-- [ ] **T6 — Vrátit zvýraznění vybraného nálezu** — položka 7
+- [x] **T6 — Vrátit zvýraznění vybraného nálezu** — položka 7
   - Podle `tasks/finished/synchronizace-zobrazeni/T5.md`; e2e test scénáře
     (panel kontroly, vybraný nález, výběrová karta zavřená bez výběru →
     nález zvýrazněný ve 2D i 3D).
