@@ -100,7 +100,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** `grep -rn "start-viewer" . --include='*.json' --include='*.md' --include='*.sh' --exclude-dir=node_modules --exclude-dir=tasks`
     nevrátí nic.
 
-- [ ] **T10 — Dokumentace** — README §G (pravidlo `CLAUDE.md`)
+- [x] **T10 — Dokumentace** — README §G (pravidlo `CLAUDE.md`)
   - `CLAUDE.md` (Nasazení, Struktura projektu, generátory),
     `CHANGELOG.md` `[Unreleased]` → `Změněno` (mezipaměť prohlížeče).
   - **Závislosti:** T1, T5, T6, T8 (podle toho, co se dělalo).

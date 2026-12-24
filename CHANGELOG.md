@@ -14,6 +14,10 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   aplikace je o 47 % menší (2,98 → 1,58 MB), stahuje se o 18 % méně dat
   (komprimovaně 523 → 427 kB). Když se data verze nepodaří stáhnout,
   aplikace to ohlásí místo prázdné nebo zaseknuté obrazovky.
+- **Rychlejší opakované načtení aplikace** — prohlížeč si soubory aplikace
+  (skripty, styly, data verzí) pamatuje a při další návštěvě je znovu
+  nestahuje, dokud nevyjde nová verze; značky mapy si pamatuje den, ukázkové
+  soubory a náhledy podkladů hodinu.
 - **Rychlejší práce s velkými soubory** (změřeno na ukázce ŽXML s 9 915
   záznamy) — 3D scéna se kreslí jen po změně (pohyb kamery, filtr,
   zvýraznění, terén…), v klidu nezatěžuje grafiku ani procesor (dřív se
@@ -29,6 +33,10 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   testy, lint, klikací testy), připnutá verze Node 24.
 - Interní: sestavené knihovny nejsou v repozitáři — vznikají při instalaci
   a před typecheckem, testy a spuštěním vývojového serveru.
+- Interní: proxy terénu nevrací hlavičku CORS (slouží jen vlastní stránce),
+  trvalá přesměrování starých adres jednotně 308, typová kontrola i konfigurací,
+  e2e testů a skriptů, ukázkové soubory v repozitáři jen jednou, připnuté
+  závislosti generátorů v Pythonu.
 
 ### Opraveno
 - **Pravdivá hláška při neúspěšném načtení souboru** — aplikace rozlišuje

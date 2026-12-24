@@ -49,11 +49,19 @@ verze datových modelů.
 
 - Produkční URL: **https://superjvf.cz/** (JVF), nástroje
   **/udm** a **/zxml** (přepisy ve `vercel.json`, Vite `base: '/'`; staré
-  `/jvf_viewer/` a `?mode=…` se trvale přesměrují). `cz-dtm-utils.vercel.app`
-  a `www.superjvf.cz` se trvale (308) přesměrují na `superjvf.cz` (hlavní
-  adresa pro vyhledávače: `canonical`, sitemap). Stránka **/about** =
+  `/jvf_viewer/`, `/jzm` a `?mode=…` se trvale přesměrují). `cz-dtm-utils.vercel.app`
+  a `www.superjvf.cz` se trvale přesměrují na `superjvf.cz` (hlavní
+  adresa pro vyhledávače: `canonical`, sitemap). Všechna trvalá přesměrování
+  ve `vercel.json` mají `"permanent": true` (308), ne `statusCode`. Stránka **/about** =
   text O aplikaci jako statické HTML pro vyhledávače (`jvf_viewer/aboutPage.ts`,
   generuje se při buildu z `INFO_CONTENT_HTML`).
+- **Mezipaměť prohlížeče** (`headers` ve `vercel.json`): `/assets/*` (názvy
+  s otiskem obsahu od Vite) `max-age=31536000, immutable`; `/symboly/*` den
+  + `stale-while-revalidate` týden; `/fixtures/*` a `/podklady/*` hodinu
+  (bez otisku v názvu). HTML zůstává na výchozím `max-age=0` Vercelu. Do
+  `/assets/` nedávat nic bez otisku v názvu (žádná složka `public/assets/`).
+- **Proxy terénu** `api/dmr5g.ts` (edge funkce v kořeni repa) je jen pro
+  vlastní stránku — viewer ji volá relativně, hlavičky CORS záměrně nevrací.
 
 ### Verzování — CalVer (semver-kompatibilní)
 
@@ -146,12 +154,11 @@ cz-dtm-utils/              # npm workspaces monorepo
 │   │   │   # Konvence názvů: {nazev_objektu}-{typ_geometrie}.xsd
 │   │   │   # Typy geometrie v názvu: -bod, -linie, -plocha, -defbod
 │   │   └── ext/gml/             # GML 3.2 schémata
-│   └── samples/1.4.3/   # Ukázkové JVF soubory (sdíleno i pro testy topologie)
-│       ├── ukazka_ZPS.xml       # Základní prostorová situace (body)
-│       ├── ukazka_DI.xml        # Dopravní infrastruktura
-│       ├── ukazka_GAD.xml
-│       ├── ukazka_KI.xml
-│       └── ukazka_OPL.xml
+│   └── samples/<verze>/ # Ukázkové soubory — JEDINÝ zdroj (testy parseru i topologie,
+│       │                #   samplegen.py); ukázky vieweru z nich kopíruje plugin
+│       │                #   copySamples (jvf_viewer/vite.config.ts) do public/fixtures/
+│       ├── 1.4.3/               # ukazka_ZPS/DI/KI/OPL/GAD/NS.xml, chybové a změnové ukázky
+│       ├── 1.5.0.1/, udm-2.1.1/, zxml-1.4.2.1/, zxml-1.5.1.6/
 ├── jvf_topology/        # Topologická validace (jvf-topology)
 │   ├── src/1.4.3/
 │   │   ├── index.ts           # runAllChecks, runTopologyChecks, re-exporty
@@ -201,8 +208,18 @@ cz-dtm-utils/              # npm workspaces monorepo
     │                          #   featureList, featureFilterChips, featureRecordDetail)
     ├── src/**/*.test.ts       # unit testy čisté logiky (Vitest, vedle kódu)
     ├── src/testing/dtm.ts     # pomocníci testů (záznam, typ, soubor bez parseru)
+    ├── public/fixtures/       # ukázky: v gitu jen test_*.xml a zxml_ukazkova_data.xml,
+    │                          #   11 ukázek kopie ze jvf_parser/samples (v .gitignore)
     └── e2e/                   # Playwright (klikací testy)
 ```
+
+**TypeScript konfigurace.** `tsconfig.base.json` v kořeni = společné (přísné)
+nastavení čtyř knihoven; jejich `tsconfig.json` nesou jen `extends` a cesty.
+Viewer má vlastní mírnější `tsconfig.json` (bez `noUncheckedIndexedAccess`
+a `exactOptionalPropertyTypes`) a `tsconfig.node.json` pro soubory mimo
+`src/` (Vite/Vitest/Playwright konfigurace, `aboutPage.ts`, `e2e/`). Kořenový
+`npm run typecheck` kontroluje i `api/` (`api/tsconfig.json`), `scripts/`
+(`scripts/tsconfig.json`) a `jvf_parser/scripts/` (`tsconfig.scripts.json`).
 
 UDM (Univerzální datový model ČKZ) 2.1.1: XSD, specifikace a knihovna
 symbolů v `jvf_parser/docs/udm-2.1.1/`; generátory v `scripts/udm/`
@@ -214,6 +231,12 @@ značky Katalogu DTM ČR z `jvf_viewer/public/symboly`).
 `jvf_parser/docs/zxml-*/`, symbologie SŽ ze stylů SLD v exportu LDM
 (`istem_export_LDM_*.sqlite`) v `jvf_parser/docs/zxml-1.5.1.6/{sld,ldm}/`;
 skripty v `scripts/zxml/` (výtah SLD, styly, generátor ukázek `samplegen.py`).
+
+Generátory v Pythonu: přehled skript → výstup → vstup v `scripts/README.md`,
+balíky (`ezdxf`, `pymupdf`, `svgelements`) připnuté v
+`scripts/requirements.txt` (`python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements.txt`).
+`build-dxf-templates.py` při každém spuštění změní jen metadata výkresu
+(datum, GUID) — necommitovat, pokud se šablona nemění.
 
 ## Dialekty JVF DTM (UDM, ŽXML) a režimy aplikace
 
@@ -251,8 +274,9 @@ Přidání dalšího dialektu / verze:
 7. Viewer: režim v `APP_MODES` (`state/appMode.ts` — název, cesta, titulek),
    přepis cesty ve `vercel.json`, barevné schéma v
    `scripts/viewer/build-app-themes.ts` (→ `src/app-themes.css`), barva
-   odznaku v `app-m3.css`, ukázky s `data-mode` v `index.html`, info modal,
-   CHANGELOG.
+   odznaku v `app-m3.css`, ukázky s `data-mode` v `index.html` (soubor do
+   `jvf_parser/samples/<id>/`, název do `SAMPLE_FIXTURES` ve
+   `jvf_viewer/vite.config.ts` a do `.gitignore`), info modal, CHANGELOG.
 
 ### Aktualizace verze datového modelu
 
