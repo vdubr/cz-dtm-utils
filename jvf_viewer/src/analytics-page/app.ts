@@ -100,6 +100,8 @@ interface Sel {
 const OVERLAY: Record<string, string> = { dtm: 'DTM', kn: 'katastr nemovitostí' };
 const TERRAIN: Record<string, string> = { overlay: 'přes překryv', toggle: 'přepínačem', basemap: 'kvůli podkladu' };
 const BASEMAP: Record<string, string> = { none: 'bez podkladu', ortofoto: 'ortofoto', zm: 'základní mapa' };
+/** Fáze chyby načtení souboru (`file_error.stage`); ostatní (`parse`, …) = „chyba zpracování". */
+const FILE_ERROR_STAGE: Record<string, string> = { read: 'chyba čtení', render: 'chyba zobrazení', data: 'chyba stažení dat verze' };
 /** Název formátu podle režimu (odmítnuté soubory). */
 const TOOL_NAME: Record<string, string> = { jvf: 'JVF', udm: 'UDM', zxml: 'ŽXML' };
 /** Název nástroje z id v události (i starší `jzm` → ŽXML). */
@@ -283,7 +285,7 @@ function describe(v: Visit): Row[] {
       case 'ms': label = 'Zapnuto měření'; small = (a[0] ?? '').toUpperCase(); break;
       case 'kq': label = 'Dotaz do katastru'; small = (a[0] ?? '').toUpperCase(); break;
       case 'mc': label = 'Přepnut nástroj'; small = toolName(a[0], ''); break;
-      case 'fe': label = 'Soubor se nepodařilo načíst'; small = a[1] === 'read' ? 'chyba čtení' : a[1] === 'render' ? 'chyba zobrazení' : 'chyba zpracování'; break;
+      case 'fe': label = 'Soubor se nepodařilo načíst'; small = FILE_ERROR_STAGE[a[1] ?? ''] ?? 'chyba zpracování'; break;
       case 'fr':
         label = 'Soubor odmítnut';
         small = a[0] === 'tool' ? `formát ${toolName(a[1], '')} (nevydaný nástroj)` : `nepodporovaná verze ${a[1] ?? ''}`;

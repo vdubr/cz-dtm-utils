@@ -241,7 +241,7 @@ test.describe('Měření: chyby načtení souboru', () => {
 });
 
 test.describe('/analytics: uživatelé a zpětná vazba', () => {
-  test('chyba načtení: popisek podle fáze (čtení / zpracování / zobrazení)', async ({ page }) => {
+  test('chyba načtení: popisek podle fáze (čtení / zpracování / zobrazení / data verze)', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('cz-dtm-analytics:key', 'phx_test'));
     await page.route('https://eu.posthog.com/api/**', async (route) => {
       const q = (JSON.parse(route.request().postData() ?? '{}') as { query?: { query?: string } }).query?.query ?? '';
@@ -252,6 +252,7 @@ test.describe('/analytics: uživatelé a zpětná vazba', () => {
             ['v1', '2026-12-02T10:01:00', 1764666060, 'fe jvf read', 'superjvf.cz', '', 'CZ:52'],
             ['v1', '2026-12-02T10:02:00', 1764666120, 'fe jvf parse', 'superjvf.cz', '', 'CZ:52'],
             ['v1', '2026-12-02T10:03:00', 1764666180, 'fe jvf render', 'superjvf.cz', '', 'CZ:52'],
+            ['v1', '2026-12-02T10:04:00', 1764666240, 'fe jvf data', 'superjvf.cz', '', 'CZ:52'],
           ];
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
     });
@@ -261,6 +262,9 @@ test.describe('/analytics: uživatelé a zpětná vazba', () => {
     await expect(days).toContainText('chyba čtení');
     await expect(days).toContainText('chyba zpracování');
     await expect(days).toContainText('chyba zobrazení');
+    await expect(days).toContainText('chyba stažení dat verze');
+    // Jen fáze `parse` je „chyba zpracování" (`data` už ne).
+    await expect(days.getByText('chyba zpracování', { exact: true })).toHaveCount(1);
   });
 
   test('přístupy jednoho uživatele mají ID kraje (HK-1), filtr podle uživatele, zpětná vazba', async ({ page }) => {

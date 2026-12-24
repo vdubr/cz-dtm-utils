@@ -95,6 +95,8 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   je v panelu kontroly vybraný nález a karta po kliknutí do mapy se zavře
   bez výběru, zvýraznění se vrátí na nález (ve 2D i 3D). Dřív zmizelo,
   i když nález zůstal v panelu označený.
+- Interní: přehled `/analytics` u neúspěšného načtení souboru rozlišuje
+  „chybu stažení dat verze" (dřív „chyba zpracování").
 
 ### Nevydané — UDM
 > Nástroj **UDM** je hotový, ale v produkčním buildu vypnutý

@@ -41,7 +41,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** nový e2e test na starém kódu selže, na novém projde;
     `CHANGELOG` → Opraveno.
 
-- [ ] **T7 — `/analytics`: popisek fáze `data`** — položka 8
+- [x] **T7 — `/analytics`: popisek fáze `data`** — položka 8
   - „chyba stažení dat verze"; ostatní neznámé fáze dál „chyba zpracování".
   - **Akceptace:** unit/e2e test popisku, pokud existuje vzor; jinak ruční
     ověření v resume.
