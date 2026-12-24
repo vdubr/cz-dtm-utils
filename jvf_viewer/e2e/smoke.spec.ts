@@ -904,6 +904,14 @@ test.describe('Přepínání 2D / 3D', () => {
   for (const kind of ['prvek', 'chyba'] as const) {
     test(`vybraný ${kind === 'prvek' ? 'prvek' : 'nález kontroly'} se přenese do 3D a zpět do 2D`, async ({ page }) => {
       await loadSample(page);
+      const viewState = () => page.evaluate(() => {
+        const v = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug.olMap.getView();
+        return { center: v.getCenter()!, animating: v.getAnimating() };
+      });
+      // Doběhne úvodní přiblížení na data (fit 600 ms po načtení) — souběžná
+      // animace by jinak mohla přebít přiblížení na výběr.
+      await expect.poll(async () => (await viewState()).animating).toBe(false);
+      const before = (await viewState()).center;
       if (kind === 'prvek') {
         await page.locator('#btn-features').click();
         await page.locator('.feature-row').first().click();
@@ -918,17 +926,13 @@ test.describe('Přepínání 2D / 3D', () => {
       }
       await expect.poll(() => page.evaluate(() =>
         (window as unknown as { __jvfDebug: JvfDebug }).__jvfDebug.highlight2d())).toBeGreaterThan(0);
-      const centerOf = () => page.evaluate(() => {
-        const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;
-        return d.olMap.getView().getCenter()!;
-      });
-      // Počkat na doběhnutí animace přiblížení na výběr, pak mapu odsunout.
+      const centerOf = async () => (await viewState()).center;
+      // Počkat na konec animace přiblížení na výběr: pohled se pohnul a už se
+      // neanimuje (dva stejné vzorky středu by prošly i před jejím začátkem).
       await expect.poll(async () => {
-        const a = await centerOf();
-        await page.waitForTimeout(150);
-        const b = await centerOf();
-        return Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
-      }).toBeLessThan(0.01);
+        const s = await viewState();
+        return !s.animating && Math.hypot(s.center[0]! - before[0]!, s.center[1]! - before[1]!) > 0.01;
+      }).toBe(true);
       const selected = await centerOf();
       await page.evaluate(() => {
         const d = (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug;

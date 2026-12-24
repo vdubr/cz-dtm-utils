@@ -46,7 +46,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
   - **Akceptace:** unit/e2e test popisku, pokud existuje vzor; jinak ruční
     ověření v resume.
 
-- [ ] **T8 — Stabilní test přenosu výběru 2D ↔ 3D** — položka 9
+- [x] **T8 — Stabilní test přenosu výběru 2D ↔ 3D** — položka 9
   - Čekat na skutečný konec animace (`view.getAnimating()` nebo změna středu).
   - **Akceptace:** `--repeat-each=20` pro oba případy (prvek, nález) 40/40;
     test nijak neoslaben.
