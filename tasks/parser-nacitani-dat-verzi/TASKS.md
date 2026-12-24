@@ -87,7 +87,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     případné výjimky jsou v testu vyjmenované s komentářem, data
     `symbology.ts` ani `variantAttrMap.ts` se nemění.
 
-- [ ] **T9 — (volitelné) Úklid veřejného API parseru** — README §F, R9
+- [x] **T9 — (volitelné) Úklid veřejného API parseru** — README §F, R9
   - Explicitní exporty v `jvf_parser/src/index.ts`, `@deprecated` u aliasů 1.4.3.
   - **Závislosti:** T3, T6. Lze přeskočit.
   - **Akceptace:** `npm run build && npm run typecheck && npm test` zelené;

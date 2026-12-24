@@ -1,10 +1,87 @@
-// Nejdřív celé veřejné API 1.4.3 (doménové typy, ENTITY_CATALOG=1.4.3 pro
-// zpětnou kompatibilitu, enumy, sdílené atributy, registr verzí)…
-export * from './1.4.3/index.js';
+/**
+ * Veřejné API `jvf-parser` — výslovný seznam exportů (#24 T9). Data verzí
+ * se čtou přes funkce s argumentem verze (`getEntityCatalog`,
+ * `getEnumLabels`, …); konstanty jen verze 1.4.3 zůstávají jako zastaralé
+ * aliasy.
+ */
+import { ENTITY_CATALOG as ENTITY_CATALOG_143 } from './1.4.3/generated/entities.js';
+import { ENUM_LABELS as ENUM_LABELS_143 } from './1.4.3/generated/enum-labels.js';
 
-// …a poté verzní router, jehož `parseJvfDtm` (dispatch dle verze, R3/R4)
-// přebíjí stejnojmenný export z 1.4.3 (explicitní re-export uvedený jako
-// poslední má v použitém bundleru přednost před `export *`).
+// Doménové typy (z `jvf-dtm-types`).
+export type {
+  CommonAttributes,
+  DoprovodneInformace,
+  Geometry,
+  GmlLineString,
+  GmlMultiCurve,
+  GmlPoint,
+  GmlPolygon,
+  JvfDtm,
+  ObjektovyTyp,
+  ObsahovaCast,
+  OblastKompletniZPSTyp,
+  OblastKompletniZPSZaznam,
+  TypZapisu,
+  ZaznamObjektu,
+  ZapisObjektuType,
+} from './1.4.3/index.js';
+
+// Registr verzí a dialektů (z `jvf-dtm-types`) — viewer importuje verze přes parser.
+export {
+  JVF_VERSIONS,
+  JVF_VERSION_STRUCTURE,
+  structureOf,
+  DEFAULT_VERSION,
+  LATEST_JVF_VERSION,
+  isSupportedVersion,
+  isJvfBaseVersion,
+  allSupportedVersions,
+  baseJvfVersionOf,
+  formatVersionLabel,
+  DIALECTS,
+  getDialect,
+  dialectOf,
+  dialectVersionId,
+  rawDialectVersion,
+  isDialectVersion,
+  UDM_VERSIONS,
+  ZXML_VERSIONS,
+} from './1.4.3/index.js';
+export type {
+  JvfVersion,
+  JvfBaseVersion,
+  JvfStructure,
+  UdmVersion,
+  ZxmlVersion,
+  DialectVersion,
+  DialectId,
+  DialectDef,
+} from './1.4.3/index.js';
+
+/**
+ * Katalog entit **jen verze 1.4.3**.
+ * @deprecated Použij `getEntityCatalog(verze)` — katalog podle verze souboru.
+ */
+export const ENTITY_CATALOG = ENTITY_CATALOG_143;
+/**
+ * Číselníky **jen verze 1.4.3**.
+ * @deprecated Použij `getEnumLabels(verze)` / `labelForAttribute(…, verze)`.
+ */
+export const ENUM_LABELS = ENUM_LABELS_143;
+// Typy generovaného katalogu a sdílených atributů 1.4.3.
+export type { EntityMeta, EntityAttrsMap } from './1.4.3/index.js';
+export type {
+  SharedAttrsZPS,
+  SharedAttrsDefBod,
+  SharedAttrsTI,
+  SharedAttrsPasemTI,
+  SharedAttrsZPS_TI,
+  SharedAttrsDI,
+  SharedAttrsPasemDI,
+  SharedAttrsZameru,
+} from './1.4.3/index.js';
+
+// Verzní router — `parseJvfDtm` vybere parser podle verze souboru (R3/R4).
 export {
   parseJvfDtm,
   parseJvfDtmWithData,
