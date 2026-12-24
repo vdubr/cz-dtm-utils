@@ -9,7 +9,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — Hlavičky mezipaměti ve `vercel.json`** — README §A, R1
+- [x] **T1 — Hlavičky mezipaměti ve `vercel.json`** — README §A, R1
   - Přidat `headers` pro `/assets/(.*)`, `/symboly/(.*)`, `/fixtures/(.*)`,
     `/podklady/(.*)`.
   - **Závislosti:** žádné.
