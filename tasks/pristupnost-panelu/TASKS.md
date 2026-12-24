@@ -36,7 +36,7 @@ ovládání myší beze změny (R8).
     otevřel (ověřeno v `e2e/keyboard.spec.ts` pro O aplikaci, Legendu
     a potvrzovací dialog; zbylá dvě ručně).
 
-- [ ] **T3 — Pohyb šipkami v seznamu (společná funkce)** — README §A, R4
+- [x] **T3 — Pohyb šipkami v seznamu (společná funkce)** — README §A, R4
   - `src/ui/rovingFocus.ts` s `attachRovingFocus` a `focusKey`.
   - **Závislosti:** T1.
   - **Akceptace:** společná; funkce je použitelná nad libovolným
