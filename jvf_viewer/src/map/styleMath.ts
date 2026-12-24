@@ -61,11 +61,6 @@ export function flatCoordsToRing(flat: number[], dim: number): number[][] {
   return ring;
 }
 
-/** Resolve pixel stroke width from katalog mm value (1mm ≈ 3.78px at 96dpi, scale for screen legibility) */
-export function mmToPx(mm: number): number {
-  return Math.max(1, mm * 3.78);
-}
-
 /**
  * Convert dash pattern from mm (on paper at REFERENCE_SCALE) to px on screen
  * at the given map resolution. Zoom-dependent — dash grows/shrinks with zoom.

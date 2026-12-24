@@ -274,7 +274,9 @@ three.js scénu, testuje e2e (`npm run test:e2e -w jvf-viewer`).
   v rámci refaktoru), nese komentář `// dnešní chování — viz …`.
 
 **Směr závislostí ve vieweru** (`jvf_viewer/src`). Vrstvy zdola nahoru:
-`util/` → `state/` (smí jen `util/` a `jvf-*`) → `map/`, `viewer3d/` → `view/`
+`util/` → `state/` (smí jen `util/` a `jvf-*`) → `style/` (vzhled prvku
+nezávislý na vykreslování — `ResolvedStyle`, vzhled dialektu; smí jen
+`state/`, `util/`) → `map/`, `viewer3d/` → `view/`
 (propisuje stav do obou zobrazení; smí `map/` i `viewer3d/`, nesmí `ui/`)
 → `ui/` → `main.ts` (nikdo ho neimportuje). `analytics.ts` a `feedbackSurvey.ts` jsou
 průřezové — smí je importovat kdokoli, samy importují jen `state/`. Sdílený

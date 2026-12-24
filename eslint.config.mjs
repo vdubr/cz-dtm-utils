@@ -5,9 +5,10 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 // ── Směr závislostí ve vieweru (jvf_viewer/src) ─────────────────────────────
-// Vrstvy zdola nahoru: util → state → map / viewer3d → view → ui → main.ts.
-// `view/` propisuje stav do obou zobrazení (synchronizace, zvýraznění) —
-// smí map/ i viewer3d/, nesmí ui/; ui/ a main.ts ho smí.
+// Vrstvy zdola nahoru: util → state → style → map / viewer3d → view → ui → main.ts.
+// `style/` je vzhled prvku nezávislý na vykreslování (sdílí ho 2D i 3D) —
+// smí jen state/ a util/. `view/` propisuje stav do obou zobrazení
+// (synchronizace, zvýraznění) — smí map/ i viewer3d/, nesmí ui/; ui/ a main.ts ho smí.
 // `analytics.ts` a `feedbackSurvey.ts` jsou průřezové (smí je importovat
 // kdokoli, samy importují jen `state/`). Hlídá vestavěné `no-restricted-imports`
 // (regex na relativní cestu importu); cykly hlídá `npm run lint:cycles` (madge).
@@ -35,6 +36,7 @@ const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patter
 
 const MSG_STATE = 'state/ je spodní vrstva — smí importovat jen util/, jvf-* a průřezové analytics / feedbackSurvey.';
 const MSG_UTIL = 'util/ je nejspodnější vrstva — neimportuje nic z aplikace.';
+const MSG_STYLE = 'style/ je vzhled nezávislý na vykreslování — smí importovat jen state/, util/ a jvf-*; 2D patří do map/, 3D do viewer3d/.';
 const MSG_UP = 'map/ a viewer3d/ neimportují z ui/ ani view/ — stav patří do state/, ovládání do ui/, propisování do obou zobrazení do view/.';
 const MSG_VIEW = 'view/ je pod ui/ — neimportuje z ui/; ovládání patří do ui/, stav do state/.';
 const MSG_MAP_3D = 'Nová vazba map → viewer3d není povolená (R8); sdílenou logiku dát do neutrálního modulu.';
@@ -42,16 +44,16 @@ const MSG_3D_MAP = 'Nová vazba viewer3d → map není povolená (R8); sdílený
 
 /**
  * Zmrazené výjimky R8 (stav k zadání stav-zobrazeni-a-smer-zavislosti):
- * soubor → moduly sousední vrstvy, které smí importovat. Odstraní je
- * zadání vzhled-prvku-jedno-misto (#23) a rozdeleni-velkych-modulu (#26).
+ * soubor → moduly sousední vrstvy, které smí importovat. Vzhled prvku
+ * (`ResolvedStyle`, `MAX_SYMBOL_PX`, barvy změn) bere 3D ze `style/`
+ * (zadání rozdeleni-velkych-modulu #26).
  */
 const MAP_TO_3D = {
   'map/measure.ts': ['measure3d'],
   'map/parcelQuery.ts': ['quickClick', 'threeScene', 'parcel3d'],
 };
 const VIEWER3D_TO_MAP = {
-  'viewer3d/threeScene.ts': ['jvfLayers'],
-  'viewer3d/lineSymbols3d.ts': ['jvfLayers', 'lineSymbols\\.generated'],
+  'viewer3d/lineSymbols3d.ts': ['lineSymbols\\.generated'],
   'viewer3d/basemapTexture.ts': ['cuzk'],
   'viewer3d/measure3d.ts': ['measureMath'],
 };
@@ -59,11 +61,15 @@ const VIEWER3D_TO_MAP = {
 const layerRules = [
   {
     files: [`${VIEWER}/util/**`],
-    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d', 'state'], MSG_UTIL), DENY_MAIN),
+    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d', 'style', 'state'], MSG_UTIL), DENY_MAIN),
   },
   {
     files: [`${VIEWER}/state/**`],
-    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d'], MSG_STATE), DENY_MAIN),
+    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d', 'style'], MSG_STATE), DENY_MAIN),
+  },
+  {
+    files: [`${VIEWER}/style/**`],
+    rules: restrict(denyDirs(['ui', 'view', 'map', 'viewer3d'], MSG_STYLE), DENY_MAIN),
   },
   {
     files: [`${VIEWER}/map/**`],

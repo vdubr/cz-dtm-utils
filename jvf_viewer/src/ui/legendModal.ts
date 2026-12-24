@@ -18,7 +18,7 @@ import {
   type ResolvedStyle,
   type VariantStyle,
 } from '../map/jvfLayers.js';
-import { markDialectObjekty } from '../map/dialectStyle.js';
+import { markDialectObjekty } from '../style/dialectStyle.js';
 import { compareContentParts, contentPartTitle } from '../state/contentParts.js';
 import { attachSearchClear, matchesSearch, normalizeSearch } from './searchField.js';
 import { buildGeometryIcon, type SwatchKind } from './symbolSwatch.js';

@@ -10,7 +10,7 @@ import {
   resolveStyleForZaznam,
   type ResolvedLineStroke,
   type ResolvedStyle,
-} from '../map/jvfLayers.js';
+} from '../style/resolveStyle.js';
 import { addLineSymbols3d, addRepeatSymbols3d, countLineSymbols3d, lineSymbolDash3d } from './lineSymbols3d.js';
 import {
   shouldHighlightZapis,
@@ -62,7 +62,7 @@ const HIGHLIGHT_COLOR = 0x39ff14;
  * Barvy pro vizualizaci changeset záznamů (`ZapisObjektu` ∈ {i, u, d})
  * ve 3D scéně: 'i' — nové zeleně, 'u' — editované oranžově, 'd' — mazané
  * sytě červeně. Odvozené z 2D barev (`ZAPIS_HIGHLIGHT_COLORS` v
- * `map/jvfLayers.ts`), aby uživatel poznal stejné objekty napříč režimy.
+ * `style/resolveStyle.ts`), aby uživatel poznal stejné objekty napříč režimy.
  */
 const ZAPIS_HIGHLIGHT_HEX = Object.fromEntries(
   Object.entries(ZAPIS_HIGHLIGHT_COLORS).map(([z, c]) => [z, parseInt(c.stroke.slice(1), 16)]),

@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
-import type { ResolvedStyle } from '../map/jvfLayers.js';
+import type { ResolvedStyle } from '../style/resolveStyle.js';
 import { LINE_SYMBOLS, type LineSymbolMetrics } from '../map/lineSymbols.generated.js';
 import { fetchSymbolSvg } from '../util/symbols.js';
 import { requestThreeRender } from './renderRequest.js';

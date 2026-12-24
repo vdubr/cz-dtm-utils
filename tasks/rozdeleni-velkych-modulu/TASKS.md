@@ -70,7 +70,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
     místě", zvýraznění, přiblížení z Přehledu prvků, měření ve 3D a dotaz na
     parcelu fungují; `threeScene.ts` má pod 600 řádků.
 
-- [ ] **T8 — `style/resolveStyle.ts`** — R5, R6
+- [x] **T8 — `style/resolveStyle.ts`** — R5, R6
   - Přesunout řešení vzhledu z `map/jvfLayers.ts`; `jvfLayers.ts` ho dál
     vyváží (R3). 3D moduly (`threeScene.ts` / `sceneBuilder.ts`,
     `lineSymbols3d.ts`) přepnout na import ze `style/`.

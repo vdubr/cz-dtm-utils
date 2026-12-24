@@ -6,7 +6,6 @@ import {
   adaptiveIconScale,
   dashMmToPx,
   flatCoordsToRing,
-  mmToPx,
 } from './styleMath';
 
 describe('konstanty', () => {
@@ -33,16 +32,6 @@ describe('adaptiveIconScale', () => {
   it('resolution <= 0 → SVG_PX_TO_METERS (jako resolution 1)', () => {
     expect(adaptiveIconScale(0)).toBe(SVG_PX_TO_METERS);
     expect(adaptiveIconScale(-2)).toBe(SVG_PX_TO_METERS);
-  });
-});
-
-describe('mmToPx', () => {
-  it('1 mm ≈ 3,78 px, minimum 1 px', () => {
-    expect(mmToPx(1)).toBeCloseTo(3.78, 12);
-    expect(mmToPx(0.5)).toBeCloseTo(1.89, 12);
-    expect(mmToPx(0.25)).toBe(1); // 0,945 px → minimum
-    expect(mmToPx(0)).toBe(1);
-    expect(mmToPx(-1)).toBe(1);
   });
 });
 

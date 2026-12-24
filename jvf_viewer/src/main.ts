@@ -7,7 +7,7 @@ import { openFeedbackModal } from './ui/feedbackModal.js';
 import { hasSentFeedback } from './state/feedbackSent.js';
 import { type JvfDtm, type ObjektovyTyp } from 'jvf-parser';
 import { runAllChecks } from 'jvf-topology';
-import { markDialectObjekty } from './map/dialectStyle.js';
+import { markDialectObjekty } from './style/dialectStyle.js';
 import { appModeDef, getAppMode, onAppModeChange } from './state/appMode.js';
 import { getActiveVersion, onActiveVersionChange, setActiveVersion } from './state/activeVersion.js';
 import { prefetchVersionData } from './state/versionData.js';
