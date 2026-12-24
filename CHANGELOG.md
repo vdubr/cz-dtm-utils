@@ -18,7 +18,8 @@ verzování používá [CalVer](https://calver.org/) ve tvaru `YYYY.MM.DD`.
   oko kategorie je hned za hlavičkou; fokus zůstává na místě i při
   překreslení seznamu (rozbalení, filtr, hledání). Esc panel zavře
   a vrátí fokus na tlačítko „Přehled prvků“. ID záznamu jde dál označit
-  myší a zkopírovat.
+  myší a zkopírovat. Panel kontroly: stejně — Enter / šipky rozbalí
+  skupinu nálezů, Enter na nálezu přiblíží na prvek.
 - **Okna ovladatelná klávesnicí** — O aplikaci, Legenda, potvrzovací
   dialogy, protokol chyb a zpětná vazba po otevření převezmou fokus
   (Legenda do hledání, dialog na hlavní tlačítko), tabulátor zůstává

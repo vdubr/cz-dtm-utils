@@ -305,6 +305,70 @@ test.describe('Přehled prvků — klávesnice', () => {
   });
 });
 
+test.describe('Panel kontroly — klávesnice', () => {
+  test('Enter na hlavičce skupiny nálezů rozbalí, Enter na řádku přiblíží na prvek, Esc zavře panel', async ({ page }) => {
+    await loadSample(page);
+    await page.focus('#btn-validate');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#error-panel')).toBeVisible();
+    // Za filtry Vše / Chyby / Varování je seznam — jedna zastávka tabulátoru.
+    await page.focus('.error-filters .filter-btn:last-child');
+    await page.keyboard.press('Tab');
+    const header = page.locator('#error-list .error-group-header').first();
+    await expect(header).toBeFocused();
+    await expect(header).toHaveJSProperty('tagName', 'BUTTON');
+    await expect(header).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#error-list [data-focus-key][tabindex="0"]')).toHaveCount(1);
+
+    await page.keyboard.press('Enter');
+    await expect(header).toHaveAttribute('aria-expanded', 'true');
+    await expect(header).toBeFocused();
+
+    // Šipka dolů na první nález s objektem; Enter ho vybere a přiblíží.
+    await page.keyboard.press('ArrowDown');
+    const row = page.locator('#error-list .error-row.has-target').first();
+    await expect(row).toBeFocused();
+    await expect(row).toHaveAttribute('role', 'button');
+    const resolution = () => page.evaluate(() =>
+      (window as unknown as { __jvfDebug: { olMap: import('ol/Map').default } }).__jvfDebug.olMap.getView().getResolution()!);
+    const before = await resolution();
+    await page.keyboard.press('Enter');
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect.poll(() => highlighted2d(page)).not.toBeNull();
+    await expect.poll(resolution).toBeLessThan(before);
+    await expect(row).toBeFocused();
+
+    // Šipka vlevo: z řádku na hlavičku, pak sbalit.
+    await page.keyboard.press('ArrowLeft');
+    await expect(header).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(header).toHaveAttribute('aria-expanded', 'false');
+    await expect(row).toBeHidden();
+    // Šipka vpravo rozbalí znovu, Esc zavře panel s návratem fokusu.
+    await page.keyboard.press('ArrowRight');
+    await expect(header).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#error-panel')).toBeHidden();
+    await expect(page.locator('#btn-validate')).toBeFocused();
+  });
+});
+
+test.describe('Panel projektů — klávesnice (beze změny, rozhodnutí T1)', () => {
+  test('hlavička sbalí seznam Enterem, akce řádku jsou tlačítka v pořadí tabulátoru', async ({ page }) => {
+    await loadSample(page);
+    await page.focus('#projects-header');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#projects-header')).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#projects-header')).toHaveAttribute('aria-expanded', 'true');
+    // Přiblížit, skrýt, odebrat — klik na řádek je jen zkratka tlačítka přiblížení.
+    for (const cls of ['project-zoom-btn', 'project-visibility-btn', 'project-remove-btn']) {
+      await page.keyboard.press('Tab');
+      expect((await active(page)).className).toContain(cls);
+    }
+  });
+});
+
 test.describe('Modální okna — fokus', () => {
   test('O aplikaci: fokus v okně, tabulátor nevyjde ven, Esc zavře a vrátí fokus na spouštěč', async ({ page }) => {
     await page.focus('#btn-app-launcher');

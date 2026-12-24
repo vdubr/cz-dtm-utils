@@ -64,7 +64,7 @@ ovládání myší beze změny (R8).
     funguje myší i klávesnicí a skupinu nerozbaluje; výběr prvku klikem
     v mapě fokus z mapy nepřesune; ID záznamu jde označit myší a zkopírovat.
 
-- [ ] **T6 — Panel kontroly (a panel projektů podle T1)** — README §C, R1, R2, R4
+- [x] **T6 — Panel kontroly (a panel projektů podle T1)** — README §C, R1, R2, R4
   - **Závislosti:** T3.
   - **Akceptace:** společná; `e2e/keyboard.spec.ts`: Enter na hlavičce
     skupiny nálezů rozbalí, Enter na řádku přiblíží na prvek; panel projektů

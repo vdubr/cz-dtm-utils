@@ -906,6 +906,17 @@ button.layer-item {
   letter-spacing: 0.1px;
 }
 .error-group-code { font-family: var(--md-sys-typescale-mono); font-size: 12px; }
+/* Hlavička skupiny nálezů je tlačítko — bez vzhledu tlačítka prohlížeče
+   (horní dělicí čára a pozadí podle závažnosti zůstávají z tříd). */
+button.error-group-header {
+  width: 100%;
+  border-left: 0;
+  border-right: 0;
+  color: inherit;
+  text-align: left;
+}
+.error-group-header:focus-visible,
+.error-row:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
 .error-row,
 .feature-row {
   min-height: 40px;
