@@ -24,7 +24,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
     čtyři moduly a seznam funkcí, které #22 už přesunulo jinam; pokud některé
     ze tří zadání hotové není, práce se zde zastaví a zadání zůstane TODO.
 
-- [ ] **T1 — `viewer3d/sceneState.ts`** — R4
+- [x] **T1 — `viewer3d/sceneState.ts`** — R4
   - Přesunout `SceneState`, proměnnou stavu, značky objektů a předvolby;
     ostatní kód v `threeScene.ts` čte stav přes `getSceneState()`.
   - **Závislosti:** T0.

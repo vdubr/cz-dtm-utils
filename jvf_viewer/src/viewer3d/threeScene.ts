@@ -46,16 +46,42 @@ import { trackMapMove } from '../analytics.js';
 import { SVG_BASE } from '../util/symbols.js';
 import { timed } from '../util/perf.js';
 import { requestThreeRender, takeThreeRenderRequest } from './renderRequest.js';
+import {
+  DATA_TAG,
+  HIGHLIGHT_TAG,
+  TERRAIN_TAG,
+  getSceneState,
+  setSceneState,
+  getSceneGeneration,
+  nextSceneGeneration,
+  isCurrentScene,
+  getBackground,
+  setBackgroundPref,
+  getUseSvgSymbols,
+  setUseSvgSymbolsPref,
+  isTerrainVisible,
+  setTerrainVisiblePref,
+  getBasemap,
+  setBasemapPref,
+  getBasemapOpacity,
+  setBasemapOpacityPref,
+  getZExaggeration,
+  setZExaggerationPref,
+  getThreeCanvasSize,
+  type OrbitState,
+  type SceneState,
+} from './sceneState.js';
 
-// Tag for scene objects that can be rebuilt/toggled (excludes lights, grid, etc.)
-const DATA_TAG = 'jvfData';
-// Značky záznamu pro viditelnost (`RecordTags`: klíč vrstvy kvalifikovaný
-// projektem, typ změny, úroveň, …) jedním objektem pod `RECORD_TAGS_PROP`.
-// DATA_TAG zůstává čistý elementName kvůli identifikaci prvků (highlight, pick).
-// Tag for highlight objects (exclude from clearSceneObjects — they live in a parallel group)
-const HIGHLIGHT_TAG = 'jvfHighlight';
-/** Tag pro terén — zůstává ve scéně i při rebuildSceneGeometry. */
-const TERRAIN_TAG = 'terrain';
+// Stav scény a předvolby — viewer3d/sceneState.ts (R4, R3).
+export {
+  getUseSvgSymbols,
+  isTerrainVisible,
+  getBasemap,
+  getZExaggeration,
+  isThreeSceneReady,
+  getThreeCanvasSize,
+} from './sceneState.js';
+
 const HIGHLIGHT_COLOR = 0x39ff14;
 
 /**
@@ -177,74 +203,6 @@ const TERRAIN_BUFFER_MULTI_M = 800;
 /** Rozlišení terénního meshe (vertexů na hranu). */
 const TERRAIN_RESOLUTION = 256;
 
-type DragMode = 'none' | 'orbit' | 'pan';
-
-interface OrbitState {
-  dragMode: DragMode;
-  prevMouse: { x: number; y: number };
-  spherical: { theta: number; phi: number; radius: number };
-  center: THREE.Vector3;
-}
-
-interface SceneState {
-  scene: THREE.Scene;
-  camera: THREE.PerspectiveCamera;
-  renderer: THREE.WebGLRenderer;
-  animFrameId: number | null;
-  initialRadius: number;
-  cx: number;
-  cy: number;
-  cz: number;
-  /** Bbox JVF dat v S-JTSK (před aplikací centroidu). Null pokud scéna nemá data. */
-  dataBbox: BBox | null;
-  /**
-   * Bboxy (S-JTSK), pro které se stahuje terén. Jeden projekt → `[dataBbox]`.
-   * Více projektů → jeden bbox PER projekt (viz `TERRAIN_BUFFER_MULTI_M`),
-   * takže se nestahuje prázdná plocha mezi vzdálenými projekty.
-   */
-  terrainBboxes: BBox[];
-  /** Buffer (okolí v m) přidaný ke každému `terrainBboxes` při stahování. */
-  terrainBuffer: number;
-  objekty: ObjektovyTyp[];
-  orbit: OrbitState;
-  pivotMarker: THREE.Object3D;
-  /** Pomocná mřížka — vyměňuje se při změně pozadí (jiné barvy pro světlé/tmavé). */
-  grid: THREE.GridHelper;
-  /**
-   * Terénní skupiny (mesh + vrstevnice) — jedna per `terrainBboxes`. Žijí
-   * napříč rebuildSceneGeometry. Prázdné pole = terén ještě nenačten / vypnut.
-   */
-  terrainMeshes: THREE.Group[];
-  /** AbortController pro odstranění všech DOM event listenerů při dispose */
-  controlsAbort: AbortController;
-  /**
-   * Seznam SVG sprite objektů (Point features s `useSvgSymbols`) aktuálně
-   * ve scéně. Udržuje se explicitně (naplňuje `buildSceneObjects`, maže
-   * `clearSceneObjects`), aby `updateSpriteVisibility` — volaná při KAŽDÉM
-   * pohybu kamery (orbit/pan/zoom) — nemusela dělat `scene.traverse` přes
-   * celou scénu, jen iterovat tuto malou podmnožinu.
-   */
-  spriteObjects: THREE.Object3D[];
-  /** Prohlížeč odebral WebGL kontext (`webglcontextlost`), scéna se nekreslí. */
-  contextLost: boolean;
-}
-
-let state: SceneState | null = null;
-
-/**
- * Generace 3D scény — zvyšuje se v `initThreeScene` i `disposeThreeScene`.
- * Asynchronní funkce, které po `await` sahají na `state`, si ji uloží na
- * začátku a po `await` při neshodě výsledky uvolní a skončí: `state` mezitím
- * mohl zaniknout, ale hlavně to může být **jiná** (novější) scéna — nový
- * soubor ve 3D dělá dispose + init — a samotné `if (!state)` to nepozná.
- */
-let sceneGeneration = 0;
-
-/** Je scéna generace `gen` pořád ta aktuální (a existuje)? */
-function isCurrentScene(gen: number): boolean {
-  return gen === sceneGeneration && state !== null;
-}
-
 /**
  * Probíhající načítání terénu aktuální scény — souběžná volání
  * `ensureTerrainLoaded` (automatické po startu scény + tlačítko Terén)
@@ -280,6 +238,7 @@ export function onContextRestored(listener: () => void): () => void {
 
 /** Je kontext aktuální 3D scény ztracený? */
 export function isThreeContextLost(): boolean {
+  const state = getSceneState();
   return state?.contextLost ?? false;
 }
 
@@ -290,6 +249,7 @@ export function isThreeContextLost(): boolean {
  * Vrací `true`, pokud se o obnovu žádalo.
  */
 export function requestThreeContextRestore(): boolean {
+  const state = getSceneState();
   if (!state?.contextLost) return false;
   const ext = loseContextExts.get(state.renderer.domElement);
   if (!ext) return false;
@@ -304,6 +264,7 @@ export function requestThreeContextRestore(): boolean {
 
 /** Jen e2e (dev háček `loseContext3d`): nasimuluje ztrátu WebGL kontextu. */
 export function loseThreeContextForTest(): boolean {
+  const state = getSceneState();
   if (!state || state.contextLost) return false;
   const ext = loseContextExts.get(state.renderer.domElement);
   if (!ext) return false;
@@ -346,25 +307,6 @@ function computeObjectVisibility(obj: THREE.Object3D): boolean {
 function recordTagsOf(obj: THREE.Object3D): RecordTags | undefined {
   return obj.userData[RECORD_TAGS_PROP] as RecordTags | undefined;
 }
-
-/** Aktuální barva pozadí 3D scény. Uchovává se mimo `state`, aby volba
- *  přežila re-init při přepnutí 2D ↔ 3D a při rebuildu geometrie.
- *  Výchozí je světlé pozadí — barvy prvků z Katalogu ČÚZK počítají se
- *  světlým podkladem (stejně jako 2D mapa). */
-let currentBackground = '#ffffff';
-
-/** Přepínač: renderovat Point features jako SVG sprity (true) nebo jako
- *  `THREE.Points` (false, původní chování). Platí jen pro 3D. */
-let useSvgSymbols = false;
-
-/** Přepínač zobrazení terénu (ČÚZK DMR5G). Persistuje přes re-init scény. */
-let terrainVisible = false;
-
-/** Zvolený podklad na terénu ('none' = hypsometrie). Persistuje přes re-init. */
-let currentBasemap: BasemapKind | 'none' = 'none';
-
-/** Průhlednost podkladové textury (0–1). Persistuje přes re-init. */
-let basemapOpacity = 0.85;
 
 /** Čítač requestů podkladu — zahazuje zastaralé asynchronní výsledky
  *  při rychlém přepínání vrstev. */
@@ -443,6 +385,7 @@ function getSvgTexture(svgFile: string): THREE.Texture {
       setSpriteRealSize(sprite, w * SVG_PX_TO_METERS, h * SVG_PX_TO_METERS);
     }
     // Strop velikosti na obrazovce i bez pohybu kamery.
+    const state = getSceneState();
     if (state) updateSpriteVisibility(state.spriteObjects, state.camera, state.renderer.domElement.clientHeight);
     requestThreeRender(); // načtená textura značky
   };
@@ -474,7 +417,8 @@ function createGrid(background: string): THREE.GridHelper {
 }
 
 export function setThreeBackground(color: string): void {
-  currentBackground = color;
+  const state = getSceneState();
+  setBackgroundPref(color);
   if (state) {
     state.scene.background = new THREE.Color(color);
     // Vyměnit mřížku za variantu čitelnou na novém pozadí (GridHelper má
@@ -493,20 +437,13 @@ export function setThreeBackground(color: string): void {
   }
 }
 
-export function getUseSvgSymbols(): boolean {
-  return useSvgSymbols;
-}
-
 export function setUseSvgSymbols(value: boolean): void {
-  if (useSvgSymbols === value) return;
-  useSvgSymbols = value;
+  const state = getSceneState();
+  if (getUseSvgSymbols() === value) return;
+  setUseSvgSymbolsPref(value);
   // Při běžící scéně znovu postav objekty (kamera zůstane).
-  if (state) rebuildSceneGeometry(lastZExaggeration);
+  if (state) rebuildSceneGeometry(getZExaggeration());
 }
-
-/** Naposledy použitá hodnota zExaggeration — potřebujeme ji, když
- *  rebuildujeme scénu mimo UI (např. při přepnutí SVG toggle). */
-let lastZExaggeration = 1;
 
 /**
  * Nejmenší výška SVG ikony bodu na obrazovce (px). Menší ikona by byla
@@ -516,6 +453,7 @@ let lastZExaggeration = 1;
 const MIN_SPRITE_PX = 6;
 
 function updateCamera(camera: THREE.PerspectiveCamera, orbit: OrbitState): void {
+  const state = getSceneState();
   const { spherical, center } = orbit;
   const x =
     center.x +
@@ -810,7 +748,7 @@ function buildSceneObjects(
                 : makePointsMaterial();
               return new THREE.Points(geomPt, mat);
             };
-            if (useSvgSymbols && s.pointSvg) {
+            if (getUseSvgSymbols() && s.pointSvg) {
               // Sprite s SVG texturou — fyzická velikost v metrech podle
               // nativních rozměrů SVG (konvence ČÚZK Katalog: 1 SVG-px =
               // 0,01 mm na papíře × 1:500 = 0,005 m v terénu).
@@ -1035,7 +973,7 @@ export function initThreeScene(
   zExaggeration = 1
 ): void {
   disposeThreeScene();
-  sceneGeneration++;
+  nextSceneGeneration();
 
   // Fresh orbit state per session (žádné module-level globals, aby HMR a reinit
   // neskládali starou a novou scénu dohromady).
@@ -1050,7 +988,7 @@ export function initThreeScene(
   const height = canvas.clientHeight;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(currentBackground);
+  scene.background = new THREE.Color(getBackground());
 
   const camera = new THREE.PerspectiveCamera(60, width / height, 1, 10000000);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -1077,7 +1015,7 @@ export function initThreeScene(
   scene.add(dirLight);
 
   // Grid helper — barvy podle aktuálního pozadí (světlé/tmavé)
-  const grid = createGrid(currentBackground);
+  const grid = createGrid(getBackground());
   scene.add(grid);
 
   // Compute centroid AND bbox from all points
@@ -1102,7 +1040,7 @@ export function initThreeScene(
   const cy = count > 0 ? sumY / count : 0;
   const cz = count > 0 ? sumZ / count : 0;
 
-  lastZExaggeration = zExaggeration;
+  setZExaggerationPref(zExaggeration);
   const spriteObjects: THREE.Object3D[] = [];
   timed('scene3d', () => buildSceneObjects(scene, objekty, cx, cy, cz, zExaggeration, spriteObjects));
 
@@ -1165,11 +1103,13 @@ export function initThreeScene(
     e.preventDefault();
     if (animFrameId !== null) cancelAnimationFrame(animFrameId);
     animFrameId = null;
+    const state = getSceneState();
     if (state) state.contextLost = true;
     console.warn('[3D] WebGL kontext ztracen');
     for (const listener of contextLostListeners) listener();
   }, { signal: controlsAbort.signal });
   canvas.addEventListener('webglcontextrestored', () => {
+    const state = getSceneState();
     if (state) state.contextLost = false;
     requestThreeRender();
     if (animFrameId === null) animate();
@@ -1197,7 +1137,7 @@ export function initThreeScene(
       : [];
   const terrainBuffer = terrainMulti ? TERRAIN_BUFFER_MULTI_M : TERRAIN_BUFFER_M;
 
-  state = {
+  const state: SceneState = {
     scene,
     camera,
     renderer,
@@ -1218,6 +1158,7 @@ export function initThreeScene(
     spriteObjects,
     contextLost: false,
   };
+  setSceneState(state);
   Object.defineProperty(state, 'animFrameId', {
     get() { return animFrameId; },
     set(v) { animFrameId = v; },
@@ -1229,12 +1170,12 @@ export function initThreeScene(
   // Scéna se kreslí hned, terén dobíhá na pozadí. Selhání se ohlásí
   // posluchačům (`onTerrainLoadFailed`) a terén se vypne; výsledek zaniklé
   // scény `ensureTerrainLoaded` zahodí bez chyby, takže se nehlásí.
-  if (terrainVisible && terrainBboxes.length > 0) {
-    const gen = sceneGeneration;
+  if (isTerrainVisible() && terrainBboxes.length > 0) {
+    const gen = getSceneGeneration();
     ensureTerrainLoaded().catch((err: unknown) => {
-      if (gen !== sceneGeneration) return;
+      if (gen !== getSceneGeneration()) return;
       console.error('[terén] automatické načtení selhalo', err);
-      terrainVisible = false;
+      setTerrainVisiblePref(false);
       for (const listener of terrainLoadFailedListeners) listener(err);
     });
   }
@@ -1243,8 +1184,9 @@ export function initThreeScene(
 // Rebuild only geometry (preserves camera). Terén zůstává ve scéně, jen
 // přepočítáme Y souřadnice jeho vertexů dle nového zExaggeration.
 export function rebuildSceneGeometry(zExaggeration: number): void {
+  const state = getSceneState();
   if (!state) return;
-  lastZExaggeration = zExaggeration;
+  setZExaggerationPref(zExaggeration);
   clearThreeHighlight();
   clearSceneObjects(state.scene, state.spriteObjects);
   buildSceneObjects(state.scene, state.objekty, state.cx, state.cy, state.cz, zExaggeration, state.spriteObjects);
@@ -1268,6 +1210,7 @@ export function rebuildSceneGeometry(zExaggeration: number): void {
  * No-op bez 3D scény — stav je globální a uplatní se při příštím buildu.
  */
 export function refreshThreeVisibility(scope?: { layerKey?: string }): void {
+  const state = getSceneState();
   if (!state) return;
   const onlyLayer = scope?.layerKey;
   state.scene.traverse((obj) => {
@@ -1286,8 +1229,9 @@ export function refreshThreeVisibility(scope?: { layerKey?: string }): void {
 }
 
 export function disposeThreeScene(): void {
+  const state = getSceneState();
   // Nová generace i bez scény — rozběhnuté načítání patří k zaniklé scéně.
-  sceneGeneration++;
+  nextSceneGeneration();
   if (!state) return;
   if (state.animFrameId !== null) {
     cancelAnimationFrame(state.animFrameId);
@@ -1305,14 +1249,10 @@ export function disposeThreeScene(): void {
   }
   state.terrainMeshes = [];
   state.renderer.dispose();
-  state = null;
+  setSceneState(null);
 }
 
 // ── Terén (ČÚZK DMR5G) ───────────────────────────────────────────────────────
-
-export function isTerrainVisible(): boolean {
-  return terrainVisible;
-}
 
 /**
  * Zapne/vypne terén. Při zapnutí (a existujících datech) asynchronně stáhne
@@ -1322,7 +1262,8 @@ export function isTerrainVisible(): boolean {
  *         uncheck checkboxu.
  */
 export async function setTerrainVisible(visible: boolean): Promise<void> {
-  terrainVisible = visible;
+  const state = getSceneState();
+  setTerrainVisiblePref(visible);
   if (!state) return;
   if (visible) {
     await ensureTerrainLoaded();
@@ -1339,13 +1280,14 @@ export async function setTerrainVisible(visible: boolean): Promise<void> {
  * selhání jedné (např. jeden projekt mimo pokrytí DMR5G) neshodí ostatní.
  */
 function ensureTerrainLoaded(): Promise<void> {
+  const state = getSceneState();
   if (!state || state.terrainBboxes.length === 0) return Promise.resolve();
   if (state.terrainMeshes.length > 0) {
     for (const mesh of state.terrainMeshes) mesh.visible = true;
     requestThreeRender();
     return Promise.resolve();
   }
-  const gen = sceneGeneration;
+  const gen = getSceneGeneration();
   if (terrainLoad?.gen === gen) return terrainLoad.promise;
   const promise = loadTerrainForScene(gen).finally(() => {
     if (terrainLoad?.promise === promise) terrainLoad = null;
@@ -1356,6 +1298,7 @@ function ensureTerrainLoaded(): Promise<void> {
 
 /** Stáhne a vloží terén do scény generace `gen` (jeden běh, viz `ensureTerrainLoaded`). */
 async function loadTerrainForScene(gen: number): Promise<void> {
+  let state = getSceneState();
   if (!state) return;
   const centroid: [number, number, number] = [state.cx, state.cy, state.cz];
   const buffer = state.terrainBuffer;
@@ -1365,10 +1308,11 @@ async function loadTerrainForScene(gen: number): Promise<void> {
         buffer,
         resolution: TERRAIN_RESOLUTION,
         centroid,
-        zExaggeration: lastZExaggeration,
+        zExaggeration: getZExaggeration(),
       })
     )
   );
+  state = getSceneState();
   // Scéna mohla mezitím zaniknout nebo být nahrazená novou (přepnutí 2D/3D,
   // nový soubor) — zahodit výsledky a nehlásit chybu (patří k zaniklé scéně).
   if (!isCurrentScene(gen) || !state) {
@@ -1401,7 +1345,7 @@ async function loadTerrainForScene(gen: number): Promise<void> {
   }
   // Byl-li zvolen podklad, aplikuj ho na nové meshe. Fire-and-forget:
   // selhání podkladu nesmí rozbít terén ani scénu.
-  if (currentBasemap !== 'none' || overlayTextureLayers().length > 0) {
+  if (getBasemap() !== 'none' || overlayTextureLayers().length > 0) {
     void applyCurrentBasemap().catch((err) => {
       console.error('[basemap] načtení podkladu selhalo', err);
     });
@@ -1409,10 +1353,6 @@ async function loadTerrainForScene(gen: number): Promise<void> {
 }
 
 // ── Podkladová mapa na terénu (ČÚZK ZM / Ortofoto) ──────────────────────────
-
-export function getBasemap(): BasemapKind | 'none' {
-  return currentBasemap;
-}
 
 /**
  * Zvolí podkladovou mapu texturovanou na terén DMR. `'none'` vrátí
@@ -1422,7 +1362,7 @@ export function getBasemap(): BasemapKind | 'none' {
  * @throws při síťové chybě (žádná dlaždice) — volající handluje UI stav.
  */
 export async function setBasemap(kind: BasemapKind | 'none'): Promise<void> {
-  currentBasemap = kind;
+  setBasemapPref(kind);
   await applyCurrentBasemap();
 }
 
@@ -1432,11 +1372,12 @@ export async function setBasemap(kind: BasemapKind | 'none'): Promise<void> {
  * Dlaždice se zpracují paralelně; zastaralý výsledek zahodí `reqId`.
  */
 async function applyCurrentBasemap(): Promise<void> {
+  const state = getSceneState();
   const reqId = ++basemapRequestId;
-  const gen = sceneGeneration;
+  const gen = getSceneGeneration();
   if (!state || state.terrainMeshes.length === 0) return;
   const overlays = overlayTextureLayers();
-  if (currentBasemap === 'none' && overlays.length === 0) {
+  if (getBasemap() === 'none' && overlays.length === 0) {
     for (const mesh of state.terrainMeshes) {
       removeBasemapFromTerrain(mesh); // odebere i podrobný výřez
       detailKeys.delete(mesh);
@@ -1445,12 +1386,12 @@ async function applyCurrentBasemap(): Promise<void> {
     return;
   }
   const request = {
-    basemap: currentBasemap,
+    basemap: getBasemap(),
     overlays,
-    background: currentBackground,
+    background: getBackground(),
   };
   // Bez podkladu (jen překryvy přes pozadí) plná sytost textury.
-  const opacity = currentBasemap === 'none' ? 1 : basemapOpacity;
+  const opacity = getBasemap() === 'none' ? 1 : getBasemapOpacity();
   await Promise.all(
     state.terrainMeshes.map(async (mesh) => {
       const bbox = getTerrainRealBbox(mesh);
@@ -1523,11 +1464,12 @@ function clearTerrainDetail(mesh: THREE.Group): void {
 }
 
 async function updateTerrainDetail(): Promise<void> {
+  const state = getSceneState();
   if (!state || state.terrainMeshes.length === 0) return;
   const reqId = ++detailRequestId;
-  const gen = sceneGeneration;
+  const gen = getSceneGeneration();
   const overlays = overlayTextureLayers();
-  if (currentBasemap === 'none' && overlays.length === 0) {
+  if (getBasemap() === 'none' && overlays.length === 0) {
     for (const mesh of state.terrainMeshes) clearTerrainDetail(mesh);
     return;
   }
@@ -1537,8 +1479,8 @@ async function updateTerrainDetail(): Promise<void> {
   const grid = half / 2;
   const cx = Math.round(center[0] / grid) * grid;
   const cy = Math.round(center[1] / grid) * grid;
-  const opacity = currentBasemap === 'none' ? 1 : basemapOpacity;
-  const signature = JSON.stringify([currentBasemap, overlays, currentBackground]);
+  const opacity = getBasemap() === 'none' ? 1 : getBasemapOpacity();
+  const signature = JSON.stringify([getBasemap(), overlays, getBackground()]);
 
   await Promise.all(state.terrainMeshes.map(async (mesh) => {
     const real = getTerrainRealBbox(mesh);
@@ -1560,13 +1502,13 @@ async function updateTerrainDetail(): Promise<void> {
     const key = `${signature}|${patch.minX},${patch.minY},${patch.maxX},${patch.maxY}`;
     if (detailKeys.get(mesh) === key) return;
     const texture = await loadTerrainTexture(patch, {
-      basemap: currentBasemap,
+      basemap: getBasemap(),
       overlays,
-      background: currentBackground,
+      background: getBackground(),
       maxPx: DETAIL_PX,
       transparentBorder: true,
     });
-    if (reqId !== detailRequestId || !isCurrentScene(gen) || !state?.terrainMeshes.includes(mesh)) {
+    if (reqId !== detailRequestId || !isCurrentScene(gen) || !getSceneState()?.terrainMeshes.includes(mesh)) {
       texture.dispose();
       return;
     }
@@ -1586,10 +1528,11 @@ export async function refreshTerrainTexture(): Promise<void> {
 
 /** Nastaví průhlednost podkladové textury (0–1). */
 export function setBasemapOpacity(value: number): void {
-  basemapOpacity = Math.max(0, Math.min(1, value));
+  const state = getSceneState();
+  setBasemapOpacityPref(Math.max(0, Math.min(1, value)));
   if (!state) return;
   for (const mesh of state.terrainMeshes) {
-    setBasemapOpacityOnTerrain(mesh, basemapOpacity);
+    setBasemapOpacityOnTerrain(mesh, getBasemapOpacity());
   }
   requestThreeRender();
 }
@@ -1599,6 +1542,7 @@ export function setBasemapOpacity(value: number): void {
  * Terénní meshe jsou v disposeThreeScene uvolněny automaticky při re-init scény.
  */
 export function invalidateTerrainCache(): void {
+  const state = getSceneState();
   clearTerrainCache();
   clearBasemapTextureCache();
   if (!state) return;
@@ -1614,6 +1558,7 @@ export function invalidateTerrainCache(): void {
 // směru kamery. forward/back = podél pohledu promítnutého do vodorovné roviny,
 // left/right = strafe kolmo na pohled, up/down = svisle.
 export function walk3d(direction: 'forward' | 'back' | 'left' | 'right' | 'up' | 'down'): void {
+  const state = getSceneState();
   if (!state) return;
   const { camera, orbit } = state;
   // Kamerový forward (normalizovaný) a right vektor
@@ -1643,6 +1588,7 @@ export function walk3d(direction: 'forward' | 'back' | 'left' | 'right' | 'up' |
 // Nastav nový pivot (bod, kolem kterého se orbit toci) — zachová polohu kamery
 // a jen přesměruje pohled + přepočítá sférické souřadnice.
 export function setPivot(worldX: number, worldY: number, worldZ: number): void {
+  const state = getSceneState();
   if (!state) return;
   const { camera, orbit } = state;
   orbit.center.set(worldX, worldY, worldZ);
@@ -1675,6 +1621,7 @@ function raycastDataObjectsFromClient(
   clientX: number,
   clientY: number
 ): THREE.Intersection[] | null {
+  const state = getSceneState();
   if (!state) return null;
   const raycaster = raycasterFromClient(state, clientX, clientY, true);
   const { scene } = state;
@@ -1773,6 +1720,7 @@ export function pickFeaturesFromClient(
 }
 
 export function zoom3d(direction: 'in' | 'out'): void {
+  const state = getSceneState();
   if (!state) return;
   const factor = direction === 'in' ? 0.85 : 1.18;
   state.orbit.spherical.radius = Math.max(1, state.orbit.spherical.radius * factor);
@@ -1780,6 +1728,7 @@ export function zoom3d(direction: 'in' | 'out'): void {
 }
 
 export function rotate3d(axis: 'yaw-left' | 'yaw-right' | 'tilt-up' | 'tilt-down'): void {
+  const state = getSceneState();
   if (!state) return;
   const step = Math.PI / 24; // 7.5°
   const sph = state.orbit.spherical;
@@ -1791,6 +1740,7 @@ export function rotate3d(axis: 'yaw-left' | 'yaw-right' | 'tilt-up' | 'tilt-down
 }
 
 export function resetThreeCamera(): void {
+  const state = getSceneState();
   if (!state) return;
   state.orbit.spherical.theta = 0;
   state.orbit.spherical.phi = Math.PI / 3;
@@ -1800,6 +1750,7 @@ export function resetThreeCamera(): void {
 }
 
 export function resizeThreeScene(canvas: HTMLCanvasElement): void {
+  const state = getSceneState();
   if (!state) return;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -1818,6 +1769,7 @@ export function resizeThreeScene(canvas: HTMLCanvasElement): void {
  * to — bez prefixu projektu a bez rozlišení duplicitních ID).
  */
 function findSceneObjects(elementName: string, objectId: string): THREE.Object3D[] {
+  const state = getSceneState();
   if (!state) return [];
   const scene = state.scene;
   for (const key of ['jvfObjectId', 'jvfDtmId'] as const) {
@@ -1856,6 +1808,7 @@ function computeObjectsBox(objs: THREE.Object3D[]): THREE.Box3 | null {
 let highlightedRef3d: FeatureRef | null = null;
 
 export function clearThreeHighlight(): void {
+  const state = getSceneState();
   highlightedRef3d = null;
   if (!state) return;
   const toRemove: THREE.Object3D[] = [];
@@ -1882,6 +1835,7 @@ export function clearThreeHighlight(): void {
  *   3. Billboard kruh kolem těžiště bboxu jako výrazný marker
  */
 export function highlightThreeFeature(elementName: string, objectId: string): void {
+  const state = getSceneState();
   if (!state) return;
   clearThreeHighlight();
   const objs = findSceneObjects(elementName, objectId);
@@ -1984,6 +1938,7 @@ export function zoomToThreeExtent(
   maxX: number,
   maxY: number
 ): void {
+  const state = getSceneState();
   if (!state) return;
   const box = new THREE.Box3(
     new THREE.Vector3(minX - state.cx, 0, state.cy - maxY),
@@ -2008,6 +1963,7 @@ export function zoomToThreeExtent(
  */
 /** Počet značek v liniích ve 3D scéně (0 bez scény) — ladění, e2e. */
 export function getLineSymbol3dCount(): number {
+  const state = getSceneState();
   return state ? countLineSymbols3d(state.scene) : 0;
 }
 
@@ -2020,6 +1976,7 @@ export function getScene3dStats(): {
   objects: number; drawCalls: number; frames: number; sprites: number; spritesLoaded: number; spritesVisible: number;
   dotsVisible: number; maxSpritePx: number;
 } | null {
+  const state = getSceneState();
   if (!state) return null;
   const { camera } = state;
   const pxPerMeter = (state.renderer.domElement.clientHeight || 600) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
@@ -2048,11 +2005,13 @@ export function getScene3dStats(): {
 
 /** Právě zvýrazněný záznam ve 3D scéně (pro e2e přes `__jvfDebug`); `null` bez scény / zvýraznění. */
 export function getThreeHighlightedRef(): FeatureRef | null {
+  const state = getSceneState();
   return state ? highlightedRef3d : null;
 }
 
 /** Počet zvýrazňovacích objektů ve 3D scéně (pro e2e přes `__jvfDebug`); `null` bez scény. */
 export function getThreeHighlightCount(): number | null {
+  const state = getSceneState();
   if (!state) return null;
   let n = 0;
   state.scene.traverse((obj) => {
@@ -2066,6 +2025,7 @@ export function getThreeHighlightCount(): number | null {
  * (pro e2e kontrolu filtrů přes `__jvfDebug`). `null` bez scény.
  */
 export function getVisibleRecords3d(): Map<string, RecordTags | undefined> | null {
+  const state = getSceneState();
   if (!state) return null;
   const out = new Map<string, RecordTags | undefined>();
   state.scene.traverse((o) => {
@@ -2076,6 +2036,7 @@ export function getVisibleRecords3d(): Map<string, RecordTags | undefined> | nul
 }
 
 export function zoomToThreeFeature(elementName: string, objectId: string): void {
+  const state = getSceneState();
   if (!state) return;
   const objs = findSceneObjects(elementName, objectId);
   const box = computeObjectsBox(objs);
@@ -2097,12 +2058,14 @@ export function zoomToThreeFeature(elementName: string, objectId: string): void 
 
 /** Plynulá animace orbit.center a radius. */
 function animateCameraTo(target: THREE.Vector3, targetRadius: number, durationMs = 500): void {
+  const state = getSceneState();
   if (!state) return;
   const startCenter = state.orbit.center.clone();
   const startRadius = state.orbit.spherical.radius;
   const startTime = performance.now();
 
   function step(): void {
+    const state = getSceneState();
     if (!state) return;
     const t = Math.min(1, (performance.now() - startTime) / durationMs);
     // easeInOutCubic
@@ -2119,31 +2082,24 @@ function animateCameraTo(target: THREE.Vector3, targetRadius: number, durationMs
 // Scéna: x = X − cx, z = cy − Y, y = (Z − cz) · převýšení. Měření drží body
 // v S-JTSK se skutečnou výškou, scénu jen kreslí.
 
-/** Je 3D scéna inicializovaná? */
-export function isThreeSceneReady(): boolean {
-  return state !== null;
-}
-
-/** Aktuální převýšení Z ve scéně. */
-export function getZExaggeration(): number {
-  return lastZExaggeration;
-}
-
 /** Souřadnice scény → S-JTSK [X, Y, skutečné Z] (převod v `sceneCoords.ts`). */
 export function sceneToSjtsk(v: THREE.Vector3): [number, number, number] | null {
+  const state = getSceneState();
   if (!state) return null;
-  return toSjtsk(state, lastZExaggeration, v.x, v.y, v.z);
+  return toSjtsk(state, getZExaggeration(), v.x, v.y, v.z);
 }
 
 /** S-JTSK [X, Y, Z] → souřadnice scény (s aktuálním převýšením; převod v `sceneCoords.ts`). */
 export function sjtskToScene(x: number, y: number, z: number): THREE.Vector3 | null {
+  const state = getSceneState();
   if (!state) return null;
-  const [sx, sy, sz] = toScene(state, lastZExaggeration, x, y, z);
+  const [sx, sy, sz] = toScene(state, getZExaggeration(), x, y, z);
   return new THREE.Vector3(sx, sy, sz);
 }
 
 /** Promítne bod scény na souřadnice klienta (px); null, je-li za kamerou. */
 export function projectSceneToClient(v: THREE.Vector3): { x: number; y: number } | null {
+  const state = getSceneState();
   if (!state) return null;
   const p = v.clone().project(state.camera);
   if (p.z > 1 || p.z < -1) return null;
@@ -2165,6 +2121,7 @@ export interface MeasureHit {
  * (Three.js), takže slouží jako přichycení k hraně.
  */
 export function raycastForMeasure(clientX: number, clientY: number): MeasureHit[] {
+  const state = getSceneState();
   if (!state) return [];
   const raycaster = raycasterFromClient(state, clientX, clientY, true);
   const { scene } = state;
@@ -2192,6 +2149,7 @@ export function raycastForMeasure(clientX: number, clientY: number): MeasureHit[
 
 /** Bod na vodorovné rovině (výška scény `sceneY`) pod kurzorem. */
 export function rayPlaneFromClient(clientX: number, clientY: number, sceneY: number): THREE.Vector3 | null {
+  const state = getSceneState();
   if (!state) return null;
   const raycaster = raycasterFromClient(state, clientX, clientY, false);
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -sceneY);
@@ -2200,6 +2158,7 @@ export function rayPlaneFromClient(clientX: number, clientY: number, sceneY: num
 
 /** Přidá / odebere pomocný objekt (měření) do aktuální scény. */
 export function addSceneOverlay(obj: THREE.Object3D): void {
+  const state = getSceneState();
   if (state && obj.parent !== state.scene) {
     state.scene.add(obj);
     requestThreeRender();
@@ -2217,6 +2176,7 @@ export function removeSceneOverlay(obj: THREE.Object3D): void {
  * `fallbackZ`. Vrací body scény (s aktuálním převýšením).
  */
 export function drapeOnTerrain(points: ReadonlyArray<readonly number[]>, fallbackZ: number): THREE.Vector3[] {
+  const state = getSceneState();
   if (!state) return [];
   const surfaces: THREE.Object3D[] = [];
   for (const g of state.terrainMeshes) {
@@ -2241,12 +2201,6 @@ export function drapeOnTerrain(points: ReadonlyArray<readonly number[]>, fallbac
 
 /** Počet viditelných načtených dílů terénu (změna = přepočítat výšky přehozů). */
 export function getVisibleTerrainCount(): number {
+  const state = getSceneState();
   return state ? state.terrainMeshes.filter((g) => g.visible).length : 0;
-}
-
-/** Velikost vykreslovací plochy v px (pro tloušťku čar LineMaterial). */
-export function getThreeCanvasSize(): { width: number; height: number } | null {
-  if (!state) return null;
-  const c = state.renderer.domElement;
-  return { width: c.clientWidth, height: c.clientHeight };
 }
