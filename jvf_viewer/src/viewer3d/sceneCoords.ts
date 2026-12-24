@@ -3,7 +3,7 @@
  * (unit testy v `sceneCoords.test.ts`). Scéna má počátek ve středu dat
  * (`origin` = `cx`, `cy`, `cz` v S-JTSK), osa X scény = X S-JTSK, osa Y
  * scény = výška (Z × převýšení), osa Z scény = −Y S-JTSK. Obálky nad
- * aktuálním stavem scény (střed a převýšení) exportuje `threeScene.ts`.
+ * aktuálním stavem scény (střed a převýšení) jsou v `sceneProjection.ts`.
  */
 
 /** Střed scény v S-JTSK (metry). */

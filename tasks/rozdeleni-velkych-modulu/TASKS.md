@@ -64,7 +64,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
   - **Akceptace:** společná; zapnutí terénu, přepnutí podkladu, průhlednost
     a převýšení fungují (ručně; e2e síťové služby ČÚZK nevolá).
 
-- [ ] **T7 — `viewer3d/picking3d.ts`, `highlight3d.ts`, `sceneCoords.ts`** — R6
+- [~] **T7 — `viewer3d/picking3d.ts`, `highlight3d.ts`, `sceneCoords.ts`** — R6
   - **Závislosti:** T1, T5.
   - **Akceptace:** společná; výběr prvku klikem ve 3D, karta „Prvky v tomto
     místě", zvýraznění, přiblížení z Přehledu prvků, měření ve 3D a dotaz na
