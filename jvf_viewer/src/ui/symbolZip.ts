@@ -3,8 +3,15 @@
  * stylů SLD datového modelu DTMŽ) jako SVG v balíku ZIP se seznamem
  * `znaky.csv` — akce „Stáhnout SVG (ZIP)" v Legendě DTM (ui/legendModal.ts).
  */
-import { dialectOf, getEntityCatalog, getExtensionTable, getStyleTable, type Appearance, type StyleTable } from 'jvf-parser';
-import { listStyleVariants } from '../map/dialectStyle.js';
+import {
+  dialectOf,
+  getEntityCatalog,
+  getExtensionTable,
+  getStyleTable,
+  listStyleVariants,
+  type Appearance,
+  type StyleTable,
+} from 'jvf-parser';
 import { downloadBlob } from '../util/download.js';
 import { createZip, type ZipEntry } from '../util/zip.js';
 import { SVG_BASE } from '../util/symbols.js';

@@ -14,7 +14,10 @@ import {
   getExtensionTable,
   getStyleTable,
   katalogLookToAppearance,
+  labelForAttribute,
+  listLookVariants,
   lookSourceOf,
+  OTHER_VALUES_LABEL,
   parseJvfDtm,
   resolveAppearance,
   resolveExtensionAppearance,
@@ -22,6 +25,7 @@ import {
   resolveKatalogLook,
   resolveKatalogRepresentativeAppearance,
   resolveKatalogRepresentativeLook,
+  resolveKatalogVariantLooks,
   resolveLook,
   resolveRepresentativeAppearance,
   resolveRepresentativeLook,
@@ -220,6 +224,62 @@ describe('resolveLook — vynucená tabulka stylů (opts.styles, CAD)', () => {
         }
       }
     }
+  });
+});
+
+describe('listLookVariants — varianty legendy ve stejném pořadí zdrojů', () => {
+  const UDM = 'udm-2.1.1';
+  const ZXML = 'zxml-1.5.1.6';
+  const katalogOf = (o: { codeBase: string; codeSuffix: string }) =>
+    resolveKatalogVariantLooks(o).map((v) => ({ value: v.value, look: { source: 'katalog', look: v.look } }));
+
+  it('typ kreslený dialektem: jen varianty stylu dialektu (sloučené se základem)', () => {
+    const [code, style] = Object.entries(UDM_STYLES).find(([, s]) => (s.rules?.length ?? 0) > 0)!;
+    const [codeBase, codeSuffix] = code.split('-') as [string, string];
+    const variants = listLookVariants(UDM, { codeBase, codeSuffix });
+    expect(variants.length).toBeGreaterThan(0);
+    expect(variants.every((v) => v.look?.source === 'dialect')).toBe(true);
+    const rule = style.rules![0]!;
+    const [value, app] = Object.entries(rule.values)[0]!;
+    const hit = variants.find((v) => v.value === (labelForAttribute(rule.attr, value, UDM) ?? value));
+    expect(hit?.look).toEqual({ source: 'dialect', appearance: { ...style.base, ...app } });
+  });
+
+  it('čisté JVF: varianty Katalogu, bez rozšíření', () => {
+    const otKat = { codeBase: '0100000095', codeSuffix: '01' }; // podpěrné zařízení
+    expect(listLookVariants('1.4.3', otKat)).toEqual(katalogOf(otKat));
+    expect(listLookVariants('1.4.3', otKat).length).toBeGreaterThan(1);
+  });
+
+  it('ŽXML objekt JVF: varianty Katalogu, za nimi rozšíření SŽ (bez slučování se základem)', () => {
+    const o = { codeBase: '0100000101', codeSuffix: '01' }; // zařízení elektrické sítě
+    const katalog = katalogOf(o);
+    const variants = listLookVariants(ZXML, o);
+    expect(katalog.length).toBeGreaterThan(0);
+    expect(variants.slice(0, katalog.length)).toEqual(katalog);
+    const ext = variants.slice(katalog.length);
+    const rule = getExtensionTable(ZXML)!['0100000101-01']!.rules![0]!;
+    expect(ext.map((v) => v.look)).toEqual(
+      Object.values(rule.values).map((appearance) => ({ source: 'extension', appearance })),
+    );
+    expect(variants.some((v) => v.value === OTHER_VALUES_LABEL)).toBe(false);
+  });
+
+  it('ŽXML objekt JVF s jediným vzhledem Katalogu: „ostatní hodnoty" (reprezentativní) + rozšíření', () => {
+    const code = Object.keys(getExtensionTable(ZXML)!).find((k) => {
+      const [codeBase, codeSuffix] = k.split('-') as [string, string];
+      return resolveKatalogVariantLooks({ codeBase, codeSuffix }).length === 0;
+    })!;
+    const [codeBase, codeSuffix] = code.split('-') as [string, string];
+    const o = { codeBase, codeSuffix };
+    const variants = listLookVariants(ZXML, o);
+    expect(variants[0]).toEqual({ value: OTHER_VALUES_LABEL, look: resolveRepresentativeLook(ZXML, o) });
+    expect(variants.slice(1).every((v) => v.look?.source === 'extension')).toBe(true);
+  });
+
+  it('výsledek je v mezipaměti (stejné pole pro verzi a kód)', () => {
+    const o = { codeBase: '0100000101', codeSuffix: '01' };
+    expect(listLookVariants(ZXML, o)).toBe(listLookVariants(ZXML, o));
   });
 });
 

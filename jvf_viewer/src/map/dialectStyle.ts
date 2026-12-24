@@ -5,25 +5,24 @@
  * **O vzhledu nerozhoduje viewer**, ale sdílené pořadí `resolveLook`
  * z jvf-parser (stejné volá export do CAD): styl dialektu → rozšíření
  * číselníku dialektu (ŽXML: jen záznamy objektů JVF s hodnotou z rozšíření
- * SŽ, např. kabelová rezerva) → Katalog DTM ČR. Viewer si k typu pamatuje
- * jen **verzi projektu** (`markDialectObjekty`, WeakMap nad `ObjektovyTyp`
- * — stejné instance tečou do 2D vrstev, 3D scény i panelů) a z výsledku
- * staví cesty k SVG dialektu (`public/symboly/<id dialektu>/`).
+ * SŽ, např. kabelová rezerva) → Katalog DTM ČR; varianty legendy
+ * `listLookVariants`. Viewer si k typu pamatuje jen **verzi projektu**
+ * (`markDialectObjekty`, WeakMap nad `ObjektovyTyp` — stejné instance tečou
+ * do 2D vrstev, 3D scény i panelů) a z výsledku staví cesty k SVG dialektu
+ * (`public/symboly/<id dialektu>/`).
  */
 import {
   DEFAULT_VERSION,
   dialectOf,
-  getExtensionTable,
-  getObjectStyle,
   getStyleTable,
-  labelForAttribute,
+  listLookVariants,
   lookSourceOf,
   resolveLook,
   resolveRepresentativeLook,
   resolveRotationDeg,
   type Appearance,
   type KatalogLook,
-  type ObjectStyle,
+  type LookVariant,
   type ObjektovyTyp,
   type ResolvedLook,
   type ZaznamObjektu,
@@ -102,96 +101,28 @@ export function resolveTypeRepresentativeLook(ot: ObjektovyTyp): ViewerLook | un
   return toViewerLook(version, resolveRepresentativeLook(version, ot));
 }
 
-/** Popisek dlaždice se vzhledem pro hodnoty bez vlastního pravidla (legenda). */
-export const OTHER_VALUES_LABEL = 'ostatní hodnoty';
-
-/** Jedna hodnota (nebo kombinace hodnot) číselníku ve stylu dialektu. */
-export interface StyleVariant {
-  /** Atribut(y) — u složených pravidel spojené „ + ". */
-  attr: string;
-  /** Kód hodnoty — u složených pravidel spojené „ + ". */
-  value: string;
-  /** Český popisek z číselníku (u složených „ · "), chybí-li v číselníku, `undefined`. */
-  label: string | undefined;
-  /** Vzhled hodnoty — u stylu dialektu sloučený se základem, u rozšíření sám. */
-  app: Appearance;
-}
-
-/**
- * Varianty stylu objektu podle hodnot číselníků (pravidla `rules` a složená
- * `cases`) — jediný výčet pro Legendu DTM i balík znaků (ui/symbolZip.ts).
- * Rozšíření číselníků (`mergeBase: false`) se se základem neslučuje — stejně
- * jako v mapě (`resolveExtensionAppearance`).
- */
-export function listStyleVariants(style: ObjectStyle, version: string, mergeBase: boolean): StyleVariant[] {
-  const merge = (app: Appearance): Appearance => (mergeBase ? { ...style.base, ...app } : app);
-  const out: StyleVariant[] = [];
-  for (const rule of style.rules ?? []) {
-    for (const [value, app] of Object.entries(rule.values)) {
-      out.push({ attr: rule.attr, value, label: labelForAttribute(rule.attr, value, version), app: merge(app) });
-    }
-  }
-  for (const c of style.cases ?? []) {
-    const when = Object.entries(c.when);
-    out.push({
-      attr: when.map(([attr]) => attr).join(' + '),
-      value: when.map(([, value]) => value).join(' + '),
-      label: when.map(([attr, value]) => labelForAttribute(attr, value, version) ?? value).join(' · '),
-      app: merge(c.app),
-    });
-  }
-  return out;
-}
-
 /** Vzhled jedné hodnoty (nebo kombinace hodnot) číselníku — dlaždice legendy. */
-export interface DialectVariantLook {
-  /** Popisek hodnoty („přepínatelná", „sdělovací · kabelová rezerva"…). */
+export interface ViewerVariantLook {
+  /** Popisek hodnoty („přepínatelná", „sdělovací · kabelová rezerva", „ostatní hodnoty"…). */
   value: string;
-  look: DialectLook;
+  /** `undefined` jen u „ostatních hodnot" typu bez vzhledu Katalogu. */
+  look: ViewerLook | undefined;
 }
 
-/** Má vzhled vlastní kresbu (značku, souběžné čáry, značky podél linie)? */
-function hasOwnDrawing(app: Appearance): boolean {
-  return Boolean(app.symbol || app.lineSymbol || app.lines?.length || app.axis === false || app.ticksMm);
-}
-
-/** Varianty jsou statické (styly dialektu) — výpočet jednou na verzi a kód. */
-const variantLookCache = new Map<string, DialectVariantLook[]>();
+/** Varianty z parseru jsou v mezipaměti (verze + kód) — jejich převod taky. */
+const variantLookCache = new WeakMap<LookVariant[], ViewerVariantLook[]>();
 
 /**
- * Vzhledy objektového typu podle hodnot číselníků dle stylů dialektu —
- * Legenda DTM ukáže dlaždici pro každou, stejně jako mapa. Základní vzhled
- * jen s vlastní kresbou (značka, souběžné čáry), jinak by legendu zaplnily
- * obecné tečky a čáry.
- *
- * U objektů JVF v souboru dialektu jen hodnoty z rozšíření číselníků
- * (ostatní hodnoty kreslí Katalog DTM ČR). Prázdné = jediný vzhled.
+ * Vzhledy objektového typu podle hodnot číselníků (Legenda DTM) — výčet
+ * i pořadí `listLookVariants` z jvf-parser. Prázdné = jediný vzhled.
  */
-export function resolveDialectVariantLooks(ot: ObjektovyTyp): DialectVariantLook[] {
-  const version = versions.get(ot);
-  if (!version) return [];
-  const src = lookSourceOf(version, ot);
-  if (src.source !== 'dialect' && !src.hasExtension) return [];
-  const extension = src.source !== 'dialect';
-  const key = `${version}|${extension ? 'ext' : 'style'}|${ot.codeBase}-${ot.codeSuffix}`;
-  let looks = variantLookCache.get(key);
+export function resolveTypeVariantLooks(ot: ObjektovyTyp): ViewerVariantLook[] {
+  const version = versionOf(ot);
+  const variants = listLookVariants(version, ot);
+  let looks = variantLookCache.get(variants);
   if (!looks) {
-    const styles = extension ? getExtensionTable(version) : getStyleTable(version);
-    looks = computeVariantLooks(version, styles && getObjectStyle(styles, ot), extension);
-    variantLookCache.set(key, looks);
+    looks = variants.map((v) => ({ value: v.value, look: toViewerLook(version, v.look) }));
+    variantLookCache.set(variants, looks);
   }
   return looks;
-}
-
-function computeVariantLooks(version: string, style: ObjectStyle | undefined, extension: boolean): DialectVariantLook[] {
-  if (!style) return [];
-  const symbolDir = dialectOf(version)!.id;
-  const out = listStyleVariants(style, version, !extension).map((v) => ({
-    value: v.label ?? v.value,
-    look: look(symbolDir, v.app),
-  }));
-  if (out.length === 0) return [];
-  // Základ (ostatní hodnoty) první, má-li vlastní kresbu.
-  const base = !extension && hasOwnDrawing(style.base) ? look(symbolDir, style.base) : undefined;
-  return base ? [{ value: OTHER_VALUES_LABEL, look: base }, ...out] : out;
 }

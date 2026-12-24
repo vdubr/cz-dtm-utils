@@ -12,7 +12,13 @@
  * Katalog přes `katalogLookToAppearance`).
  */
 import type { ObjektovyTyp, ZaznamObjektu } from 'jvf-dtm-types';
-import { resolveKatalogLook, resolveKatalogRepresentativeLook, type KatalogLook } from '../katalog/resolve.js';
+import {
+  resolveKatalogLook,
+  resolveKatalogRepresentativeLook,
+  resolveKatalogVariantLooks,
+  type KatalogLook,
+} from '../katalog/resolve.js';
+import { listStyleVariants } from './variants.js';
 import {
   getExtensionTable,
   getObjectStyle,
@@ -22,7 +28,7 @@ import {
   resolveRepresentativeAppearance,
   usesDialectStyle,
 } from './resolve.js';
-import type { Appearance, StyleTable } from './types.js';
+import type { Appearance, ObjectStyle, StyleTable } from './types.js';
 
 type CodeKey = Pick<ObjektovyTyp, 'codeBase' | 'codeSuffix'>;
 
@@ -106,4 +112,84 @@ export function lookSourceOf(
 ): { source: 'dialect' | 'katalog'; hasExtension: boolean } {
   if (dialectTable(version, ot, opts)) return { source: 'dialect', hasExtension: false };
   return { source: 'katalog', hasExtension: Boolean(extensionTable(version, ot, opts)) };
+}
+
+/** Popisek varianty se vzhledem pro hodnoty bez vlastního pravidla (legenda). */
+export const OTHER_VALUES_LABEL = 'ostatní hodnoty';
+
+/** Vzhled jedné hodnoty (nebo kombinace hodnot) číselníku — dlaždice legendy. */
+export interface LookVariant {
+  /** Popisek hodnoty („přepínatelná", „sdělovací · kabelová rezerva", „ostatní hodnoty"…). */
+  value: string;
+  /** Vzhled hodnoty; `undefined` jen u „ostatních hodnot" typu bez vzhledu Katalogu. */
+  look: ResolvedLook | undefined;
+}
+
+/** Má vzhled vlastní kresbu (značku, souběžné čáry, značky podél linie)? */
+function hasOwnDrawing(app: Appearance): boolean {
+  return Boolean(app.symbol || app.lineSymbol || app.lines?.length || app.axis === false || app.ticksMm);
+}
+
+/**
+ * Varianty stylu dialektu / rozšíření podle hodnot číselníků. U stylu
+ * dialektu se slučují se základem a základ (ostatní hodnoty) je první, má-li
+ * vlastní kresbu — jinak by legendu zaplnily obecné tečky a čáry.
+ */
+function styleLookVariants(
+  style: ObjectStyle | undefined,
+  version: string,
+  source: 'dialect' | 'extension',
+): LookVariant[] {
+  if (!style) return [];
+  const dialect = source === 'dialect';
+  const out: LookVariant[] = listStyleVariants(style, version, dialect).map((v) => ({
+    value: v.label ?? v.value,
+    look: { source, appearance: v.app },
+  }));
+  if (out.length === 0) return [];
+  return dialect && hasOwnDrawing(style.base)
+    ? [{ value: OTHER_VALUES_LABEL, look: { source, appearance: style.base } }, ...out]
+    : out;
+}
+
+/** Varianty jsou statické (styly, Katalog) — výpočet jednou na verzi a kód. */
+const variantCache = new Map<string, LookVariant[]>();
+
+/**
+ * Vzhledy objektového typu podle hodnot číselníků — Legenda DTM ukáže
+ * dlaždici pro každou, stejně jako mapa, ve stejném pořadí zdrojů jako
+ * `resolveLook`:
+ *
+ * - typ kreslený dialektem → varianty stylu dialektu (nic z Katalogu),
+ * - jinak varianty Katalogu DTM ČR a za nimi hodnoty z rozšíření číselníků
+ *   dialektu (ŽXML); typ s jediným vzhledem Katalogu ho pak má jako
+ *   „ostatní hodnoty" (reprezentativní vzhled).
+ *
+ * Prázdné = typ má jediný vzhled (legenda ukáže reprezentativní).
+ */
+export function listLookVariants(version: string, ot: CodeKey): LookVariant[] {
+  const key = `${version}|${ot.codeBase}-${ot.codeSuffix}`;
+  let variants = variantCache.get(key);
+  if (!variants) {
+    variants = computeLookVariants(version, ot);
+    variantCache.set(key, variants);
+  }
+  return variants;
+}
+
+function computeLookVariants(version: string, ot: CodeKey): LookVariant[] {
+  const src = lookSourceOf(version, ot);
+  if (src.source === 'dialect') {
+    return styleLookVariants(getObjectStyle(getStyleTable(version)!, ot), version, 'dialect');
+  }
+  const katalog: LookVariant[] = resolveKatalogVariantLooks(ot).map((v) => ({
+    value: v.value,
+    look: { source: 'katalog', look: v.look },
+  }));
+  const ext = src.hasExtension
+    ? styleLookVariants(getObjectStyle(getExtensionTable(version)!, ot), version, 'extension')
+    : [];
+  if (ext.length === 0) return katalog;
+  const base = katalog.length > 0 ? katalog : [{ value: OTHER_VALUES_LABEL, look: resolveRepresentativeLook(version, ot) }];
+  return [...base, ...ext];
 }

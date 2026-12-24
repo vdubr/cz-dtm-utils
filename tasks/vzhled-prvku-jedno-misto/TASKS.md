@@ -42,7 +42,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     ukázek podle README (Verifikace bod 5) bez rozdílu; v `dialectStyle.ts`
     už není `extensionBindings` ani přímé volání `usesDialectStyle`.
 
-- [ ] **T4 — (volitelné) Varianty legendy z jedné funkce** — README §D, R6
+- [x] **T4 — (volitelné) Varianty legendy z jedné funkce** — README §D, R6
   - `listLookVariants` v parseru + úprava `resolveVariantStyles`
     (`jvfLayers.ts:417-426`) a `resolveDialectVariantLooks`.
   - **Závislosti:** T3. Lze přeskočit.
