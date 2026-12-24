@@ -265,6 +265,24 @@ v `jvf_viewer/src`). Vazby `map ↔ viewer3d` jsou zmrazené výjimky
 vyjmenované v `eslint.config.mjs` (`MAP_TO_3D`, `VIEWER3D_TO_MAP`) — nové
 nepřidávat, sdílený kód dát do neutrálního modulu.
 
+**Jak se stav dostává do 2D a 3D** (viewer). Co se kreslí, drží stavové
+moduly `state/layerVisibility` (vrstvy), `state/featureFilter` (úroveň,
+projekt, obsahová část, atribut) a `state/changesetToggle` (typy změn).
+Do 2D mapy, 3D scény a přichytávání měření je propisuje **jen**
+`view/viewSync.ts` (jeden průchod 3D scénou a jedno `olLayer.changed()`
+na vrstvu za změnu); panely odebírají stav jen kvůli překreslení sebe sama.
+O viditelnosti záznamu rozhoduje jedna čistá funkce `isRecordVisible`
+(`state/recordVisibility.ts`) nad značkami záznamu `RecordTags`, které
+2D prvek i 3D objekt nesou jako jeden objekt `jvfTags` (`buildRecordTags`);
+ve 2D vrstvu skrývá `olLayer` (`includeLayer: false`), 3D nemá vlastní kopii
+stavu. **Nový rozměr filtru** = stav v `state/featureFilter` → značka
+v `RecordTags` / `buildRecordTags` → podmínka v `isRecordVisible` (+ test);
+nic dalšího (tabulka Přehledu prvků má záměrně vlastní
+`matchesFeatureFilter`). Výběr prvku / nálezu je jeden stav
+`state/selection.ts`; zvýraznění a přiblížení v aktivním zobrazení jen přes
+`view/highlight.ts` (`highlightRef`, `clearAllHighlights`,
+`zoomToExtentInView`) — po přepnutí 2D ↔ 3D výběr obnoví `viewSync`.
+
 ## DTM geometrie — jak to funguje
 
 Parser podporuje všechny 4 typy GML geometrie z DTM:

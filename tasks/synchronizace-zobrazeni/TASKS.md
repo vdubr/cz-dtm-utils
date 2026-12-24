@@ -65,7 +65,7 @@ Vitest ve vieweru neexistují, zadání **nespouštět** a nahlásit.
     + doplněné, kde chybí — vyjmenovat v resume); výběrová karta: náhled
     řádku a návrat zvýraznění na původní výběr fungují ve 2D i 3D.
 
-- [ ] **T6 — Dokumentace, výkon, závěrečné ověření** — README §E + Verifikace
+- [x] **T6 — Dokumentace, výkon, závěrečné ověření** — README §E + Verifikace
   - Odstavec v `CLAUDE.md`; měření času přepnutí filtru před / po na
     `zxml_ukazkova_data.xml`; celá e2e sada; ruční průchod.
   - **Závislosti:** T1–T5.
