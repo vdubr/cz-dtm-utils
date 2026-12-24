@@ -117,7 +117,11 @@ cz-dtm-utils/              # npm workspaces monorepo
 │   ├── src/router.ts    # verzní router: dialekty → JVF → strukturní sniff; katalogy/číselníky per verze
 │   ├── src/catalog.ts   # obecný EntityMeta (origin, objektovyKod, dialectAttrGroup)
 │   ├── src/dialects/    # PARSER_DIALECTS: udm.ts, zxml.ts (detekce + parse nad jádrem JVF)
-│   ├── src/styles/      # obecný model vzhledu dialektu (Appearance, resolveAppearance, getStyleTable)
+│   ├── src/styles/      # obecný model vzhledu dialektu (Appearance, resolveAppearance, getStyleTable);
+│   │                    #   look.ts = JEDINÉ pořadí vzhledu dialekt → rozšíření číselníku →
+│   │                    #   Katalog (resolveLook, resolveRepresentativeLook, lookSourceOf,
+│   │                    #   listLookVariants pro legendu) — volá ho viewer i jvf-cad, nikde
+│   │                    #   jinde se pořadí neskládá; variants.ts = výčet hodnot číselníků stylu
 │   ├── src/katalog/     # Katalog kartografických symbolů DTM ČR (vzhled čistého JVF):
 │   │                    #   symbology.ts + variantAttrMap.ts (data), resolve.ts (vzhled podle
 │   │                    #   geometrie a atributu), appearance.ts (→ Appearance pro CAD);
@@ -197,7 +201,10 @@ Přidání dalšího dialektu / verze:
 3. Parser dialektu v `src/dialects/<id>.ts` (+ registrace v `registry.ts`),
    katalog/číselníky do map v `src/router.ts`.
 4. Styly (`src/<id>/generated/styles.ts`) → `STYLES_BY_DIALECT` v
-   `src/styles/resolve.ts`; SVG do `jvf_viewer/public/symboly/<dialekt>/`.
+   `src/styles/resolve.ts` (rozšíření číselníků u objektů JVF →
+   `EXTENSIONS_BY_DIALECT`); SVG do `jvf_viewer/public/symboly/<dialekt>/`.
+   Pořadí vzhledu (`src/styles/look.ts`) se nemění — viewer i CAD ho
+   převezmou samy.
 5. Topologie: `crossObjectChecksForVersion` (`jvf_topology/src/1.4.3/index.ts`).
 6. Viewer: režim v `APP_MODES` (`state/appMode.ts` — název, cesta, titulek),
    přepis cesty ve `vercel.json`, barevné schéma v

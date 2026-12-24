@@ -50,7 +50,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     počet a pořadí dlaždic legendy u `zxml_vzornik.xml`, `udm_minimal.xml`
     a čistého JVF beze změny (porovnat výpis popisků dlaždic před a po).
 
-- [ ] **T5 — Dokumentace** — README §E
+- [x] **T5 — Dokumentace** — README §E
   - `CLAUDE.md`: doplnit `look.ts` do popisu `jvf_parser/src/styles/`.
   - **Závislosti:** T2, T3.
   - **Akceptace:** `CLAUDE.md` popisuje sdílené pořadí; `CHANGELOG.md`
