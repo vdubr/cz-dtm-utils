@@ -2006,6 +2006,12 @@ html, body {
   padding: 5px 12px 5px 28px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
   color: var(--md-sys-color-on-surface);
+  /* Řádky mimo viditelnou část seznamu prohlížeč nestyluje ani nerozvrhuje
+     (skupina má i tisíce řádků). Zástupná výška je výška OBSAHU (jeden
+     řádek textu, 20 px); s odsazením ji min-height (app-m3.css) dorovná na
+     výšku skutečného řádku — posuvník i odrolování na řádek sedí. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 20px;
 }
 .feature-row.has-target { cursor: pointer; }
 .feature-row.has-target:hover { background: var(--md-sys-color-surface-container); }

@@ -1446,6 +1446,27 @@ test.describe('Modály a ovládání', () => {
     }
   });
 
+  test('Přehled prvků: řádky mimo pohled mají zástupnou výšku jako vykreslený řádek', async ({ page }) => {
+    // Řádky mimo viditelnou část se nerozvrhují (`content-visibility: auto`);
+    // jiná zástupná výška by posunula posuvník i odrolování na vybraný řádek.
+    await loadSample(page, 'ukazka_ZPS.xml');
+    await page.locator('#btn-features').click();
+    await expect(page.locator('#features-list .feature-row').first()).toBeVisible();
+    const heights = await page.evaluate(() => {
+      const list = document.getElementById('features-list')!;
+      const rows = list.querySelectorAll('.feature-row').length;
+      const lazy = list.scrollHeight;
+      const style = document.createElement('style');
+      style.textContent = '.feature-row { content-visibility: visible !important; }';
+      document.head.append(style);
+      const full = list.scrollHeight;
+      style.remove();
+      return { rows, lazy, full };
+    });
+    expect(heights.rows).toBeGreaterThan(100);
+    expect(heights.lazy).toBe(heights.full);
+  });
+
   test('klik v mapě nascrolluje řádek v Přehledu prvků do 0,3 s', async ({ page }) => {
     await loadSample(page, 'ukazka_ZPS.xml');
     await page.locator('#btn-features').click();

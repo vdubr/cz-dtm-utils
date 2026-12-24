@@ -129,18 +129,33 @@ async function drag(page: Page, x: number, y: number, dx: number, dy: number, st
   await page.mouse.up();
 }
 
-/** Doba od akce `act` (synchronní v obsluze) po vykreslení dalšího snímku. */
-async function timeToFrame(page: Page, act: string, arg: string): Promise<number> {
+/**
+ * Doba od akce `act` po vykreslení dalšího snímku: `expand` = klik na
+ * hlavičku skupiny, `search` = stisk klávesy v hledání (vstup do pole),
+ * `searchSettle` = stisk klávesy až po překreslení seznamu (i po případné
+ * prodlevě hledání; bez změny seznamu nejdéle 2 s).
+ */
+async function timeToFrame(page: Page, act: 'expand' | 'search' | 'searchSettle', arg: string): Promise<number> {
   return page.evaluate(async ([a, v]) => {
+    const list = document.getElementById('features-list')!;
+    let changed: Promise<void> = Promise.resolve();
+    if (a === 'searchSettle') {
+      changed = new Promise<void>((resolve) => {
+        const mo = new MutationObserver(() => { mo.disconnect(); resolve(); });
+        mo.observe(list, { childList: true });
+        setTimeout(() => { mo.disconnect(); resolve(); }, 2000);
+      });
+    }
     const t0 = performance.now();
     if (a === 'expand') {
-      const headers = [...document.querySelectorAll<HTMLElement>('#features-list .feature-group-header')];
+      const headers = [...list.querySelectorAll<HTMLElement>('.feature-group-header')];
       headers.find((h) => h.dataset['element'] === v)!.click();
     } else {
       const input = document.getElementById('features-search') as HTMLInputElement;
       input.value = v;
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }
+    await changed;
     await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     return performance.now() - t0;
   }, [act, arg] as const);
@@ -243,30 +258,47 @@ async function runOnce(browser: Browser): Promise<RunResult> {
     // Znak z názvu rozbalené skupiny → skupina zůstane celá (nejhorší případ).
     const ch = largest.name.trim().charAt(0).toLowerCase() || 'a';
     const keys: number[] = [];
+    const settles: number[] = [];
     for (let i = 0; i < 3; i++) {
       keys.push(await timeToFrame(page, 'search', ch));
+      await page.waitForTimeout(400); // dojede případná prodleva hledání
+      await timeToFrame(page, 'search', '');
+      await page.waitForTimeout(200);
+      settles.push(await timeToFrame(page, 'searchSettle', ch));
       await timeToFrame(page, 'search', '');
       await page.waitForTimeout(200);
     }
     r['searchKeyMs'] = median(keys);
+    // Stisk → překreslený seznam (s prodlevou hledání, je-li) — doplňková hodnota.
+    r['searchSettleMs'] = median(settles);
     await page.locator('#btn-features').click();
     await expect(page.locator('#features-panel')).toBeHidden();
 
     // ── Druhý stejný projekt ──
     log('Druhý stejný projekt');
     // Kopie pod jiným jménem (stejný soubor podruhé input nezmění → žádná událost).
-    await page.setInputFiles('#file-input', {
-      name: `kopie_${FIXTURE}`,
-      mimeType: 'text/xml',
-      buffer: readFileSync(path.join(VIEWER, 'public', 'fixtures', FIXTURE)),
-    });
-    await page.locator('#confirm-modal-footer button', { hasText: 'Přidat' }).click();
+    const addCopy = async (n: number): Promise<void> => {
+      await page.setInputFiles('#file-input', {
+        name: `kopie${n}_${FIXTURE}`,
+        mimeType: 'text/xml',
+        buffer: readFileSync(path.join(VIEWER, 'public', 'fixtures', FIXTURE)),
+      });
+      await page.locator('#confirm-modal-footer button', { hasText: 'Přidat' }).click();
+    };
+    await addCopy(2);
     const rebuild2 = await waitMeasure(page, 'rebuild', 2);
     const layers2 = await waitMeasure(page, 'layers2d', 2);
     r['rebuild2Ms'] = rebuild2.duration;
     r['layers2d2Ms'] = layers2.duration;
     r['secondProjectRatio'] = rebuild2.duration / r['rebuildMs']!;
     r['render2d2Ms'] = (await waitMeasure(page, 'render2d', 2)).duration;
+    // Třetí projekt (T9: přestavba nesmí stavět znovu vrstvy prvních dvou).
+    await page.waitForTimeout(500);
+    await addCopy(3);
+    const rebuild3 = await waitMeasure(page, 'rebuild', 3);
+    r['rebuild3Ms'] = rebuild3.duration;
+    r['layers2d3Ms'] = (await waitMeasure(page, 'layers2d', 3)).duration;
+    r['thirdProjectRatio'] = rebuild3.duration / r['rebuildMs']!;
   } finally {
     await context.close();
   }

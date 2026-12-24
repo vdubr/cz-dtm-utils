@@ -76,7 +76,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo · `[-]` přeskočeno
     fungují jako dřív (e2e zelené, včetně testů filtrů přes
     `visibleRecords3d`).
 
-- [ ] **T7 — Přehled prvků: líné detaily, prodleva hledání, případně
+- [x] **T7 — Přehled prvků: líné detaily, prodleva hledání, případně
   virtualizace** — README §B, práh R6 ř. 6–7
   - (a) tabulka atributů až při rozbalení záznamu (`featuresPanel.ts:633-639`),
     (b) prodleva hledání 150 ms (`:858-861`), (c) virtualizace jen pokud

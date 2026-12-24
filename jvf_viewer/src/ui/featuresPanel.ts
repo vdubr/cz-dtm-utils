@@ -63,6 +63,36 @@ let activeRow: HTMLElement | null = null;
 let onHideCallback: (() => void) | null = null;
 const expandedGroups = new Set<string>();
 const expandedRecords = new Set<string>();
+/**
+ * Záznam řádku seznamu — detail (tabulka atributů) se staví až při jeho
+ * rozbalení (`showRowDetail`), ne pro každý řádek rozbalené skupiny.
+ */
+const rowRecords = new WeakMap<HTMLElement, ZaznamObjektu>();
+/** Prodleva hledání: seznam se překreslí až po pauze v psaní. */
+const SEARCH_DEBOUNCE_MS = 150;
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Hledání z pole do seznamu (překreslí ho, jen když se dotaz změnil). */
+function applySearch(): void {
+  const next = searchInput.value.trim();
+  if (next === currentSearch) return;
+  currentSearch = next;
+  renderRows();
+}
+
+/**
+ * Rozepsané hledání (čeká na prodlevu) převezme hned, bez překreslení.
+ * Vrací `true`, pokud se tím dotaz změnil (seznam je pak potřeba překreslit).
+ */
+function takePendingSearch(): boolean {
+  if (searchTimer === null) return false;
+  clearTimeout(searchTimer);
+  searchTimer = null;
+  const next = searchInput.value.trim();
+  if (next === currentSearch) return false;
+  currentSearch = next;
+  return true;
+}
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
 /** Vybraný prvek, pokud výběr drží tento panel (`state/selection.ts`). */
@@ -230,10 +260,7 @@ function handleRowClick(row: HTMLElement, elementName: string, objectId: string)
     clearAllHighlights();
     // Sbalit detail
     expandedRecords.delete(recordKey(elementName, objectId));
-    const detailEl = row.nextElementSibling;
-    if (detailEl?.classList.contains('feature-detail')) {
-      (detailEl as HTMLElement).style.display = 'none';
-    }
+    hideRowDetail(row);
     return;
   }
 
@@ -244,12 +271,35 @@ function handleRowClick(row: HTMLElement, elementName: string, objectId: string)
 
   // Rozbalit detail tohoto záznamu
   expandedRecords.add(recordKey(elementName, objectId));
-  const detailEl = row.nextElementSibling;
-  if (detailEl?.classList.contains('feature-detail')) {
-    (detailEl as HTMLElement).style.display = '';
-  }
+  showRowDetail(row);
 
   applyHighlight(elementName, objectId);
+}
+
+/** Detail (atributy) pod řádkem — element hned za řádkem, nebo `null`. */
+function rowDetail(row: HTMLElement): HTMLElement | null {
+  const next = row.nextElementSibling;
+  return next?.classList.contains('feature-detail') ? (next as HTMLElement) : null;
+}
+
+/** Zobrazí detail řádku; poprvé ho postaví (tabulka atributů záznamu). */
+function showRowDetail(row: HTMLElement): void {
+  const existing = rowDetail(row);
+  if (existing) {
+    existing.style.display = '';
+    return;
+  }
+  const z = rowRecords.get(row);
+  if (!z) return;
+  const detail = document.createElement('div');
+  detail.className = 'feature-detail';
+  detail.appendChild(renderAttributes(z));
+  row.after(detail);
+}
+
+function hideRowDetail(row: HTMLElement): void {
+  const detail = rowDetail(row);
+  if (detail) detail.style.display = 'none';
 }
 
 /** Řádek v panelu: zvýraznit prvek a přiblížit na něj (klik do mapy zvýrazní bez přiblížení). */
@@ -539,12 +589,10 @@ function renderRowsContent(): void {
 
       if (isActive) activeRow = row;
 
-      // Detail (atributy) — vytvoříme vždy, ale display řídíme expandedRecords
-      const detail = document.createElement('div');
-      detail.className = 'feature-detail';
-      detail.style.display = expandedRecords.has(key) ? '' : 'none';
-      detail.appendChild(renderAttributes(z));
-      list.appendChild(detail);
+      // Detail (atributy) jen u rozbaleného záznamu; ostatní se postaví až
+      // při rozbalení (`showRowDetail`) — skupina má i tisíce řádků.
+      rowRecords.set(row, z);
+      if (expandedRecords.has(key)) showRowDetail(row);
     }
   }
 }
@@ -679,6 +727,9 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
     needsRender = true;
   }
 
+  // Rozepsané hledání (čeká na prodlevu) platí hned — níž se podle něj rozhoduje.
+  if (takePendingSearch()) needsRender = true;
+
   // Pokud filtr / search skryje typ, zruš filtr (uživatel klikl, chce vidět)
   if (found) {
     const { ot, zaznam: z } = found;
@@ -726,10 +777,7 @@ export function selectFeatureInPanel(elementName: string, objectId: string): voi
     activeRow = row;
     row.classList.add('active');
     // Detail rozbalit
-    const detailEl = row.nextElementSibling;
-    if (detailEl?.classList.contains('feature-detail')) {
-      (detailEl as HTMLElement).style.display = '';
-    }
+    showRowDetail(row);
     // Vybraný řádek nahoru seznamu, hned pod přišpendlenou hlavičku své
     // kategorie (ta by ho jinak zakryla); detail se rozbalí pod ním.
     // Vlastní animace max 300 ms (smooth scrollIntoView trval přes sekundu).
@@ -760,10 +808,21 @@ export function initFeaturesPanel(
   });
 
   // Search
+  // Seznam se překreslí až po prodlevě v psaní (`SEARCH_DEBOUNCE_MS`) —
+  // překreslení velké skupiny trvá desítky ms a každý stisk by psaní brzdil.
+  // Vymazání (křížek, prázdné pole) platí hned.
   attachSearchClear(searchInput);
   searchInput.addEventListener('input', () => {
-    currentSearch = searchInput.value.trim();
-    renderRows();
+    if (searchTimer !== null) clearTimeout(searchTimer);
+    searchTimer = null;
+    if (searchInput.value.trim() === '') {
+      applySearch();
+      return;
+    }
+    searchTimer = setTimeout(() => {
+      searchTimer = null;
+      applySearch();
+    }, SEARCH_DEBOUNCE_MS);
   });
 
   // Panel překresluje jen sám sebe — do 2D mapy a 3D scény stav propisuje

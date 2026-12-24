@@ -287,6 +287,17 @@ projekt 1,1×.
 | T5 | 3D v klidu, snímky za 5 s | 224 | **0** (0 / 0 / 0) | 100 % |
 | T5 | (vedlejší) p95 snímku při otáčení | 25,4 ms | 17,1 ms | 33 % |
 | T6 | brána po T5: draw calls / p95 otáčení | — | 10 196 / **17,1 ms** | práh 33 ms nepřekročen → T6 přeskočen |
+| T7 (a)+(b) | rozbalení skupiny (5 062 řádků) | 399 ms | 217 ms (217 / 225 / 214) | 46 %, pořád nad prahem → (c) |
+| T7 (a)+(b)+(c) | rozbalení skupiny | 399 ms | **127 ms** (141 / 127 / 125) | 68 % |
+| T7 | stisk klávesy v hledání (do příštího snímku) | 358 ms | **7,6 ms** (7,1 / 7,6 / 7,8) | 98 % |
+| T7 | (doplňkově) stisk → překreslený seznam, vč. prodlevy 150 ms | 358 ms | 305 ms | překreslení samo ~155 ms, jednou po dopsání |
+
+T7 (c) není virtualizace v JS, ale `content-visibility: auto` na řádcích
+(prohlížeč řádky mimo pohled nestyluje ani nerozvrhuje): rozbor ukázal, že
+po (a) zbývá hlavně vynucený layout ~26 000 uzlů (`list.scrollTop` po
+překreslení, ~170 ms), ne JS (~30 ms). DOM zůstává celý — hledání v
+prohlížeči, odrolování na vybraný řádek i budoucí ovládání klávesnicí (#28)
+fungují beze změny. Zástupná výška řádku je hlídaná e2e testem.
 
 **Rozhodnutí:** dělat T5, T7, T9; T6 se po T5 změří znovu (R6), T2, T3,
 T4 a T8 se přeskakují. Prahy nejsou zjevně mimo — aplikace se na tomto
