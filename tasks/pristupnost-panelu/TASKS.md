@@ -12,7 +12,7 @@ ovládání myší beze změny (R8).
 
 ---
 
-- [ ] **T1 — Zmapování skutečného stavu** — README „Ověřený předpoklad"
+- [x] **T1 — Zmapování skutečného stavu** — README „Ověřený předpoklad"
   - Projít klávesnicí (jen tabulátor, Enter, mezerník, šipky, Escape) celou
     aplikaci s načtenou `ukazka_ZPS.xml` a sepsat tabulku: prvek → jde na
     něj přejít? → jde aktivovat? → je vidět fokus? Zahrnout hlavičku,
