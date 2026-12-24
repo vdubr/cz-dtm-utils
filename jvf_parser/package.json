@@ -23,7 +23,7 @@
     "build": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "generate": "tsx scripts/generate-types.ts",
     "generate:1501": "tsx scripts/generate-types.ts 1.5.0.1",
     "generate:1502": "tsx scripts/generate-types.ts 1.5.0.2",

@@ -1,0 +1,12 @@
+// Typová kontrola TypeScript skriptů v scripts/ (spouští je tsx, nic se
+// nesestavuje). Přísnost knihoven, prostředí Node.
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "noEmit": true,
+    "incremental": false
+  },
+  "include": ["**/*.ts"]
+}

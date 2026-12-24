@@ -74,7 +74,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     zapsat rozdíl do resume a verzi balíčku upravit tak, aby nezměnil.
     `scripts/README.md` uvádí u každého skriptu vstupy, které v repu nejsou.
 
-- [ ] **T7 — (volitelné) Typová kontrola TypeScript skriptů** — README §D, R6
+- [x] **T7 — (volitelné) Typová kontrola TypeScript skriptů** — README §D, R6
   - `scripts/tsconfig.json` (`scripts/viewer/build-app-themes.ts`)
     a zahrnutí `jvf_parser/scripts/*.ts` do kontroly.
   - **Závislosti:** T5. Lze přeskočit.
