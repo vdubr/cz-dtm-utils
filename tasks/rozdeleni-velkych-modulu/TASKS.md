@@ -85,7 +85,7 @@ veřejné funkce původního modulu jsou dál dostupné ze stejné cesty (R3).
   - **Akceptace:** společná; `npx playwright test e2e/line-symbols.spec.ts`
     zelený; `jvfLayers.ts` má pod 350 řádků.
 
-- [~] **T10 — `ui/featureRecordDetail.ts` a `ui/featureFilterChips.ts`** — R6, R8
+- [x] **T10 — `ui/featureRecordDetail.ts` a `ui/featureFilterChips.ts`** — R6, R8
   - **Závislosti:** T0.
   - **Akceptace:** společná; tabulka atributů (včetně popisků číselníků
     a výšek) a čipy filtrů se chovají stejně; nové moduly nečtou stránku
