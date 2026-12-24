@@ -79,7 +79,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     `codeBase` / `codeSuffix` / `geomType` každé položky; záměrná chyba
     v jedné položce katalogu (lokálně, necommitovat) test shodí.
 
-- [ ] **T8 — Kontrola `variantAttrMap` proti číselníkům každé verze** — README §E
+- [x] **T8 — Kontrola `variantAttrMap` proti číselníkům každé verze** — README §E
   - `jvf_parser/tests/katalog/variant-map.test.ts`.
   - **Závislosti:** žádné.
   - **Akceptace:** test zelený; v resume je tabulka nalezených nesouladů
