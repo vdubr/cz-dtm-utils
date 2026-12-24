@@ -8,7 +8,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
 
 ---
 
-- [ ] **T1 — Změřit velikost bundlu a podíl dat verzí** — README §A, R1
+- [x] **T1 — Změřit velikost bundlu a podíl dat verzí** — README §A, R1
   - `scripts/measure-bundle.mjs` (velikost souborů `jvf_viewer/dist/assets/*.js`
     nekomprimovaně / gzip / brotli) + rozpad hlavního souboru na moduly.
   - **Závislosti:** žádné.
