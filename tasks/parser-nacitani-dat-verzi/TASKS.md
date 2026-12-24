@@ -52,7 +52,7 @@ Stav: `[ ]` TODO · `[~]` rozpracováno · `[x]` hotovo.
     (± 10 %) a nové samostatné soubory pro data verzí; ruční scénáře z README
     (Verifikace bod 4) prošly, včetně zablokovaného souboru s daty verze.
 
-- [ ] **T5 — (volitelné) Symboly CAD podle profilu** — README §F, R6
+- [x] **T5 — (volitelné) Symboly CAD podle profilu** — **přeskočeno** (viz resume) — README §F, R6
   - `jvf_cad/src/symbols.ts`: sady `udm` / `zxml` / `dtm` dynamickým importem.
   - **Závislosti:** T4. Lze přeskočit (jvf-cad se už načítá líně celý).
   - **Akceptace:** `npm test -w jvf-cad` zelené; export DXF z `udm_minimal.xml`
